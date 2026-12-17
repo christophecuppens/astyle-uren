@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Astyle uren">
+<meta name="theme-color" content="#17365d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Astyle uren</title>
+<style>
+  :root {
+    --navy: #17365d; --navy-2: #dbeafe; --green: #176b45; --bg: #f1f5f9; --card: #ffffff;
+    --line: #d5dde8; --text: #14202e; --muted: #64748b; --danger: #d70015;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0e1620; --card: #17222f; --line: #2b3a4c; --text: #e8eef5; --muted: #93a4b8; --green: #5fd09a; --danger: #ff5c5c; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; font-size: 16px; }
+  header { background: var(--navy); color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px; }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: .2px; }
+  header p { margin: 3px 0 0; font-size: 13px; color: var(--navy-2); }
+  main { max-width: 560px; margin: 0 auto; padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 30px); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .weeknav { display: flex; align-items: center; gap: 8px; }
+  .weeknav .label { flex: 1; text-align: center; font-weight: 700; font-size: 15px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
+    border-radius: 10px; padding: 10px 14px; min-height: 44px; }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
+  @media (prefers-color-scheme: dark) { button.primary { background: #2c5a94; border-color: #2c5a94; } }
+  button.link { border: 0; background: none; color: var(--muted); text-decoration: underline; min-height: 36px; padding: 6px; }
+  .today-btn { width: 100%; margin-top: 8px; }
+  .day { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--card); overflow: hidden; }
+  .day.open { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy); }
+  .day-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; width: 100%; text-align: left;
+    border: 0; border-radius: 0; background: none; min-height: 56px; }
+  .day-head .name { font-weight: 700; }
+  .day-head .date { color: var(--muted); font-size: 13px; }
+  .day-head .spacer { flex: 1; }
+  .day-head .times { font-size: 14px; color: var(--muted); }
+  .day-head .hours { font-weight: 700; min-width: 52px; text-align: right; }
+  .day-head .hours.zero { color: var(--muted); font-weight: 400; }
+  .day.today .name::after { content: " ●"; color: var(--green); font-weight: 600; font-size: 12px; }
+  .editor { padding: 0 14px 14px; border-top: 1px solid var(--line); }
+  .editor label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  .row2 { display: flex; gap: 10px; }
+  .row2 > div { flex: 1; }
+  input, textarea { width: 100%; font: inherit; font-size: 17px; /* 17px avoids iOS zoom on focus */
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); color: var(--text); }
+  textarea { min-height: 84px; resize: vertical; }
+  input:focus, textarea:focus { outline: 2px solid var(--navy); outline-offset: 0; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .err { color: var(--danger); font-size: 13px; margin-top: 4px; min-height: 0; }
+  .saved { font-size: 12px; color: var(--green); margin-top: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .totals { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .totals .big { font-size: 18px; font-weight: 700; }
+  .totals .pay { color: var(--green); }
+  .rate-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .rate-row input { width: 90px; font-size: 16px; text-align: right; padding: 6px 10px; }
+  h2 { font-size: 15px; margin: 0 0 6px; }
+  .sync p { margin: 4px 0 10px; font-size: 14px; color: var(--muted); line-height: 1.4; }
+  .sync .btns { display: flex; flex-direction: column; gap: 8px; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); transform: translateX(-50%);
+    background: #111c2a; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0;
+    pointer-events: none; transition: opacity .2s; max-width: 90%; text-align: center; }
+  .toast.show { opacity: 1; }
+  .install { font-size: 13px; color: var(--muted); line-height: 1.4; display: none; }
+.day-head{display:block;padding:10px 12px;min-height:0}
+.day-head .top{display:flex;align-items:baseline;gap:8px}.day-head .sp{flex:1}
+.day-head .pay{color:var(--green);font-weight:700;min-width:72px;text-align:right}
+.day-head .sub{font-size:13px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips button{min-height:34px;padding:4px 10px;border-radius:999px;font-size:14px}
+.toast.act{pointer-events:auto}.toast button{margin-left:12px;background:none;border:0;color:#7fd3a8;font-weight:700;min-height:0;padding:0 4px;text-decoration:underline}
+.day-head{padding:14px 16px}
+.day-head .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.day-head .name{font-size:18px;font-weight:700}.day-head .date{font-size:15px;color:var(--muted);margin-left:8px}
+.day-head .nums{display:flex;gap:14px;align-items:flex-start}
+.day-head .nums .num{display:flex;flex-direction:column;align-items:flex-end}
+.day-head .nums .extra{color:var(--danger);font-size:14px;font-weight:700;line-height:1.15;margin-top:2px}
+.day-head .hours,.day-head .pay{font-size:18px;min-width:0}
+.day-head .line{font-size:16px;line-height:1.4;margin-top:6px;color:var(--text);overflow-wrap:anywhere}
+.totals .big{font-size:22px}
+.totals .big.pay{text-align:right}
+.totals .big .extra{display:block;color:var(--danger);font-size:14px;font-weight:700;margin-top:2px}
+#totMonth{background:var(--bg);border-radius:10px;padding:12px 14px;margin-top:12px;font-size:16px;line-height:1.5}
+.editor label{font-size:14px}
+header{display:flex;align-items:center;gap:12px}.logo{width:38px;height:38px;border-radius:9px;flex:none}
+header .badge-btn{margin-left:auto;min-height:34px;padding:6px 10px;font-size:13px;background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.4)}
+header .badge-status{margin-left:auto;font-size:12px;color:var(--navy-2)}
+textarea{overflow:hidden}#f-clients{min-height:150px}#f-purch{min-height:84px}
+.chips{display:block}.chiprow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips button.fx{background:var(--navy);color:#fff;border-color:var(--navy)}
+.chips button.rc{border-color:var(--green);color:var(--green)}
+@media (prefers-color-scheme:dark){.chips button.fx{background:#2c5a94;border-color:#2c5a94}}
+.cash{background:var(--bg);border-radius:10px;padding:12px 14px;margin-top:12px;line-height:1.45}
+.cash .main{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:16px;font-weight:700}
+.cash .main b{color:var(--green);font-size:21px}
+.cash .sub{font-size:13px;color:var(--muted);margin-top:3px}
+.topic{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;word-break:break-all;background:var(--bg);border-radius:8px;padding:8px 10px;margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><small style="font-size:11px;opacity:.7">v15</small>
+  <button id="badgeBtn" class="badge-btn" hidden>Badge aanzetten</button>
+  <span id="badgeStatus" class="badge-status" hidden>Badge aan</span>
+</header>
+<main>
+  <p class="hint" id="safariHint" hidden style="margin:0 0 12px;padding:10px 12px;background:#fff7ed;border-radius:10px;color:#9a3412">
+    Je kijkt naar een losse Safari-pagina met eigen gegevens. Open de app via het icoon op je <strong>home screen</strong> voor actuele uren.
+  </p>
+
+  <div class="card">
+    <div class="weeknav">
+      <button id="prev" aria-label="Vorige week">&#9664;</button>
+      <div class="label" id="weekLabel"></div>
+      <button id="next" aria-label="Volgende week">&#9654;</button>
+    </div>
+    <button class="today-btn" id="thisWeek">Deze week</button>
+  </div>
+
+  <div id="days"></div>
+
+  <div class="card">
+    <div class="totals">
+      <div class="big" id="totHours">Totaal uren: 0,00</div>
+      <div class="big pay" id="totPay"></div>
+    </div>
+    <div id="totCash" class="cash" hidden></div>
+    <div id="totMonth" style="margin-top:8px;font-weight:600"></div>
+    <div class="hint" id="totBuy"></div>
+    <div class="rate-row">
+      <span>Uurloon</span>
+      <input id="rate" inputmode="decimal" value="13,00" aria-label="Uurloon in euro">
+      <span>&euro;/uur</span>
+    </div>
+  </div>
+
+  <div class="card sync">
+    <div class="btns">
+      <button class="primary" id="share">Naar pc sturen</button>
+      <button id="copy">Kopieer als tekst</button>
+    </div>
+    <p id="lastExport" style="margin-top:10px;margin-bottom:0"></p>
+  </div>
+<div class="card sync">
+    <div class="btns">
+      <button class="primary" id="restoreOnline">Nieuwste pc-data ophalen</button>
+      <button id="restore">Herstelbestand kiezen&hellip;</button>
+    </div>
+    <p style="margin:8px 0 0">De eerste knop haalt de nieuwste gegevens via de koppelcode op. Het bestand is alleen nodig als de koppeling niet werkt; kies dan <strong>werkuren-pc-snapshot-....json</strong> in je synchronisatiemap, niet onder &ldquo;Recent&rdquo;.</p>
+    <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+  </div>
+<div class="card sync">
+    <div class="btns" id="pairRow"><input id="pairCode" placeholder="Koppelcode van de pc" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="pairBtn" class="primary">Koppel</button></div>
+    <p id="pairStatus" style="margin:6px 0 0"></p>
+    <button class="link" id="pcForce" style="display:none">Gewiste pc-dagen terugzetten</button>
+    <button class="link" id="unpair" style="display:none">Ontkoppelen</button>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const STORE_KEY = "werkuren-test.v1";   // eigen opslag: raakt de gewone Werkuren-app niet aan
+const DAY_NAMES = ["Maandag","Dinsdag","Woensdag","Donderdag","Vrijdag","Zaterdag","Zondag"];   // 7 gelijkwaardige dagen
+// Een losse Safari-pagina heeft een eigen opslag. Die mag niet naar het widget-
+// topic of naar de pc sturen, anders overschrijft hij de actuele app-gegevens.
+// display-mode kan veranderen (bijv. bij "Voeg toe aan startscherm"), dus geen
+// const meer: de listener hieronder houdt IS_PWA actueel.
+let IS_PWA = navigator.standalone === true ||
+  !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+function isIOS() {
+  return /iP(hone|od|ad)/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);   // iPadOS in desktop-modus
+}
+if (window.matchMedia) {
+  const standaloneMQ = window.matchMedia("(display-mode: standalone)");
+  const pwaGewijzigd = () => {
+    IS_PWA = standaloneMQ.matches;
+    if ($("safariHint")) $("safariHint").hidden = IS_PWA || !isIOS();
+    setPairStatus();
+  };
+  if (standaloneMQ.addEventListener) standaloneMQ.addEventListener("change", pwaGewijzigd);
+  else if (standaloneMQ.addListener) standaloneMQ.addListener(pwaGewijzigd);   // oudere iOS
+}
+// Widget-tikken openen een gewone https-link; de handmatige link blijft bruikbaar.
+const WEBAPP_OPEN_URL = "webapp://toshalbir.github.io/astyle/";
+const FROM_WIDGET = new URLSearchParams(location.search).get("fromWidget") === "1";
+
+/* ---------- opslag ---------- */
+let state = { records: {}, deleted: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {} };
+
+/* ---------- opslag valideren: geen enkele consument mag op vuile data crashen ---------- */
+function validDayKey(k) {
+  if (typeof k !== "string" || !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(k)) return false;
+  const p = k.split("-").map(Number), d = new Date(0);
+  d.setUTCFullYear(p[0], p[1] - 1, p[2]);      // ook jaren < 100 blijven echt
+  return d.getUTCFullYear() === p[0] && d.getUTCMonth() === p[1] - 1 && d.getUTCDate() === p[2];
+}
+const listOf = v => Array.isArray(v) ? v : [];   // clients/purchases kunnen als string binnenkomen
+function veiligeTijd(v) {
+  if (typeof v !== "string") return "";
+  try { return parseTime(v) === null ? "" : v.trim(); } catch (e) { return ""; }
+}
+function cleanRecords(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  Object.keys(raw).forEach(k => {
+    if (!validDayKey(k)) return;
+    const r = raw[k];
+    if (!r || typeof r !== "object" || Array.isArray(r)) return;
+    const clients = listOf(r.clients).map(c => String((c && typeof c === "object" ? c.name : c) || "").trim()).filter(Boolean)
+      .map(name => ({ name: name, materials: "" }));
+    const purchases = listOf(r.purchases).map(p => {
+      if (p && typeof p === "object") {
+        const store = String(p.store || "").trim(), amount = Number(String(p.amount).replace(",", "."));
+        return store && isFinite(amount) && amount >= 0 && amount < 1e12 ? { store: store, amount: amount } : null;
+      }
+      return parsePurchases(String(p || ""))[0] || null;   // losse regel "winkel 12,50"
+    }).filter(Boolean);
+    out[k] = {
+      start: veiligeTijd(r.start), end: veiligeTijd(r.end),
+      clients: clients, purchases: purchases,
+      clients_text: typeof r.clients_text === "string" ? r.clients_text : clients.map(c => c.name).join("\n"),
+      purchases_text: typeof r.purchases_text === "string" ? r.purchases_text
+        : purchases.map(p => p.store + " " + String(p.amount).replace(".", ",")).join("\n"),
+      updated: typeof r.updated === "string" ? r.updated : ""
+    };
+  });
+  return out;
+}
+function cleanDeleted(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  Object.keys(raw).forEach(k => {
+    const v = raw[k];
+    if (!validDayKey(k)) return;
+    const t = typeof v === "number" ? v : (typeof v === "string" ? Date.parse(v) : NaN);
+    if (Number.isFinite(t)) out[k] = new Date(t).toISOString();
+  });
+  return out;
+}
+/* Storting per maand en afstemmingen komen van de pc (die is de baas); de telefoon rekent er alleen mee. */
+function cleanDeposits(raw) {
+  const out = {};
+  if (raw && typeof raw === "object") Object.keys(raw).sort().forEach(k => {
+    const v = +raw[k];
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && isFinite(v) && v >= 0) out[k] = v;
+  });
+  return out;
+}
+function cleanCorrections(raw) {
+  const out = {};
+  if (raw && typeof raw === "object") Object.keys(raw).sort().forEach(k => {
+    const v = +raw[k];
+    if (validDayKey(k) && isFinite(v) && Math.abs(v) <= 1e6) out[k] = Number(v.toFixed(2));
+  });
+  return out;
+}
+/* Tariefhistorie: sinds welke dag gold welk uurloon. Oudere weken houden zo
+   hun oude tarief, ook nadat op de telefoon een nieuw tarief is ingevuld. */
+function cleanRateHistory(raw) {
+  const out = [];
+  if (Array.isArray(raw)) raw.forEach(x => {
+    if (!x || typeof x !== "object") return;
+    const from = String(x.from || ""), r = +x.rate;
+    if (validDayKey(from) && isFinite(r) && r >= 0 && r <= 100000) out.push({ from: from, rate: r });
+  });
+  out.sort((a, b) => a.from.localeCompare(b.from));
+  const uniek = [];
+  out.forEach(x => {
+    if (uniek.length && uniek[uniek.length - 1].from === x.from) uniek[uniek.length - 1] = x;
+    else uniek.push(x);
+  });
+  return uniek;
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      state.records = cleanRecords(p.records);
+      state.deleted = cleanDeleted(p.deleted);
+      state.deposits = cleanDeposits(p.deposits); state.corrections = cleanCorrections(p.corrections);
+      state.pair = p.pair || ""; state.fp = p.fp || ""; state.lastPc = p.lastPc || ""; state.dirty = !!p.dirty; state.lastSent = p.lastSent || null;
+      state.rate = Number.isFinite(p.rate) && p.rate >= 0 && p.rate <= 100000 ? p.rate : 13;
+      state.rateHistory = cleanRateHistory(p.rateHistory);
+      state.lastExport = p.lastExport || null;
+    }
+  } catch (e) { /* lege start */ }
+}
+function saveState() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); publishStart(); return true; }
+  catch (e) { toast("Opslaan mislukt. Is de opslag vol of geblokkeerd?"); return false; }
+}
+
+/* ---------- Uren doorgeven aan de Scriptable-widget ----------
+   Alleen datums, begin-/einduren, tarief en het jaartotaal gaan naar
+   het vaste ntfy-topic. Geen klanten, aankopen of koppelcode. */
+const WIDGET_TOPIC = "wu-widget-4e91c7a2b8d60f35";
+const WIDGET_LAST_START_KEY = "werkuren-widget-last-start";
+const WIDGET_LAST_BODY_KEY = "werkuren-widget-last-body";
+let widgetTimer = null, widgetPending = false;
+let widgetLastBody = "", widgetLastStartInfo = { date: "", start: "" };
+try {
+  const rawStart = localStorage.getItem(WIDGET_LAST_START_KEY) || "";
+  if (rawStart.startsWith("{")) {
+    const parsed = JSON.parse(rawStart);
+    widgetLastStartInfo = { date: parsed.date || "", start: parsed.start || "" };
+  } else {
+    widgetLastStartInfo = { date: "", start: rawStart };   // oude opslag
+  }
+  widgetLastBody = localStorage.getItem(WIDGET_LAST_BODY_KEY) || "";
+} catch (e) {}
+
+/* iOS laat een fetch soms hangen; met een abort timer blijven de wachtrijen niet vastlopen. */
+async function fetchMetTimeout(url, opties, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms || 20000);
+  try { return await fetch(url, Object.assign({}, opties, { signal: controller.signal })); }
+  finally { clearTimeout(timer); }
+}
+
+async function publiceerWidgetNu(beacon) {
+  if (!IS_PWA) { widgetPending = false; return; }   // geen oude Safari-kopie het topic laten overschrijven
+  try {
+    const nu = new Date();
+    const dag = iso(nu);
+    const maand = dag.slice(0, 7);
+    const wkStart = iso(mondayOf(nu));
+    const wkEind = iso(addDays(mondayOf(nu), 6));
+    const records = {};
+    Object.keys(state.records).sort().forEach(function (k) {
+      if (!validDayKey(k) || (state.deleted && state.deleted[k])) return;
+      if (!(k === dag || k.slice(0, 7) === maand || (k >= wkStart && k <= wkEind))) return;
+      const r = state.records[k] || {};
+      records[k] = { start: veiligeTijd(r.start), end: veiligeTijd(r.end) };
+    });
+    // Totaal van dit kalenderjaar: alleen één getal, geen extra gegevens.
+    // Dezelfde minutenregel als dayHours() en als nachtOverdracht() in de widgets.
+    const jaarStart = dag.slice(0, 4) + "-01-01";
+    let jaarMin = 0;
+    Object.keys(state.records).forEach(function (k) {
+      if (!validDayKey(k) || k < jaarStart || k > dag) return;
+      if (state.deleted && state.deleted[k]) return;
+      const min = recordMinutes(k, state.records[k], nu);
+      if (min > 0) jaarMin += min;
+    });
+
+    const rec = state.records[dag] || {};
+    const startNu = rec.start || "";
+    // Op 15 minuten afronden: het jaartotaal loopt mee zonder dat we elke
+    // minuut een nieuw bericht sturen.
+    const jaarMinRond = Math.round(jaarMin / 15) * 15;
+    // Alleen posten als er iets veranderd is. pullPc() roept saveState()
+    // immers elke 30 seconden aan, ook zonder nieuwe gegevens.
+    const payload = {
+      date: dag,
+      start: startNu,
+      end: rec.end || "",
+      rate: Number(state.rate) > 0 && isFinite(state.rate) ? Number(state.rate) : 13,
+      records: records,
+      yearMin: jaarMinRond
+    };
+    // Alleen een clear als het beginuur op déze dag eerder was gepubliceerd.
+    if (widgetLastStartInfo.date === dag && widgetLastStartInfo.start && !startNu) payload.clear = true;
+    const handtekening = JSON.stringify(payload);
+    if (handtekening === widgetLastBody) { widgetPending = false; return; }
+    const vorige = widgetLastBody, vorigeStart = widgetLastStartInfo;
+    widgetLastBody = handtekening;
+    widgetLastStartInfo = { date: dag, start: startNu };
+    const body = JSON.stringify(Object.assign({ at: Date.now() }, payload));
+    try {
+      if (beacon && navigator.sendBeacon) {
+        // Bij sluiten/achtergronden mag iOS de fetch annuleren; beacon komt wél aan.
+        const ok = navigator.sendBeacon(NTFY + WIDGET_TOPIC,
+          new Blob([body], { type: "text/plain;charset=UTF-8" }));
+        if (!ok) throw new Error("beacon geweigerd");   // wachtrij vol: niet als bezorgd markeren
+      } else {
+        const antwoord = await fetchMetTimeout(NTFY + WIDGET_TOPIC, {
+          method: "POST", body: body,
+          headers: { "X-Title": "Werkuren widget" },
+          keepalive: !!beacon
+        }, 15000);
+        if (!antwoord.ok) throw new Error("HTTP " + antwoord.status);
+      }
+      widgetPending = false;
+      try {
+        localStorage.setItem(WIDGET_LAST_START_KEY, JSON.stringify(widgetLastStartInfo));
+        localStorage.setItem(WIDGET_LAST_BODY_KEY, handtekening);
+      } catch (e) {}
+    } catch (e) {
+      // Niets als bezorgd markeren: bij de volgende opslag of online-event
+      // wordt het opnieuw gestuurd.
+      widgetLastBody = vorige;
+      widgetLastStartInfo = vorigeStart;
+      widgetPending = true;
+    }
+  } catch (e) { /* widget werkt gewoon weer bij de volgende opslag */ }
+}
+function publishStart() {
+  widgetPending = true;
+  clearTimeout(widgetTimer);
+  widgetTimer = setTimeout(function () { widgetTimer = null; publiceerWidgetNu(false); }, 2500);
+}
+
+/* ---------- datum helpers ---------- */
+const pad = n => String(n).padStart(2, "0");
+function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function mondayOf(d) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const wd = (x.getDay() + 6) % 7;           // maandag = 0
+  x.setDate(x.getDate() - wd);
+  return x;
+}
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function fmt(d) { return pad(d.getDate()) + "-" + pad(d.getMonth() + 1) + "-" + d.getFullYear(); }
+function fmtShort(d) { return pad(d.getDate()) + "-" + pad(d.getMonth() + 1); }
+
+/* ---------- tijd en uren: zelfde regels als de pc-app ---------- */
+function parseTime(v) {
+  v = (v || "").trim();
+  if (!v) return null;
+  let m = v.match(/^(\d{1,2})$/);
+  if (m) { const h = +m[1]; if (h >= 0 && h <= 23) return h * 60; }
+  m = v.match(/^(\d{1,2})[:.](\d{2})$/);
+  if (m) { const h = +m[1], mi = +m[2]; if (h >= 0 && h <= 23 && mi >= 0 && mi <= 59) return h * 60 + mi; }
+  throw new Error("Ongeldig tijdstip: " + v);
+}
+function hoursBetween(s, e) {
+  let a, b;
+  try { a = parseTime(s); b = parseTime(e); } catch (err) { return 0; }
+  if (a === null || b === null) return 0;
+  let min = b - a;
+  if (min < 0) min += 24 * 60;
+  return min / 60;
+}
+/* Eén gedeelde minutenberekening voor dayHours() en het widget-jaartotaal.
+   Leeg einduur = nog niet ingevuld: alléén vandaag meetellen tot nu, nóóit
+   doortellen naar gisteren. Bij een échte nachtdienst (eind vóór begin) loopt
+   de dienst van start tot min(eind volgende dag, nu). Dat is dezelfde grens
+   als nachtOverdracht() in beide Scriptable-widgets hanteert. */
+function recordMinutes(key, r, nu) {
+  if (!r || !validDayKey(key)) return 0;
+  let s, e;
+  try { s = parseTime(r.start); e = parseTime(r.end); } catch (err) { return 0; }
+  if (s === null) return 0;
+  const nuMin = nu.getHours() * 60 + nu.getMinutes();
+  if (e === null) return key === iso(nu) && nuMin > s ? nuMin - s : 0;
+  let min = e - s;
+  if (min < 0) {
+    const grens = key === iso(nu) ? nuMin
+      : (key === iso(addDays(nu, -1)) ? nuMin + 24 * 60 : Infinity);   // ouder/toekomst: volledig, zoals in de widget
+    min = Math.min(e + 24 * 60, grens) - s;
+  }
+  return min > 0 ? min : 0;
+}
+const nl = (n, dec = 2) => n.toFixed(dec).replace(".", ",");
+/* Overuren: hele uren zonder ",00" (1,00 -> 1; 1,25 blijft 1,25). */
+const nlKort = n => nl(n).replace(/,00$/, "");
+const STANDAARD_DAGUREN = 8;   // uren boven deze grens zijn overuren
+
+/* ---------- parsing van de tekstvelden: zelfde regels als de pc-app ---------- */
+function parseClients(text) {
+  const out = [];
+  text.split(/\r?\n/).forEach(line => {
+    line = line.trim();
+    if (!line) return;
+    const name = line.split("|")[0].trim();
+    if (name) out.push({ name: name, materials: "" });
+  });
+  return out;
+}
+function parsePurchases(text) {
+  const out = [];
+  text.split(/\r?\n/).forEach(line => {
+    line = line.trim();
+    if (!line) return;
+    // Het valutateken hoort bij het bedrag, ook als het vóór het getal staat
+    // ("€ 12,50" is geen winkel met de naam "€").
+    const m = line.match(/^(.*?)\s+([€$]?\s*[0-9]+(?:[.,][0-9]{1,2})?\s*€?)$/);
+    const store = m ? m[1].trim() : "";
+    if (m && store && !/^[€$]+$/.test(store)) {
+      const bedrag = m[2].replace(/[€$\s]/g, "").replace(",", ".");
+      const amount = parseFloat(bedrag);
+      if (Number.isFinite(amount) && amount >= 0 && amount < 1e12) out.push({ store: store, amount: amount });
+    }
+  });
+  return out;
+}
+
+/* ---------- weergave ---------- */
+let weekStart = mondayOf(new Date());
+let selected = null;   // bij het openen van de app zijn alle dagen dicht
+function isInWeek(key) {
+  for (let i = 0; i < 7; i++) if (iso(addDays(weekStart, i)) === key) return true;
+  return false;
+}
+
+const $ = id => document.getElementById(id);
+function recOf(key) { return state.records[key] || { start: "", end: "", clients: [], purchases: [] }; }
+
+const eur = n => { if (!Number.isFinite(n)) n = 0; const [a, b] = n.toFixed(2).split("."); return "€ " + a.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + (b || "00"); };
+
+/* ---------- storting en cash: zelfde berekening als de pc-app ---------- */
+const MONTHS_NL = ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
+const monthStart = (y, m) => new Date(y, m - 1, 1);
+function depositFor(y, m) {                       // eigen waarde van die maand, anders de laatste eerdere, anders 0
+  const k = y + "-" + pad(m), dep = state.deposits || {};
+  if (k in dep) return dep[k];
+  let best = null;
+  for (const x in dep) if (x < k && (best === null || x > best)) best = x;
+  return best === null ? 0 : dep[best];
+}
+function lopendeDienst() {
+  const nu = new Date(), k = iso(nu), g = iso(addDays(nu, -1));
+  return [k, g].some(x => { const r = state.records[x]; return !!(r && r.start && !r.end); });
+}
+function dayHours(key) {
+  if (!validDayKey(key)) return 0;
+  const r = state.records[key]; if (!r) return 0;
+  return recordMinutes(key, r, new Date()) / 60;
+}
+function rateVoor(key) {                         // uurloon dat op die dag gold
+  const h = state.rateHistory || [];
+  if (!h.length) return state.rate;
+  let r = h[0].rate;
+  for (const x of h) { if (x.from <= key) r = x.rate; else break; }
+  return r;
+}
+function monthEarned(y, m, upto) {                // verdiend uit uren in die maand, t/m 'upto' (Date) of de hele maand
+  let last = new Date(y, m, 0).getDate();
+  if (upto) {
+    if (upto < monthStart(y, m)) return 0;
+    if (upto.getFullYear() === y && upto.getMonth() + 1 === m) last = upto.getDate();
+  }
+  let bedrag = 0;
+  for (let d = 1; d <= last; d++) {
+    const k = y + "-" + pad(m) + "-" + pad(d);
+    bedrag += dayHours(k) * rateVoor(k);
+  }
+  return bedrag;
+}
+function corrTotal(y, m, upto) {                  // afstemmingen van de pc in die maand, t/m 'upto'
+  const pre = y + "-" + pad(m) + "-", lim = upto ? iso(upto) : "9999-99-99";
+  let t = 0;
+  for (const k in state.corrections) if (k.startsWith(pre) && k <= lim) t += state.corrections[k];
+  return t;
+}
+const hasCorr = (y, m) => Object.keys(state.corrections).some(k => k.startsWith(y + "-" + pad(m) + "-"));
+function cashDueMonth(y, m, upto) {
+  if (upto && upto < monthStart(y, m)) return 0;
+  return Math.max(0, monthEarned(y, m, upto) + corrTotal(y, m, upto) - depositFor(y, m));
+}
+function monthsIn(a, b) {
+  const out = [];
+  for (let d = new Date(a); d <= b; d = addDays(d, 1)) {
+    const y = d.getFullYear(), m = d.getMonth() + 1;
+    if (!out.some(x => x[0] === y && x[1] === m)) out.push([y, m]);
+  }
+  return out;
+}
+function weekCash(a, b) {                         // cash voor de uren van a t/m b: toename van (verdiend - storting)
+  let t = 0;
+  monthsIn(a, b).forEach(([y, m]) => { t += cashDueMonth(y, m, b) - cashDueMonth(y, m, addDays(a, -1)); });
+  return Number(t.toFixed(2));
+}
+const hasCashEffect = (y, m) => depositFor(y, m) > 0 || hasCorr(y, m);
+const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function headHTML(i, d, rec) {
+  const h = dayHours(iso(d));
+  const tarief = rateVoor(iso(d));
+  const over = h > STANDAARD_DAGUREN ? h - STANDAARD_DAGUREN : 0;   // overuren die dag
+  const cl = listOf(rec.clients).map(c => (c && typeof c === "object" ? c.name : c) || "").filter(Boolean).join(", ");
+  const pu = listOf(rec.purchases).map(p => {
+    const store = p && typeof p === "object" ? p.store : p, amount = p && typeof p === "object" ? p.amount : 0;
+    return (String(store || "") + " " + eur(+amount || 0)).trim();
+  }).join("; ");
+  function geldig(v) { try { return parseTime(v) !== null; } catch (e) { return false; } }
+  const t = rec.start || rec.end ? ((geldig(rec.start) ? rec.start : "—") + " – " + (geldig(rec.end) ? rec.end : "—")) : "";
+  return '<div class="top"><div><span class="name">' + DAY_NAMES[i] + '</span><span class="date">' + fmtShort(d) + '</span></div>' +
+    '<div class="nums">' +
+      '<div class="num"><span class="hours' + (h ? "" : " zero") + '">' + (h ? nl(h) + " u" : "—") + '</span>' +
+        (over ? '<span class="extra">+' + nlKort(over) + ' u over</span>' : "") + '</div>' +
+      '<div class="num"><span class="pay">' + (h ? eur(h * tarief) : "") + '</span>' +
+        (over ? '<span class="extra">+' + eur(over * tarief) + '</span>' : "") + '</div>' +
+    '</div></div>' +
+    (t ? '<div class="line">🕐 ' + esc(t) + '</div>' : "") + (cl ? '<div class="line">👤 ' + esc(cl) + '</div>' : "") + (pu ? '<div class="line">🧾 ' + esc(pu) + '</div>' : "");
+}
+/* Badge op het appicoon: hele uren van de lopende week, afgerond.
+   iOS 16.4+ staat dit alleen toe voor een web-app op het startscherm en
+   alleen als de gebruiker meldingen heeft toegestaan. */
+function huidigeWeekUren() {
+  const ma = mondayOf(new Date());
+  let h = 0;
+  for (let i = 0; i < 7; i++) h += dayHours(iso(addDays(ma, i)));
+  return h;
+}
+async function updateBadge() {
+  if (!("setAppBadge" in navigator)) return;
+  const knop = $("badgeBtn"), status = $("badgeStatus");
+  const toestemming = typeof Notification === "undefined" ? "default" : Notification.permission;
+  if (toestemming !== "granted") {
+    knop.hidden = false; status.hidden = true;
+    if ("clearAppBadge" in navigator) { try { await navigator.clearAppBadge(); } catch (e) {} }
+    return;
+  }
+  knop.hidden = true; status.hidden = false;
+  try { await navigator.setAppBadge(Math.round(huidigeWeekUren())); } catch (e) {}
+}
+$("badgeBtn").addEventListener("click", async () => {
+  if (typeof Notification === "undefined") { toast("Deze browser ondersteunt geen badge."); return; }
+  try {
+    const antwoord = await Notification.requestPermission();
+    if (antwoord === "granted") { toast("Badge aan: hele uren van deze week."); updateBadge(); }
+    else toast("Zonder meldingen-toestemming toont iOS geen badge.");
+  } catch (e) { toast("Badge kon niet worden aangezet."); }
+});
+
+function updateTotals() {
+  let h = 0, p = 0, over = 0, weekPay = 0, overPay = 0;
+  for (let i = 0; i < 7; i++) {
+    const k = iso(addDays(weekStart, i));
+    const rec = recOf(k);
+    const dh = dayHours(k);
+    const tarief = rateVoor(k);
+    h += dh;
+    weekPay += dh * tarief;
+    if (dh > STANDAARD_DAGUREN) {
+      const o = dh - STANDAARD_DAGUREN;    // overuren per dag
+      over += o;
+      overPay += o * tarief;
+    }
+    listOf(rec.purchases).forEach(x => { p += +(x && typeof x === "object" ? x.amount : 0) || 0; });
+  }
+  $("totHours").innerHTML = "Totaal uren: " + nl(h) +
+    (over ? '<span class="extra">+' + nlKort(over) + ' u over</span>' : "");
+  $("totPay").innerHTML = "Week: " + eur(weekPay) +
+    (over ? '<span class="extra">+' + eur(overPay) + '</span>' : "");
+  $("totBuy").textContent = p ? "Aankopen deze week: " + eur(p) : "";
+  const we = addDays(weekStart, 6), cashMonths = monthsIn(weekStart, we).filter(([y, m]) => hasCashEffect(y, m)), box = $("totCash");
+  if (!cashMonths.length) box.hidden = true;
+  else {
+    const cashH = weekCash(weekStart, we);
+    const parts = cashMonths.map(([y, m]) => { const c = corrTotal(y, m, we);
+      return MONTHS_NL[m - 1] + ": verdiend " + eur(monthEarned(y, m, we)) + (c ? (c > 0 ? " + " : " − ") + "correctie " + eur(Math.abs(c)) : "") + " − gestort " + eur(depositFor(y, m)); });
+    box.hidden = false;
+    box.innerHTML = '<div class="main"><span>Te ontvangen deze week</span><b>' + eur(cashH + p) + '</b></div>' +
+      '<div class="sub">uren ' + eur(cashH) + ' + aankopen ' + eur(p) + '</div>' + parts.map(t => '<div class="sub">' + esc(t) + '</div>').join("");
+  }
+  const ref = selected && isInWeek(selected) ? selected : iso(weekStart), pre = ref.slice(0, 7);
+  const vandaagK = iso(new Date());
+  let mh = 0, mp = 0, md = 0, mPay = 0;
+  // Toekomstige datums (bijv. uit een pc-snapshot) tellen niet in de maand mee.
+  for (const k in state.records) if (validDayKey(k) && k.startsWith(pre) && k <= vandaagK) {
+    const rec = state.records[k], x = dayHours(k);
+    mh += x; mPay += x * rateVoor(k); if (x) md++;
+    listOf(rec.purchases).forEach(y => { mp += +(y && typeof y === "object" ? y.amount : 0) || 0; });
+  }
+  const mn = new Date(+pre.slice(0, 4), +pre.slice(5, 7) - 1, 1).toLocaleString("nl-BE", { month: "long", year: "numeric" });
+  const py = +pre.slice(0, 4), pm = +pre.slice(5, 7);
+  $("totMonth").innerHTML = "<b>" + mn + "</b><br>" + nl(mh) + " uur &middot; " + eur(mPay) + "<br>" + md + " dagen" + (mp ? " &middot; aankopen " + eur(mp) : "") +
+    (hasCashEffect(py, pm) ? "<br>gestort " + eur(depositFor(py, pm)) + " &middot; cash te ontvangen " + eur(cashDueMonth(py, pm)) : "");
+}
+let scrollNaOpen = null;
+/* Meet de echte veilige bovenrand. In een iOS-web-app loopt de pagina onder
+   de statusbalk/Dynamic Island door; env() geeft dan de juiste hoogte.
+   We meten hem zelf, omdat Safari CSS scroll-margin niet altijd toepast bij
+   een programmatische scroll. */
+function veiligeBovenrand() {
+  let px = 0;
+  try {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;opacity:0;pointer-events:none;padding-top:env(safe-area-inset-top, 0px)";
+    document.documentElement.appendChild(probe);
+    px = parseFloat(getComputedStyle(probe).paddingTop) || 0;
+    probe.remove();
+  } catch (e) {}
+  // In de home-screen-app moet de kop altijd vrij van de island blijven.
+  // In een losse Safari-tab is geen statusbalk-overlap en volstaat de meting.
+  if (IS_PWA && isIOS() && px < 59) px = 59;
+  return px;
+}
+function render() {
+  $("weekLabel").textContent = fmt(weekStart) + "  t/m  " + fmt(addDays(weekStart, 6));
+  const wrap = $("days"); wrap.innerHTML = "";
+  const todayKey = iso(new Date());
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(weekStart, i), key = iso(d), rec = recOf(key), open = key === selected;
+    const box = document.createElement("div");
+    box.className = "day" + (open ? " open" : "") + (key === todayKey ? " today" : "");
+    box.dataset.key = key;
+    const head = document.createElement("button");
+    head.className = "day-head"; head.innerHTML = headHTML(i, d, rec);
+    head.addEventListener("click", () => {
+      flush();
+      selected = open ? null : key;
+      if (selected) scrollNaOpen = key;   // geopende dag bovenaan in beeld
+      render();
+    });
+    box.appendChild(head);
+    if (open) box.appendChild(buildEditor(key, rec));
+    wrap.appendChild(box);
+  }
+  if (scrollNaOpen) {
+    const doel = Array.from(wrap.children).find(el => el.dataset.key === scrollNaOpen);
+    if (doel) {
+      const huidig = window.pageYOffset || document.documentElement.scrollTop || 0;
+      const y = Math.max(0, doel.getBoundingClientRect().top + huidig - veiligeBovenrand() - 24);
+      try { window.scrollTo({ top: y, behavior: "smooth" }); }
+      catch (e) { window.scrollTo(0, y); }
+    }
+    scrollNaOpen = null;
+  }
+  updateTotals();
+  updateBadge();
+  $("rate").value = nl(state.rate);
+  $("lastExport").textContent = state.lastExport ? "Laatst gedeeld: " + new Date(state.lastExport).toLocaleString("nl-BE") : "";
+}
+
+/* ---------- editor ---------- */
+let saveTimer = null, editorRefs = null;
+function buildEditor(key, rec) {
+  const ed = document.createElement("div");
+  ed.className = "editor";
+  const clientsDraft = rec.clients_text !== undefined ? rec.clients_text
+    : listOf(rec.clients).map(c => (c && typeof c === "object" ? c.name : c) || "").join("\n");
+  const purchasesDraft = rec.purchases_text !== undefined ? rec.purchases_text
+    : listOf(rec.purchases).map(p => ((p && typeof p === "object" ? p.store : p) + " " + String(p && typeof p === "object" ? p.amount : "").replace(".", ",")).trim()).join("\n");
+
+  ed.innerHTML =
+    '<div class="row2">' +
+      '<div><label for="f-start">Beginuur</label><input id="f-start" inputmode="decimal" autocomplete="off"></div>' +
+      '<div><label for="f-end">Einduur</label><input id="f-end" inputmode="decimal" autocomplete="off"></div>' +
+    '</div>' +
+    '<div class="err" id="f-err"></div>' +
+    '<label for="f-clients">Klanten</label>' +
+    '<textarea id="f-clients" autocapitalize="words"></textarea><div class="chips" id="f-chips"></div>' +
+    '<label for="f-purch">Aankopen</label>' +
+    '<textarea id="f-purch"></textarea>' +
+    '' +
+    '<div class="saved"><span id="f-saved">Automatisch bewaard</span><button class="link" id="f-agenda">Zet in agenda</button><button class="link" id="f-clear">Dag leegmaken</button></div>';
+
+  const q = id => ed.querySelector(id);
+  q("#f-start").value = rec.start || "";
+  q("#f-end").value = rec.end || "";
+  q("#f-clients").value = clientsDraft;
+  q("#f-purch").value = purchasesDraft;
+  editorRefs = { key, start: q("#f-start"), end: q("#f-end"), clients: q("#f-clients"), purch: q("#f-purch"),
+                 err: q("#f-err"), saved: q("#f-saved"), chips: q("#f-chips") };
+
+  ["start", "end", "clients", "purch"].forEach(k => editorRefs[k].addEventListener("input", schedule));
+  ["input", "focus"].forEach(ev => editorRefs.clients.addEventListener(ev, renderChips));
+  ["start", "end"].forEach(k => editorRefs[k].addEventListener("change", () => { editorRefs[k].value = normTime(editorRefs[k].value); schedule(); }));
+  renderChips();
+  const tas = [q("#f-clients"), q("#f-purch")];
+  tas.forEach(t => t.addEventListener("input", () => grow(t)));
+  requestAnimationFrame(() => tas.forEach(grow));
+  q("#f-clients").addEventListener("focus", e => {
+    const t = e.target;
+    if (t.value && !t.value.endsWith("\n")) { t.value += "\n"; grow(t); renderChips(); }
+  });
+  q("#f-clear").addEventListener("click", () => {
+    const key = editorRefs.key, prevTomb = state.deleted[key];
+    const prev = state.records[key] ? JSON.parse(JSON.stringify(state.records[key])) : null;
+    editorRefs.start.value = editorRefs.end.value = editorRefs.clients.value = editorRefs.purch.value = "";
+    flush(true, true); renderChips();
+    toast("Dag leeggemaakt.", "Ongedaan maken", () => {
+      if (prev) { prev.updated = new Date().toISOString(); state.records[key] = prev; delete state.deleted[key]; }
+      else if (prevTomb) state.deleted[key] = prevTomb; else delete state.deleted[key];
+      markDirty(); saveState(); render();
+    }, 9000);
+  });
+  // Naar de iOS-agenda via Scriptable. Alleen lokale gegevens gaan mee;
+  // niets naar het widget-topic, GitHub of de pc-koppeling.
+  q("#f-agenda").addEventListener("click", () => {
+    flush();
+    const r = editorRefs, rec = state.records[r.key];
+    const start = rec && rec.start ? rec.start : normTime(r.start.value);
+    const end = rec && rec.end ? rec.end : normTime(r.end.value);
+    try {
+      if (!start || !end) throw 0;
+      parseTime(start); parseTime(end);
+    } catch (e) {
+      toast("Vul eerst een geldig begin- en einduur in.");
+      return;
+    }
+    const klanten = (rec && Array.isArray(rec.clients) ? rec.clients : parseClients(r.clients.value))
+      .map(c => String((c && typeof c === "object" ? c.name : c) || "").trim()).filter(Boolean);
+    // Vanuit de home-screen-app werkt de universal link niet betrouwbaar:
+    // die eindigde op de Scriptable-website. Het eigen scriptable://-scheme
+    // start het script wél direct (bevestigd door Scriptable-documentatie).
+    const args = new URLSearchParams({ scriptName: "agenda", date: r.key, start: start, end: end, clients: klanten.join("|") });
+    const link = document.createElement("a");
+    link.href = "scriptable:///run?" + args.toString();
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    toast("Scriptable wordt geopend…");
+  });
+  return ed;
+}
+
+const FIXED = ["laden magazijn", "laden winkel", "lossen magazijn", "winkel magazijn", "vuil afvoeren"];
+function topNames(keys) {
+  const m = {};
+  keys.forEach(k => listOf((state.records[k] || {}).clients).forEach(c => {
+    const n = String((c && typeof c === "object" ? c.name : c) || "").trim(), l = n.toLowerCase();
+    if (n) (m[l] = m[l] || { n: n, c: 0 }).c++;
+  }));
+  return Object.values(m).sort((a, b) => b.c - a.c || a.n.localeCompare(b.n)).map(x => x.n);
+}
+function grow(el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; }
+function renderChips() {
+  const r = editorRefs; if (!r) return;
+  const lines = r.clients.value.split("\n"), last = lines[lines.length - 1].trim().toLowerCase();
+  const have = new Set(lines.slice(0, -1).map(l => l.split("|")[0].trim().toLowerCase()));
+  const keys = Object.keys(state.records).sort().reverse();
+  const all = topNames(keys);
+  const recent = topNames(keys.filter(k => { const x = state.records[k] || {}; return x.start || x.end || listOf(x.clients).length; }).slice(0, 7));
+  const shown = new Set(have);
+  const take = (list, max, cls) => {
+    const out = [];
+    for (const n of list) {
+      const l = n.toLowerCase();
+      if (shown.has(l) || (last && (l === last || !l.includes(last)))) continue;
+      shown.add(l); out.push(n); if (out.length >= max) break;
+    }
+    return [cls, out];
+  };
+  const rows = last ? [take(FIXED.concat(all), 12, "")] : [take(FIXED, 5, "fx"), take(all, 5, "al"), take(recent, 5, "rc")];
+  r.chips.innerHTML = "";
+  rows.forEach(([cls, names]) => {
+    if (!names.length) return;
+    const row = document.createElement("div"); row.className = "chiprow";
+    names.forEach(n => {
+      const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = n;
+      b.addEventListener("click", () => {
+        lines[lines.length - 1] = n; r.clients.value = lines.join("\n") + "\n";
+        grow(r.clients); r.clients.focus(); schedule(); renderChips();
+      });
+      row.appendChild(b);
+    });
+    r.chips.appendChild(row);
+  });
+}
+function schedule() {
+  if (!editorRefs) return;
+  editorRefs.saved.textContent = "Wijzigingen worden bewaard…";
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => flush(true), 500);
+}
+
+/* 830 / 8,30 / 8.30 worden 8:30 (het iOS-toetsenbord heeft geen dubbele punt) */
+function normTime(v) {
+  v = v.trim().replace(/[,.]/g, ":");
+  if (/^\d{3,4}$/.test(v)) v = v.slice(0, -2) + ":" + v.slice(-2);
+  return v;
+}
+function flush(rerenderHeader, forceDeleteMark) {
+  clearTimeout(saveTimer); saveTimer = null;
+  const r = editorRefs;
+  if (!r || !document.body.contains(r.start)) return;
+  const start = normTime(r.start.value), end = normTime(r.end.value);
+  const clientsText = r.clients.value, purchText = r.purch.value;
+
+  let msg = "", startOk = false, endOk = false;
+  try { parseTime(start); startOk = true; } catch (e) { msg = e.message; }
+  try { parseTime(end); endOk = true; } catch (e) { msg = msg || e.message; }
+  r.err.textContent = msg;
+
+  const old = state.records[r.key];
+  // Een leeg veld is een bewuste wissing. Alleen een óngeldige, niet-lege
+  // waarde behoudt de laatste geldige waarde.
+  const veiligeStart = !start ? "" : (startOk ? start : (old && old.start) || "");
+  const veiligeEind = !end ? "" : (endOk ? end : (old && old.end) || "");
+  if (msg && !start && !end && !clientsText.trim() && !purchText.trim() && !old) return;
+  const isEmpty = !veiligeStart && !veiligeEind && !clientsText.trim() && !purchText.trim();
+  if (isEmpty) {
+    // Alleen een verwijdermarkering als de dag op de telefoon bestond of expliciet is leeggemaakt.
+    if (old || forceDeleteMark) { delete state.records[r.key]; state.deleted[r.key] = new Date().toISOString(); markDirty(); }
+  } else {
+    const unchanged = old && old.start === veiligeStart && old.end === veiligeEind &&
+      (old.clients_text || "").trimEnd() === clientsText.trimEnd() && (old.purchases_text || "").trimEnd() === purchText.trimEnd();
+    if (!unchanged) {
+      state.records[r.key] = {
+        start: veiligeStart, end: veiligeEind,
+        clients: parseClients(clientsText), purchases: parsePurchases(purchText),
+        clients_text: clientsText, purchases_text: purchText,
+        updated: new Date().toISOString()
+      };
+      delete state.deleted[r.key]; markDirty();
+    }
+  }
+  if (saveState()) r.saved.textContent = "Automatisch bewaard";
+  if (rerenderHeader) refreshHeaders();
+}
+
+/* Alleen de kopregels en totalen vernieuwen, zodat het toetsenbord open blijft. */
+function refreshHeaders() {
+  const boxes = $("days").children;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(weekStart, i);
+    boxes[i].querySelector(".day-head").innerHTML = headHTML(i, d, recOf(iso(d)));
+  }
+  updateTotals();
+  updateBadge();
+}
+
+/* ---------- navigatie ---------- */
+function goWeek(days) {
+  flush();
+  weekStart = addDays(weekStart, days);
+  selected = iso(weekStart);
+  render();
+}
+$("prev").addEventListener("click", () => goWeek(-7));
+$("next").addEventListener("click", () => goWeek(7));
+$("thisWeek").addEventListener("click", () => {
+  flush();
+  weekStart = mondayOf(new Date());
+  const t = iso(new Date());
+  selected = isInWeek(t) ? t : iso(weekStart);
+  scrollNaOpen = selected;
+  render();
+});
+$("rate").addEventListener("change", () => {
+  flush();   // eerst de lopende invoer bewaren; render() bouwt de editor opnieuw op
+  const v = parseFloat($("rate").value.replace("€", "").replace(",", "."));
+  if (Number.isFinite(v) && v >= 0 && v <= 100000 && v !== state.rate) {
+    let h = cleanRateHistory(state.rateHistory);
+    if (!h.length) {                       // eerste wijziging: oude tarief blijft gelden
+      const keys = Object.keys(state.records).filter(validDayKey).sort();
+      h = [{ from: keys[0] || iso(new Date()), rate: state.rate }];
+    }
+    const today = iso(new Date());
+    h = h.filter(x => x.from !== today);
+    h.push({ from: today, rate: v });
+    h.sort((a, b) => a.from.localeCompare(b.from));
+    state.rateHistory = h;
+    state.rate = v;
+    saveState();
+  }
+  render();
+});
+
+/* ---------- export naar pc ---------- */
+function buildExport() {
+  flush();
+  const recs = {};
+  Object.keys(state.records).sort().forEach(k => { recs[k] = state.records[k]; });
+  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: state.deleted }, null, 2);
+}
+function markExported() { state.lastExport = new Date().toISOString(); saveState(); $("lastExport").textContent = "Laatst gedeeld: " + new Date(state.lastExport).toLocaleString("nl-BE"); }
+
+$("share").addEventListener("click", async () => {
+  const json = buildExport();
+  const name = "uren-telefoon-" + iso(new Date()) + ".json";
+  const file = new File([json], name, { type: "application/json" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: "Werkuren" });
+      markExported();
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") return;      // gebruiker annuleerde
+  }
+  // Terugval: gewoon downloaden
+  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  markExported();
+  toast("Bestand bewaard: " + name);
+});
+
+$("copy").addEventListener("click", async () => {
+  const json = buildExport();
+  try { await navigator.clipboard.writeText(json); markExported(); toast("Gekopieerd."); }
+  catch (e) { toast("Kopiëren mislukt."); }
+});
+
+/* ---------- herstellen van pc-snapshot ---------- */
+$("restoreOnline").addEventListener("click", () => {
+  if (!state.pair) { toast("Koppel eerst met de pc."); return; }
+  pullPc(true);                       // nieuwste versleutelde snapshot, ook over oude wissingmarkeringen
+});
+$("restore").addEventListener("click", () => $("restoreFile").click());
+$("restoreFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    flush();
+    const d = JSON.parse(await f.text());
+    if (d.format !== "werkuren-pc" || !d.records || typeof d.records !== "object" || Array.isArray(d.records)) throw 0;
+    // Eerst alles valideren in een tijdelijk object; pas daarna de state aan.
+    // cleanRecords() gooit ongeldige datums en vreemde clients/purchases eruit.
+    const nieuwe = cleanRecords(d.records);
+    Object.keys(nieuwe).forEach(k => {
+      if (state.records[k] || state.deleted[k]) delete nieuwe[k];
+      else nieuwe[k].updated = typeof d.written === "string" ? d.written : new Date().toISOString();
+    });
+    const keys = Object.keys(nieuwe);
+    if (!keys.length) { toast("Geen geldige dagen in dit bestand."); return; }
+    if (!confirm(keys.length + " dag(en) terugzetten?")) return;
+    Object.assign(state.records, nieuwe);
+    if (Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000) state.rate = d.rate;
+    if (Array.isArray(d.rateHistory) && d.rateHistory.length) {
+      state.rateHistory = cleanRateHistory(d.rateHistory);
+    }
+    if (d.deposits && typeof d.deposits === "object") state.deposits = cleanDeposits(d.deposits);
+    if (d.corrections && typeof d.corrections === "object") state.corrections = cleanCorrections(d.corrections);
+    if (keys.length) markDirty();
+    saveState(); render(); toast(keys.length + " dag(en) hersteld.");
+  } catch (err) { toast("Dit is geen geldig pc-bestand."); }
+});
+
+/* ---------- live synchronisatie via ntfy (versleuteld) ---------- */
+const NTFY = "https://ntfy.sh/", WINDOW_DAYS = 28, CHUNK = 3000;
+/*CRYPTO-START*/
+const enc = new TextEncoder();
+const b64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); };
+const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let p = 0; a.forEach(x => { o.set(x, p); p += x.length; }); return o; };
+async function hmac(key, data) {
+  const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", k, data));
+}
+async function derive(code, sfx = "") {
+  const sec = enc.encode(code), t = await hmac(sec, enc.encode("topic" + sfx));
+  return { topic: "wu-" + Array.from(t.slice(0, 16), x => x.toString(16).padStart(2, "0")).join(""),
+           kEnc: await hmac(sec, enc.encode("enc" + sfx)), kMac: await hmac(sec, enc.encode("mac" + sfx)) };
+}
+async function seal(kEnc, kMac, plain) {
+  const nonce = crypto.getRandomValues(new Uint8Array(16)), ct = new Uint8Array(plain.length);
+  for (let i = 0; i * 32 < plain.length; i++) {
+    const ks = await hmac(kEnc, cat(nonce, new Uint8Array([i >>> 24, (i >>> 16) & 255, (i >>> 8) & 255, i & 255])));
+    for (let j = 0; j < 32 && i * 32 + j < plain.length; j++) ct[i * 32 + j] = plain[i * 32 + j] ^ ks[j];
+  }
+  return cat(nonce, await hmac(kMac, cat(nonce, ct)), ct);
+}
+async function gzip(str) {
+  return new Uint8Array(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+}
+async function pack(json, code) {
+  const { topic, kEnc, kMac } = await derive(code);
+  let raw = enc.encode(json); try { raw = await gzip(json); } catch (e) {}
+  const blob = b64(await seal(kEnc, kMac, raw)), id = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2);
+  const n = Math.ceil(blob.length / CHUNK), msgs = [];
+  for (let k = 0; k < n; k++) msgs.push(JSON.stringify({ i: id, k: k, n: n, d: blob.slice(k * CHUNK, (k + 1) * CHUNK) }));
+  return { topic, msgs };
+}
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function gunzip(u8) {
+  return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+}
+async function unseal(kEnc, kMac, raw) {
+  if (raw.length < 48) throw new Error("kort");   // 16 nonce + 32 tag; lege inhoud is geldig
+  const nonce = raw.slice(0, 16), tag = raw.slice(16, 48), ct = raw.slice(48), exp = await hmac(kMac, cat(nonce, ct));
+  let bad = 0; for (let i = 0; i < 32; i++) bad |= exp[i] ^ tag[i];
+  if (bad) throw new Error("handtekening");
+  const out = new Uint8Array(ct.length);
+  for (let i = 0; i * 32 < ct.length; i++) {
+    const ks = await hmac(kEnc, cat(nonce, new Uint8Array([i >>> 24, (i >>> 16) & 255, (i >>> 8) & 255, i & 255])));
+    for (let j = 0; j < 32 && i * 32 + j < ct.length; j++) out[i * 32 + j] = ct[i * 32 + j] ^ ks[j];
+  }
+  const plain = out[0] === 0x1f && out[1] === 0x8b ? await gunzip(out) : out;
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+/*CRYPTO-END*/
+function buildWindow() {
+  const lim = new Date(); lim.setDate(lim.getDate() - WINDOW_DAYS);
+  const limK = iso(lim), limT = lim.toISOString(), recs = {}, del = {};
+  for (const k in state.records) if (validDayKey(k) && (k >= limK || (state.records[k].updated || "") >= limT)) recs[k] = state.records[k];
+  for (const k in state.deleted) if (validDayKey(k) && (k >= limK || state.deleted[k] >= limT)) del[k] = state.deleted[k];
+  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: del });
+}
+// Oude tombstones mogen weg: zelfde venster als buildWindow() gebruikt.
+function ruimOudeTombstones() {
+  const lim = new Date(); lim.setDate(lim.getDate() - WINDOW_DAYS);
+  const limK = iso(lim), limT = lim.toISOString();
+  let gewijzigd = false;
+  for (const k in state.deleted) {
+    if (!validDayKey(k) || (k < limK && state.deleted[k] < limT)) { delete state.deleted[k]; gewijzigd = true; }
+  }
+  if (gewijzigd) saveState();
+}
+let sending = false, sendTimer = null, rev = 0, mergeEpoch = 0;
+function markDirty() {
+  if (!state.pair) return;
+  rev++; state.dirty = true; saveState();
+  clearTimeout(sendTimer); sendTimer = setTimeout(() => trySend(), 4000); setPairStatus();
+}
+async function trySend(force, leave) {
+  // Niet blokkeren op IS_PWA: de sync-topic is per koppelcode (niet het publieke
+  // widget-topic) en een blokkade laat "Wacht op verzending" eindeloos hangen.
+  if (!state.pair || sending || (!state.dirty && !force)) return;
+  flush(); const r0 = rev, e0 = mergeEpoch; sending = true; setPairStatus("Verzenden…");
+  try {
+    const { topic, msgs } = await pack(buildWindow(), state.pair);
+    for (const m of msgs) { const r = await fetchMetTimeout(NTFY + topic, { method: "POST", body: m, keepalive: !!leave }, 20000); if (!r.ok) throw new Error("HTTP " + r.status); }
+    // Een pc-merge tijdens het verzenden mag de wachtrij niet als afgehandeld markeren.
+    if (rev === r0 && mergeEpoch === e0) state.dirty = false;
+    state.lastSent = new Date().toISOString(); saveState();
+  } catch (e) { state.dirty = true; saveState(); }
+  sending = false; setPairStatus();
+}
+/*MERGE-START*/
+function mergePc(d, force, busyKey) {
+  const ts = v => { const t = Date.parse(v); return Number.isFinite(t) ? t : -Infinity; };
+  let n = 0, skipDel = 0, blocked = 0;
+  const voor = JSON.stringify([state.records, state.deleted, state.deposits, state.corrections]);
+  const written = typeof d.written === "string" ? d.written : "";
+  const pcRecords = cleanRecords(d.records), pcDeleted = cleanDeleted(d.deleted);
+  for (const k in pcRecords) {
+    const r = pcRecords[k], ru = r.updated || written;                 // pc stuurt per dag 'updated'; oude snapshots vallen terug op 'written'
+    if (k === busyKey && !force) {                                     // dag die nu in de editor openstaat: niet stil overschrijven
+      const lokaal = Math.max(ts((state.records[k] || {}).updated), ts(state.deleted[k]));
+      if (ts(ru) > lokaal) blocked++;
+      continue;
+    }
+    if (state.deleted[k] && (!force || ts(state.deleted[k]) >= ts(ru))) { skipDel++; continue; }   // op de telefoon gewist
+    const cur = state.records[k];
+    // Alleen de dag die nu in de editor openstaat, wordt door busyKey hierboven
+    // beschermd. Voor alle andere dagen — ook vandaag — wint de nieuwste
+    // tijdstempel, zodat een latere pc-wijziging van vandaag wél doorkomt.
+    // Numeriek vergelijken: '.900Z' is nieuwer dan 'Z' binnen dezelfde seconde.
+    if (cur && ts(cur.updated) >= ts(ru)) continue;                     // telefoon is nieuwer of gelijk
+    const same = cur && JSON.stringify([cur.start, cur.end, cur.clients, cur.purchases]) === JSON.stringify([r.start, r.end, r.clients, r.purchases]);
+    state.records[k] = { start: r.start, end: r.end, clients: r.clients, purchases: r.purchases,
+      clients_text: r.clients_text, purchases_text: r.purchases_text, updated: ru };
+    delete state.deleted[k];
+    if (!same) n++;
+  }
+  // Verwijderingen op de pc doorzetten (alleen als de telefoon niet nieuwer is).
+  for (const k in pcDeleted) {
+    const stamp = pcDeleted[k], cur = state.records[k];
+    if (k === busyKey && !force) {
+      const lokaal = Math.max(ts((cur || {}).updated), ts(state.deleted[k]));
+      if (ts(stamp) > lokaal) blocked++;
+      continue;
+    }
+    if (cur && ts(cur.updated) > ts(stamp)) continue;
+    if (state.deleted[k] && ts(state.deleted[k]) >= ts(stamp)) continue;
+    const hadRecord = !!cur;
+    delete state.records[k]; state.deleted[k] = stamp;
+    if (hadRecord) n++;                                                // geen "1 dag" bij dubbele tombstones
+  }
+  // Tarief blijft van de telefoon; een pc-snapshot wijzigt het nooit stiekem.
+  let cash = false;                                               // storting/afstemmingen: de pc is de baas
+  if (d.deposits && typeof d.deposits === "object") {
+    const nd = cleanDeposits(d.deposits);
+    if (JSON.stringify(nd) !== JSON.stringify(state.deposits)) { state.deposits = nd; cash = true; }
+  }
+  if (d.corrections && typeof d.corrections === "object") {
+    const nc = cleanCorrections(d.corrections);
+    if (JSON.stringify(nc) !== JSON.stringify(state.corrections)) { state.corrections = nc; cash = true; }
+  }
+  if (JSON.stringify([state.records, state.deleted, state.deposits, state.corrections]) !== voor) mergeEpoch++;
+  return { n, skipDel, cash, blocked };
+}
+/*MERGE-END*/
+let pulling = false, pullNote = "", skipDelCount = 0;
+async function pullPc(force) {
+  if (!state.pair || pulling || document.visibilityState !== "visible") return;
+  // Editor open = draft eerst opslaan, ongeacht waar de focus staat. Anders
+  // overschrijven pc-data de draft en stuurt een latere flush() hem terug.
+  const editorOpen = !!(editorRefs && document.body.contains(editorRefs.start));
+  if (editorOpen) flush();
+  // Bescherm alléén een dag met echte lokale data of een bewuste wissing.
+  // Een lege editor op een lege dag moet juist wél uit de pc-snapshot komen.
+  // Handmatig "nieuwste pc-data ophalen" (force) mag ook de open dag bijwerken;
+  // daarna wordt de editor opnieuw uit de samengevoegde staat opgebouwd.
+  const beschermKey = !force && editorOpen && (state.records[editorRefs.key] || state.deleted[editorRefs.key]) ? editorRefs.key : null;
+  if (!globalThis.crypto || !crypto.subtle || typeof DecompressionStream === "undefined") {
+    pullNote = "pc-sync niet beschikbaar: https en iOS 16.4+ nodig";
+    setPairStatus(); return;
+  }
+  pulling = true;
+  try {
+    const { topic, kEnc, kMac } = await derive(state.pair, "-pc");
+    // Cache-buster + no-store: iOS mag een oude poll nooit als "nieuwste pc-data"
+    // teruggeven. Zonder dit kan een snapshot urenlang uit de HTTP-cache komen.
+    const r = await fetchMetTimeout(NTFY + topic + "/json?poll=1&since=all&_=" + Date.now(), { cache: "no-store" }, 30000);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const groups = {};
+    (await r.text()).split("\n").forEach(line => {
+      try {
+        const ev = JSON.parse(line); if (ev.event !== "message") return;
+        const m = JSON.parse(ev.message); (groups[m.i] = groups[m.i] || { n: m.n, p: {} }).p[m.k] = m.d;
+      } catch (e) {}
+    });
+    const nu = Date.now(), grens24 = nu - 24 * 60 * 60 * 1000;
+    let best = null, teOud = false;
+    const ids = Object.keys(groups);
+    for (const id of ids) {
+      const g = groups[id]; if (Object.keys(g.p).length !== g.n) continue;
+      try {
+        const d = await unseal(kEnc, kMac, unb64(Array.from({ length: g.n }, (_, i) => g.p[i]).join("")));
+        const t = Date.parse(d.written || "");
+        // Klok van de pc die (ver) vooruit loopt: niet als nieuwste snapshot accepteren.
+        if (d.format !== "werkuren-pc" || !Number.isFinite(t) || t > nu + 5 * 60 * 1000) continue;
+        // Automatisch ophalen negeert oude snapshots; de knop "Nieuwste pc-data
+        // ophalen" (force) mag ze wél terugzetten.
+        if (!force && t < grens24) { teOud = true; continue; }
+        if (!best || d.written > best.written) best = d;
+      } catch (e) {}
+    }
+    if (!ids.length) pullNote = "geen bericht van de pc gevonden";
+    else if (!best) pullNote = teOud ? "pc-snapshot ouder dan 24 uur" : "pc-bericht niet te ontcijferen";
+    else {
+      const tijd = new Date(best.written).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" });
+      if (!force && state.lastPc === best.written) {
+        pullNote = "pc " + tijd + ": ongewijzigd";       // zelfde snapshot niet opnieuw verwerken
+      } else {
+        const m = mergePc(best, force, beschermKey);
+        skipDelCount = m.skipDel; state.lastPc = best.written; saveState();
+        if (m.n || m.cash) { if (editorOpen && !force) refreshHeaders(); else render(); }
+        if (m.n) toast(m.n + " dag(en) van de pc");
+        pullNote = "pc " + tijd + ": " + m.n + " bijgewerkt"
+          + (m.skipDel ? ", " + m.skipDel + " eerder gewist" : "")
+          + (m.blocked ? ", open dag niet bijgewerkt (pc heeft nieuwere uren)" : "");
+      }
+    }
+  } catch (e) { pullNote = "pc: fout (" + (e && e.message ? e.message : e) + ")"; }
+  pulling = false; setPairStatus();
+  if (force) toast(pullNote);
+}
+function maybeSend() {
+  if (state.pair && (state.dirty || !state.lastSent || Date.now() - Date.parse(state.lastSent) > 600000)) trySend(true);
+}
+function setPairStatus(t) {
+  $("pairRow").style.display = state.pair ? "none" : "flex";
+  $("unpair").style.display = state.pair ? "" : "none";
+  $("pcForce").style.display = state.pair && skipDelCount ? "" : "none";
+  const base = !state.pair ? "" : t || (state.dirty ? "Wacht op verzending…"
+    : (state.lastSent ? "Verzonden " + new Date(state.lastSent).toLocaleTimeString("nl-BE") : "Gekoppeld") + (state.fp ? " • controlegetal " + state.fp : ""));
+  $("pairStatus").textContent = base + (state.pair && pullNote ? " • " + pullNote : "");
+}
+$("pairBtn").addEventListener("click", () => {
+  const c = $("pairCode").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (c.length !== 24) { toast("Code heeft " + c.length + " tekens, het moeten er 24 zijn."); return; }
+  if (!/^[A-HJKMNP-Z2-9]{24}$/.test(c)) { toast("De code bevat een ongeldig teken (geen 0, 1, O, I of L)."); return; }
+  state.pair = c; state.fp = ""; state.dirty = true; saveState(); $("pairCode").value = "";
+  derive(c).then(d => { state.fp = d.topic.slice(3, 9); saveState(); setPairStatus(); })
+    .catch(() => { pullNote = "versleuteling niet beschikbaar (https nodig?)"; setPairStatus(); });
+  setPairStatus(); trySend(true);
+});
+$("unpair").addEventListener("click", () => {
+  if (confirm("Ontkoppelen?")) { state.pair = ""; skipDelCount = 0; saveState(); setPairStatus(); }
+});
+function bijWeggaan() {
+  // Eén volgorde: eerst opslaan, dan sync, dan de widget met de nú geldige data.
+  flush();
+  trySend(true, true);
+  clearTimeout(widgetTimer); widgetTimer = null;
+  publiceerWidgetNu(true);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") { maybeSend(); pullPc(); }
+  else bijWeggaan();
+});
+window.addEventListener("pagehide", bijWeggaan);
+window.addEventListener("online", () => {
+  trySend();
+  if (widgetPending) publiceerWidgetNu(false);   // mislukte widget-post alsnog sturen
+});
+$("pcForce").addEventListener("click", () => pullPc(true));
+setInterval(() => { if (state.dirty) trySend(); }, 60000);
+setInterval(pullPc, 30000);
+setInterval(() => {
+  if (document.visibilityState !== "visible") return;
+  refreshHeaders();                                   // lopende dienst telt nu ook in week/maand mee
+  if (lopendeDienst()) publishStart();                // jaartotaal van de widget loopt mee
+}, 60000);
+
+/* ---------- toast + start ---------- */
+let toastTimer;
+const toastWachtrij = [];
+function volgendeToast() {
+  if (!toastWachtrij.length) return;
+  const w = toastWachtrij.shift();
+  toonToast(w.t, w.label, w.fn, w.ms);
+}
+function toonToast(t, label, fn, ms) {
+  const el = $("toast");
+  el.textContent = t; el.classList.remove("act");
+  if (label) {
+    const b = document.createElement("button"); b.textContent = label;
+    b.addEventListener("click", () => {
+      el.classList.remove("show", "act"); clearTimeout(toastTimer);
+      if (fn) fn();
+      volgendeToast();                       // gewachte meldingen alsnog tonen
+    });
+    el.appendChild(b); el.classList.add("act");
+  }
+  el.classList.add("show"); clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.classList.remove("show", "act"); volgendeToast(); }, ms || 3200);
+}
+function toast(t, label, fn, ms) {
+  const el = $("toast");
+  // Zolang "Ongedaan maken" zichtbaar is, gewone meldingen niet kwijtraken.
+  if (!label && el.classList.contains("act")) { toastWachtrij.push({ t: t, label: label, fn: fn, ms: ms }); return; }
+  toonToast(t, label, fn, ms);
+}
+if ("serviceWorker" in navigator) {
+  const swReg = navigator.serviceWorker.register("sw.js").catch(() => {});
+  // Controleer ook bij elke terugkeer in de app of er een nieuwe versie is.
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && swReg && typeof swReg.then === "function")
+      swReg.then(r => { if (r && r.update) r.update().catch(() => {}); }).catch(() => {});
+  });
+}
+
+// Komt iemand van een widget? Op iOS tonen we de handmatige link naar de
+// geïnstalleerde web-app. Een automatische location.href wordt door iOS zonder
+// user gesture geblokkeerd en is daarom verwijderd. IS_PWA houdt deze
+// Safari-pagina ondertussen stil: geen widget-post en geen verstuur naar de pc.
+function openFromWidget() {
+  if (IS_PWA || !FROM_WIDGET || !isIOS()) return;
+  const hint = $("safariHint");
+  hint.hidden = false;
+  const link = document.createElement("a");
+  link.href = WEBAPP_OPEN_URL;
+  link.textContent = "Open de astyle-app";
+  hint.append(" ", link);
+}
+
+loadState();
+ruimOudeTombstones();
+render();
+if (!IS_PWA && isIOS()) $("safariHint").hidden = false;
+openFromWidget();
+if (state.pair && !state.fp) derive(state.pair).then(d => { state.fp = d.topic.slice(3, 9); saveState(); setPairStatus(); })
+  .catch(() => { pullNote = "versleuteling niet beschikbaar (https nodig?)"; setPairStatus(); });
+setPairStatus();
+maybeSend();
+pullPc();
+publishStart();
+</script>
+</body>
+</html>
