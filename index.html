@@ -108,7 +108,7 @@ textarea{overflow:hidden}#f-clients{min-height:150px}#f-purch{min-height:84px}
 </head>
 <body>
 <header>
-  <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><small style="font-size:11px;opacity:.7">v15</small>
+  <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><small style="font-size:11px;opacity:.7">v16</small>
   <button id="badgeBtn" class="badge-btn" hidden>Badge aanzetten</button>
   <span id="badgeStatus" class="badge-status" hidden>Badge aan</span>
 </header>
@@ -1026,6 +1026,10 @@ $("restoreFile").addEventListener("change", async e => {
 
 /* ---------- live synchronisatie via ntfy (versleuteld) ---------- */
 const NTFY = "https://ntfy.sh/", WINDOW_DAYS = 28, CHUNK = 3000;
+// ntfy.sh blokkeert sinds 2026-12-16 POST vanaf andere websites (CORS/403).
+// De iPhone verstuurt daarom via onze eigen relay; de Mac luistert rechtstreeks
+// op ntfy.sh. Alleen de POST-route wijzigt, de GET/ontvangst blijft op ntfy.sh.
+const NTFY_POST = "https://astyle-relay.christophecuppens.workers.dev/";
 /*CRYPTO-START*/
 const enc = new TextEncoder();
 const b64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); };
@@ -1106,7 +1110,7 @@ async function trySend(force, leave) {
   flush(); const r0 = rev, e0 = mergeEpoch; sending = true; setPairStatus("Verzenden…");
   try {
     const { topic, msgs } = await pack(buildWindow(), state.pair);
-    for (const m of msgs) { const r = await fetchMetTimeout(NTFY + topic, { method: "POST", body: m, keepalive: !!leave }, 20000); if (!r.ok) throw new Error("HTTP " + r.status); }
+    for (const m of msgs) { const r = await fetchMetTimeout(NTFY_POST + topic, { method: "POST", body: m, keepalive: !!leave }, 20000); if (!r.ok) throw new Error("HTTP " + r.status); }
     // Een pc-merge tijdens het verzenden mag de wachtrij niet als afgehandeld markeren.
     if (rev === r0 && mergeEpoch === e0) state.dirty = false;
     state.lastSent = new Date().toISOString(); saveState();
