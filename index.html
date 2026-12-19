@@ -104,11 +104,15 @@ textarea{overflow:hidden}#f-clients{min-height:150px}#f-purch{min-height:84px}
 .cash .main b{color:var(--green);font-size:21px}
 .cash .sub{font-size:13px;color:var(--muted);margin-top:3px}
 .topic{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;word-break:break-all;background:var(--bg);border-radius:8px;padding:8px 10px;margin:6px 0}
+.slist{margin-top:10px}
+.scount{font-size:13px;color:var(--muted);margin:0 2px 6px}
+.slist button{display:block;width:100%;text-align:left;margin-bottom:6px;min-height:44px}
+.slist button .nm{color:var(--muted);font-size:13px;margin-left:8px}
 </style>
 </head>
 <body>
 <header>
-  <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><small style="font-size:11px;opacity:.7">v17</small>
+  <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><small style="font-size:11px;opacity:.7">v18</small>
   <button id="badgeBtn" class="badge-btn" hidden>Badge aanzetten</button>
   <span id="badgeStatus" class="badge-status" hidden>Badge aan</span>
 </header>
@@ -141,6 +145,11 @@ textarea{overflow:hidden}#f-clients{min-height:150px}#f-purch{min-height:84px}
       <input id="rate" inputmode="decimal" value="13,00" aria-label="Uurloon in euro">
       <span>&euro;/uur</span>
     </div>
+  </div>
+
+  <div class="card" id="searchCard">
+    <input id="clientSearch" type="search" placeholder="Klant zoeken" autocomplete="off" autocapitalize="words" enterkeyhint="search" aria-label="Klant zoeken">
+    <div class="slist" id="searchList"></div>
   </div>
 
   <div class="card sync">
@@ -724,6 +733,7 @@ function render() {
   updateBadge();
   $("rate").value = nl(state.rate);
   $("lastExport").textContent = state.lastExport ? "Laatst gedeeld: " + new Date(state.lastExport).toLocaleString("nl-BE") : "";
+  if ($("clientSearch") && $("clientSearch").value) searchClient();
 }
 
 /* ---------- editor ---------- */
@@ -915,6 +925,34 @@ function refreshHeaders() {
   updateTotals();
   updateBadge();
 }
+
+/* ---------- klant zoeken: alleen de datums waarop je voor die klant werkte ---------- */
+function searchClient() {
+  const box = $("searchList"), q = $("clientSearch").value.trim().toLowerCase();
+  box.innerHTML = "";
+  if (!q) return;
+  const hits = Object.keys(state.records).filter(k => validDayKey(k) &&
+    listOf(state.records[k].clients).some(c => String((c && typeof c === "object" ? c.name : c) || "").split("|")[0].toLowerCase().includes(q)))
+    .sort().reverse();
+  const head = document.createElement("div");
+  head.className = "scount";
+  head.textContent = hits.length === 1 ? "1 dag" : hits.length + " dagen";
+  box.appendChild(head);
+  hits.forEach(k => {
+    const p = k.split("-").map(Number), d = new Date(p[0], p[1] - 1, p[2]);
+    const b = document.createElement("button");
+    b.textContent = DAY_NAMES[(d.getDay() + 6) % 7] + " " + fmt(d);
+    b.addEventListener("click", () => {
+      flush();
+      weekStart = mondayOf(d);
+      selected = k;
+      scrollNaOpen = k;
+      render();
+    });
+    box.appendChild(b);
+  });
+}
+$("clientSearch").addEventListener("input", searchClient);
 
 /* ---------- navigatie ---------- */
 function goWeek(days) {
