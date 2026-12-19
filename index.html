@@ -104,6 +104,10 @@ textarea{overflow:hidden}#f-clients{min-height:150px}#f-purch{min-height:84px}
 .cash .main b{color:var(--green);font-size:21px}
 .cash .sub{font-size:13px;color:var(--muted);margin-top:3px}
 .topic{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;word-break:break-all;background:var(--bg);border-radius:8px;padding:8px 10px;margin:6px 0}
+.sbox{display:flex;gap:8px;align-items:center}
+.sbox input{flex:1;min-width:0;-webkit-appearance:none;appearance:none}
+.sbox input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.sbox button{width:44px;padding:0;font-size:20px;line-height:1;color:var(--muted)}
 .slist{margin-top:10px}
 .scount{font-size:13px;color:var(--muted);margin:0 2px 6px}
 .slist button{display:block;width:100%;text-align:left;margin-bottom:6px;min-height:44px}
@@ -112,7 +116,7 @@ textarea{overflow:hidden}#f-clients{min-height:150px}#f-purch{min-height:84px}
 </head>
 <body>
 <header>
-  <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><small style="font-size:11px;opacity:.7">v18</small>
+  <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><small style="font-size:11px;opacity:.7">v19</small>
   <button id="badgeBtn" class="badge-btn" hidden>Badge aanzetten</button>
   <span id="badgeStatus" class="badge-status" hidden>Badge aan</span>
 </header>
@@ -148,7 +152,10 @@ textarea{overflow:hidden}#f-clients{min-height:150px}#f-purch{min-height:84px}
   </div>
 
   <div class="card" id="searchCard">
-    <input id="clientSearch" type="search" placeholder="Klant zoeken" autocomplete="off" autocapitalize="words" enterkeyhint="search" aria-label="Klant zoeken">
+    <div class="sbox">
+      <input id="clientSearch" type="search" placeholder="Klant zoeken" autocomplete="off" autocapitalize="words" enterkeyhint="search" aria-label="Klant zoeken">
+      <button id="clientSearchClear" aria-label="Zoeken wissen" hidden>&#10005;</button>
+    </div>
     <div class="slist" id="searchList"></div>
   </div>
 
@@ -952,7 +959,14 @@ function searchClient() {
     box.appendChild(b);
   });
 }
-$("clientSearch").addEventListener("input", searchClient);
+function toonWisKnop() { $("clientSearchClear").hidden = !$("clientSearch").value; }
+$("clientSearch").addEventListener("input", () => { toonWisKnop(); searchClient(); });
+$("clientSearchClear").addEventListener("click", () => {
+  $("clientSearch").value = "";
+  toonWisKnop();
+  searchClient();
+  $("clientSearch").blur();
+});
 
 /* ---------- navigatie ---------- */
 function goWeek(days) {
