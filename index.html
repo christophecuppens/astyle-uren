@@ -39,6 +39,7 @@
   @media (prefers-color-scheme: dark) { button.primary { background: #2c5a94; border-color: #2c5a94; } }
   button.link { border: 0; background: none; color: var(--muted); text-decoration: underline; min-height: 36px; padding: 6px; }
   .today-btn { width: 100%; margin-top: 8px; }
+  .row2 button { flex: 1; min-width: 0; }
   .day { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--card); overflow: hidden; }
   .day.open { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy); }
   .day-head { display: block; padding: 14px 16px; width: 100%; text-align: left;
@@ -126,7 +127,10 @@
       <div class="label" id="weekLabel"></div>
       <button id="next" aria-label="Volgende week">&#9654;</button>
     </div>
-    <button class="today-btn" id="thisWeek">Deze week</button>
+    <div class="row2" style="margin-top:8px">
+      <button id="thisWeek">Deze week</button>
+      <button id="printWeek">Afdrukken</button>
+    </div>
   </div>
 
   <div id="days"></div>
@@ -1040,6 +1044,10 @@ $("thisWeek").addEventListener("click", () => {
   selected = isInWeek(t) ? t : iso(weekStart);
   scrollNaOpen = selected;
   render();
+});
+$("printWeek").addEventListener("click", () => {
+  flush();   // eerst de lopende invoer bewaren; de afdrukpagina leest de opslag
+  location.href = "afdruk.html?week=" + iso(weekStart);
 });
 $("rate").addEventListener("change", () => {
   flush();   // eerst de lopende invoer bewaren; render() bouwt de editor opnieuw op
