@@ -289,8 +289,8 @@ function cleanRateHistory(raw) {
   const out = [];
   if (Array.isArray(raw)) raw.forEach(x => {
     if (!x || typeof x !== "object") return;
-    const from = String(x.from || ""), r = +x.rate;
-    if (validDayKey(from) && isFinite(r) && r >= 0 && r <= 100000) out.push({ from: from, rate: r });
+    const from = String(x.from || ""), r = schoonBedrag(x.rate);
+    if (validDayKey(from) && Number.isFinite(r) && r >= 0 && r <= 100000) out.push({ from: from, rate: r });
   });
   out.sort((a, b) => a.from.localeCompare(b.from));
   const uniek = [];
