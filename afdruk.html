@@ -29,6 +29,11 @@
     .stage { padding: 0; height: auto; overflow: visible; }
     .zoom { transform: none !important; width: auto; height: auto !important; overflow: visible; }
     .sheet { margin: 0 0 0 10mm; box-shadow: none; break-inside: avoid; page-break-inside: avoid; }
+    /* iOS negeert de paginamarge en zet een voettekst met het webadres onderaan.
+       Daarom het blad op iOS op 90% afdrukken, zodat alles op 1 pagina past. */
+    @supports (-webkit-touch-callout: none) {
+      .zoom { transform: scale(0.9) !important; transform-origin: top left; width: 170.1mm; height: 267.3mm !important; overflow: visible; }
+    }
   }
 </style>
 </head>
