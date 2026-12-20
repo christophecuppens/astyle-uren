@@ -22,7 +22,10 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; font-size: 16px; }
-  header { background: var(--navy); color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px; }
+  header { display: flex; align-items: center; gap: 12px; background: var(--navy); color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px; }
+  .logo { width: 38px; height: 38px; border-radius: 9px; flex: none; }
+  header .badge-btn { margin-left: auto; min-height: 34px; padding: 6px 10px; font-size: 13px; background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.4); }
+  header .badge-status { margin-left: auto; font-size: 12px; color: var(--navy-2); }
   header h1 { margin: 0; font-size: 22px; letter-spacing: .2px; }
   header p { margin: 3px 0 0; font-size: 13px; color: var(--navy-2); }
   main { max-width: 560px; margin: 0 auto; padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 30px); }
@@ -38,28 +41,36 @@
   .today-btn { width: 100%; margin-top: 8px; }
   .day { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--card); overflow: hidden; }
   .day.open { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy); }
-  .day-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; width: 100%; text-align: left;
-    border: 0; border-radius: 0; background: none; min-height: 56px; }
-  .day-head .name { font-weight: 700; }
-  .day-head .date { color: var(--muted); font-size: 13px; }
-  .day-head .spacer { flex: 1; }
-  .day-head .times { font-size: 14px; color: var(--muted); }
-  .day-head .hours { font-weight: 700; min-width: 52px; text-align: right; }
+  .day-head { display: block; padding: 14px 16px; width: 100%; text-align: left;
+    border: 0; border-radius: 0; background: none; min-height: 0; }
+  .day-head .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .day-head .name { font-size: 18px; font-weight: 700; }
+  .day-head .date { color: var(--muted); font-size: 15px; margin-left: 8px; }
+  .day-head .nums { display: flex; gap: 14px; align-items: flex-start; }
+  .day-head .nums .num { display: flex; flex-direction: column; align-items: flex-end; }
+  .day-head .nums .extra { color: var(--danger); font-size: 14px; font-weight: 700; line-height: 1.15; margin-top: 2px; }
+  .day-head .hours { font-size: 18px; font-weight: 700; min-width: 0; text-align: right; }
+  .day-head .pay { color: var(--green); font-size: 18px; font-weight: 700; min-width: 0; text-align: right; }
+  .day-head .line { font-size: 16px; line-height: 1.4; margin-top: 6px; color: var(--text); overflow-wrap: anywhere; }
   .day-head .hours.zero { color: var(--muted); font-weight: 400; }
   .day.today .name::after { content: " ●"; color: var(--green); font-weight: 600; font-size: 12px; }
   .editor { padding: 0 14px 14px; border-top: 1px solid var(--line); }
-  .editor label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  .editor label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
   .row2 { display: flex; gap: 10px; }
   .row2 > div { flex: 1; }
   input, textarea { width: 100%; font: inherit; font-size: 17px; /* 17px avoids iOS zoom on focus */
     border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); color: var(--text); }
-  textarea { min-height: 84px; resize: vertical; }
+  textarea { min-height: 84px; resize: vertical; overflow: hidden; }
+  #f-clients { min-height: 150px; }
+  #f-purch { min-height: 84px; }
   input:focus, textarea:focus { outline: 2px solid var(--navy); outline-offset: 0; }
   .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .err { color: var(--danger); font-size: 13px; margin-top: 4px; min-height: 0; }
   .saved { font-size: 12px; color: var(--green); margin-top: 10px; display: flex; justify-content: space-between; align-items: center; }
   .totals { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-  .totals .big { font-size: 18px; font-weight: 700; }
+  .totals .big { font-size: 22px; font-weight: 700; }
+  .totals .big.pay { text-align: right; }
+  .totals .big .extra { display: block; color: var(--danger); font-size: 14px; font-weight: 700; margin-top: 2px; }
   .totals .pay { color: var(--green); }
   .rate-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; color: var(--muted); }
   .rate-row input { width: 90px; font-size: 16px; text-align: right; padding: 6px 10px; }
@@ -71,35 +82,16 @@
     pointer-events: none; transition: opacity .2s; max-width: 90%; text-align: center; }
   .toast.show { opacity: 1; }
   .install { font-size: 13px; color: var(--muted); line-height: 1.4; display: none; }
-.day-head{display:block;padding:10px 12px;min-height:0}
-.day-head .top{display:flex;align-items:baseline;gap:8px}.day-head .sp{flex:1}
-.day-head .pay{color:var(--green);font-weight:700;min-width:72px;text-align:right}
-.day-head .sub{font-size:13px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.chips button{min-height:34px;padding:4px 10px;border-radius:999px;font-size:14px}
-.toast.act{pointer-events:auto}.toast button{margin-left:12px;background:none;border:0;color:#7fd3a8;font-weight:700;min-height:0;padding:0 4px;text-decoration:underline}
-.day-head{padding:14px 16px}
-.day-head .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-.day-head .name{font-size:18px;font-weight:700}.day-head .date{font-size:15px;color:var(--muted);margin-left:8px}
-.day-head .nums{display:flex;gap:14px;align-items:flex-start}
-.day-head .nums .num{display:flex;flex-direction:column;align-items:flex-end}
-.day-head .nums .extra{color:var(--danger);font-size:14px;font-weight:700;line-height:1.15;margin-top:2px}
-.day-head .hours,.day-head .pay{font-size:18px;min-width:0}
-.day-head .line{font-size:16px;line-height:1.4;margin-top:6px;color:var(--text);overflow-wrap:anywhere}
-.totals .big{font-size:22px}
-.totals .big.pay{text-align:right}
-.totals .big .extra{display:block;color:var(--danger);font-size:14px;font-weight:700;margin-top:2px}
-#totMonth{background:var(--bg);border-radius:10px;padding:12px 14px;margin-top:12px;font-size:16px;line-height:1.5}
-.editor label{font-size:14px}
-header{display:flex;align-items:center;gap:12px}.logo{width:38px;height:38px;border-radius:9px;flex:none}
-header .badge-btn{margin-left:auto;min-height:34px;padding:6px 10px;font-size:13px;background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.4)}
-header .badge-status{margin-left:auto;font-size:12px;color:var(--navy-2)}
-textarea{overflow:hidden}#f-clients{min-height:150px}#f-purch{min-height:84px}
-.chips{display:block}.chiprow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.chips button.fx{background:var(--navy);color:#fff;border-color:var(--navy)}
-.chips button.rc{border-color:var(--green);color:var(--green)}
-@media (prefers-color-scheme:dark){.chips button.fx{background:#2c5a94;border-color:#2c5a94}}
-.cash{background:var(--bg);border-radius:10px;padding:12px 14px;margin-top:12px;line-height:1.45}
+  .toast.act { pointer-events: auto; }
+  .toast button { margin-left: 12px; background: none; border: 0; color: #7fd3a8; font-weight: 700; min-height: 0; padding: 0 4px; text-decoration: underline; }
+  .chips { display: block; margin-top: 6px; }
+  .chiprow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chips button { min-height: 34px; padding: 4px 10px; border-radius: 999px; font-size: 14px; }
+  .chips button.fx { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .chips button.rc { border-color: var(--green); color: var(--green); }
+  @media (prefers-color-scheme: dark) { .chips button.fx { background: #2c5a94; border-color: #2c5a94; } }
+  #totMonth { background: var(--bg); border-radius: 10px; padding: 12px 14px; margin-top: 12px; font-size: 16px; line-height: 1.5; }
+  .cash { background: var(--bg); border-radius: 10px; padding: 12px 14px; margin-top: 12px; line-height: 1.45; }
 .cash .main{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:16px;font-weight:700}
 .cash .main b{color:var(--green);font-size:21px}
 .cash .sub{font-size:13px;color:var(--muted);margin-top:3px}
@@ -269,19 +261,25 @@ function cleanDeleted(raw) {
   return out;
 }
 /* Storting per maand en afstemmingen komen van de pc (die is de baas); de telefoon rekent er alleen mee. */
+/* Alleen een echt getal of een niet-lege getaltekst telt; null, false, [] en "" zijn geen 0. */
+function schoonBedrag(v) {
+  if (typeof v === "number") return v;
+  if (typeof v === "string" && v.trim() !== "") return Number(v);
+  return NaN;
+}
 function cleanDeposits(raw) {
   const out = {};
   if (raw && typeof raw === "object") Object.keys(raw).sort().forEach(k => {
-    const v = +raw[k];
-    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && isFinite(v) && v >= 0) out[k] = v;
+    const v = schoonBedrag(raw[k]);
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && Number.isFinite(v) && v >= 0) out[k] = v;
   });
   return out;
 }
 function cleanCorrections(raw) {
   const out = {};
   if (raw && typeof raw === "object") Object.keys(raw).sort().forEach(k => {
-    const v = +raw[k];
-    if (validDayKey(k) && isFinite(v) && Math.abs(v) <= 1e6) out[k] = Number(v.toFixed(2));
+    const v = schoonBedrag(raw[k]);
+    if (validDayKey(k) && Number.isFinite(v) && Math.abs(v) <= 1e6) out[k] = Number(v.toFixed(2));
   });
   return out;
 }
@@ -666,12 +664,15 @@ function updateTotals() {
   $("totPay").innerHTML = "Week: " + eur(weekPay) +
     (over ? '<span class="extra">+' + eur(overPay) + '</span>' : "");
   $("totBuy").textContent = p ? "Aankopen deze week: " + eur(p) : "";
-  const we = addDays(weekStart, 6), cashMonths = monthsIn(weekStart, we).filter(([y, m]) => hasCashEffect(y, m)), box = $("totCash");
+  const we = addDays(weekStart, 6), vandaag = new Date();
+  // Zelfde grens als het maandvak: toekomstige datums tellen niet mee.
+  const cashTot = we > vandaag ? vandaag : we;
+  const cashMonths = monthsIn(weekStart, cashTot).filter(([y, m]) => hasCashEffect(y, m)), box = $("totCash");
   if (!cashMonths.length) box.hidden = true;
   else {
-    const cashH = weekCash(weekStart, we);
-    const parts = cashMonths.map(([y, m]) => { const c = corrTotal(y, m, we);
-      return MONTHS_NL[m - 1] + ": verdiend " + eur(monthEarned(y, m, we)) + (c ? (c > 0 ? " + " : " − ") + "correctie " + eur(Math.abs(c)) : "") + " − gestort " + eur(depositFor(y, m)); });
+    const cashH = weekCash(weekStart, cashTot);
+    const parts = cashMonths.map(([y, m]) => { const c = corrTotal(y, m, cashTot);
+      return MONTHS_NL[m - 1] + ": verdiend " + eur(monthEarned(y, m, cashTot)) + (c ? (c > 0 ? " + " : " − ") + "correctie " + eur(Math.abs(c)) : "") + " − gestort " + eur(depositFor(y, m)); });
     box.hidden = false;
     box.innerHTML = '<div class="main"><span>Te ontvangen deze week</span><b>' + eur(cashH + p) + '</b></div>' +
       '<div class="sub">uren ' + eur(cashH) + ' + aankopen ' + eur(p) + '</div>' + parts.map(t => '<div class="sub">' + esc(t) + '</div>').join("");
@@ -1182,6 +1183,7 @@ async function unseal(kEnc, kMac, raw) {
     const ks = await hmac(kEnc, cat(nonce, new Uint8Array([i >>> 24, (i >>> 16) & 255, (i >>> 8) & 255, i & 255])));
     for (let j = 0; j < 32 && i * 32 + j < ct.length; j++) out[i * 32 + j] = ct[i * 32 + j] ^ ks[j];
   }
+  if (!ct.length) throw new Error("leeg");   // lege inhoud is geen geldig JSON-bericht
   const plain = out[0] === 0x1f && out[1] === 0x8b ? await gunzip(out) : out;
   return JSON.parse(new TextDecoder().decode(plain));
 }
