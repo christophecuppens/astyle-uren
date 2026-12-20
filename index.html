@@ -111,7 +111,7 @@
 </head>
 <body>
 <header>
-  <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><small style="font-size:11px;opacity:.7">v23</small><span id="syncDot" class="dot" role="img" aria-label="Niet gekoppeld"></span>
+  <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><small id="appVer" style="font-size:11px;opacity:.7"></small><span id="syncDot" class="dot" role="img" aria-label="Niet gekoppeld"></span>
   <button id="badgeBtn" class="badge-btn" hidden>Badge aanzetten</button>
   <span id="badgeStatus" class="badge-status" hidden>Badge aan</span>
 </header>
@@ -289,8 +289,8 @@ function cleanRateHistory(raw) {
   const out = [];
   if (Array.isArray(raw)) raw.forEach(x => {
     if (!x || typeof x !== "object") return;
-    const from = String(x.from || ""), r = +x.rate;
-    if (validDayKey(from) && isFinite(r) && r >= 0 && r <= 100000) out.push({ from: from, rate: r });
+    const from = String(x.from || ""), r = schoonBedrag(x.rate);
+    if (validDayKey(from) && Number.isFinite(r) && r >= 0 && r <= 100000) out.push({ from: from, rate: r });
   });
   out.sort((a, b) => a.from.localeCompare(b.from));
   const uniek = [];
@@ -1462,6 +1462,11 @@ function openFromWidget() {
   link.textContent = "Open de astyle-app";
   hint.append(" ", link);
 }
+
+// Versienummer uit versie.json, zodat telefoon en Mac-app hetzelfde nummer tonen.
+fetch("versie.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null)
+  .then(v => { const el = $("appVer"); if (el && v && v.version) el.textContent = v.version; })
+  .catch(() => {});
 
 loadState();
 ruimOudeTombstones();
