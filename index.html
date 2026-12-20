@@ -108,6 +108,9 @@ textarea{overflow:hidden}#f-clients{min-height:150px}#f-purch{min-height:84px}
 .sbox input{flex:1;min-width:0;-webkit-appearance:none;appearance:none}
 .sbox input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 .sbox button{width:44px;padding:0;font-size:20px;line-height:1;color:var(--muted)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;background:#94a3b8}
+.dot.ok{background:#34d399}.dot.warn{background:#fbbf24}.dot.bad{background:#f87171}
+.slink{margin-top:8px;background:none;border:0;color:var(--muted);font-size:14px;text-decoration:underline;min-height:34px;padding:4px 2px}
 .slist{margin-top:10px}
 .scount{font-size:13px;color:var(--muted);margin:0 2px 6px}
 .slist button{display:block;width:100%;text-align:left;margin-bottom:6px;min-height:44px}
@@ -116,7 +119,7 @@ textarea{overflow:hidden}#f-clients{min-height:150px}#f-purch{min-height:84px}
 </head>
 <body>
 <header>
-  <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><small style="font-size:11px;opacity:.7">v19</small>
+  <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><small style="font-size:11px;opacity:.7">v20</small><span id="syncDot" class="dot" role="img" aria-label="Niet gekoppeld"></span>
   <button id="badgeBtn" class="badge-btn" hidden>Badge aanzetten</button>
   <span id="badgeStatus" class="badge-status" hidden>Badge aan</span>
 </header>
@@ -156,6 +159,7 @@ textarea{overflow:hidden}#f-clients{min-height:150px}#f-purch{min-height:84px}
       <input id="clientSearch" type="search" placeholder="Klant zoeken" autocomplete="off" autocapitalize="words" enterkeyhint="search" aria-label="Klant zoeken">
       <button id="clientSearchClear" aria-label="Zoeken wissen" hidden>&#10005;</button>
     </div>
+    <button class="slink" id="clientAll">Alle klanten</button>
     <div class="slist" id="searchList"></div>
   </div>
 
@@ -934,12 +938,50 @@ function refreshHeaders() {
 }
 
 /* ---------- klant zoeken: alleen de datums waarop je voor die klant werkte ---------- */
+let toonAlle = false;
+function klantNamen(rec) {
+  return listOf(rec.clients).map(c => String((c && typeof c === "object" ? c.name : c) || "").split("|")[0].trim()).filter(Boolean);
+}
+function toonKlanten(box) {
+  const per = {};
+  Object.keys(state.records).forEach(k => {
+    if (!validDayKey(k)) return;
+    const gezien = {};
+    klantNamen(state.records[k]).forEach(n => {
+      const sl = n.toLowerCase().split(/\s+/).join(" ");
+      if (gezien[sl]) return;
+      gezien[sl] = 1;
+      const e = per[sl] = per[sl] || { namen: {}, dagen: 0, laatst: "" };
+      e.namen[n] = (e.namen[n] || 0) + 1; e.dagen++;
+      if (k > e.laatst) e.laatst = k;
+    });
+  });
+  const rijen = Object.keys(per).map(sl => {
+    const e = per[sl], naam = Object.keys(e.namen).sort((a, b) => e.namen[b] - e.namen[a] || (a < b ? -1 : 1))[0];
+    return { naam, dagen: e.dagen, laatst: e.laatst };
+  }).sort((a, b) => a.laatst < b.laatst ? 1 : a.laatst > b.laatst ? -1 : 0);
+  const head = document.createElement("div");
+  head.className = "scount";
+  head.textContent = rijen.length === 1 ? "1 klant" : rijen.length + " klanten";
+  box.appendChild(head);
+  rijen.forEach(r => {
+    const p = r.laatst.split("-").map(Number), d = new Date(p[0], p[1] - 1, p[2]);
+    const b = document.createElement("button");
+    b.appendChild(document.createTextNode(r.naam));
+    const sp = document.createElement("span");
+    sp.className = "nm";
+    sp.textContent = r.dagen + (r.dagen === 1 ? " dag" : " dagen") + " · laatst " + fmt(d);
+    b.appendChild(sp);
+    b.addEventListener("click", () => { $("clientSearch").value = r.naam; toonWisKnop(); searchClient(); });
+    box.appendChild(b);
+  });
+}
 function searchClient() {
   const box = $("searchList"), q = $("clientSearch").value.trim().toLowerCase();
   box.innerHTML = "";
-  if (!q) return;
+  if (!q) { if (toonAlle) toonKlanten(box); return; }
   const hits = Object.keys(state.records).filter(k => validDayKey(k) &&
-    listOf(state.records[k].clients).some(c => String((c && typeof c === "object" ? c.name : c) || "").split("|")[0].toLowerCase().includes(q)))
+    klantNamen(state.records[k]).some(n => n.toLowerCase().includes(q)))
     .sort().reverse();
   const head = document.createElement("div");
   head.className = "scount";
@@ -961,8 +1003,15 @@ function searchClient() {
 }
 function toonWisKnop() { $("clientSearchClear").hidden = !$("clientSearch").value; }
 $("clientSearch").addEventListener("input", () => { toonWisKnop(); searchClient(); });
+$("clientAll").addEventListener("click", () => {
+  toonAlle = !toonAlle;
+  $("clientAll").textContent = toonAlle ? "Verberg klanten" : "Alle klanten";
+  searchClient();
+});
 $("clientSearchClear").addEventListener("click", () => {
   $("clientSearch").value = "";
+  toonAlle = false;
+  $("clientAll").textContent = "Alle klanten";
   toonWisKnop();
   searchClient();
   $("clientSearch").blur();
@@ -1148,7 +1197,7 @@ function ruimOudeTombstones() {
   }
   if (gewijzigd) saveState();
 }
-let sending = false, sendTimer = null, rev = 0, mergeEpoch = 0;
+let sending = false, sendTimer = null, rev = 0, mergeEpoch = 0, sendFout = false;
 function markDirty() {
   if (!state.pair) return;
   rev++; state.dirty = true; saveState();
@@ -1164,8 +1213,8 @@ async function trySend(force, leave) {
     for (const m of msgs) { const r = await fetchMetTimeout(NTFY + topic, { method: "POST", body: m, keepalive: !!leave }, 20000); if (!r.ok) throw new Error("HTTP " + r.status); }
     // Een pc-merge tijdens het verzenden mag de wachtrij niet als afgehandeld markeren.
     if (rev === r0 && mergeEpoch === e0) state.dirty = false;
-    state.lastSent = new Date().toISOString(); saveState();
-  } catch (e) { state.dirty = true; saveState(); }
+    state.lastSent = new Date().toISOString(); saveState(); sendFout = false;
+  } catch (e) { state.dirty = true; saveState(); sendFout = true; }
   sending = false; setPairStatus();
 }
 /*MERGE-START*/
@@ -1299,6 +1348,23 @@ function setPairStatus(t) {
   const base = !state.pair ? "" : t || (state.dirty ? "Wacht op verzending…"
     : (state.lastSent ? "Verzonden " + new Date(state.lastSent).toLocaleTimeString("nl-BE") : "Gekoppeld") + (state.fp ? " • controlegetal " + state.fp : ""));
   $("pairStatus").textContent = base + (state.pair && pullNote ? " • " + pullNote : "");
+  zetSyncBolletje();
+}
+// Bolletje in de kop: grijs = niet gekoppeld, groen = alles gelijk, oranje = bezig/wachten, rood = fout.
+function zetSyncBolletje() {
+  const el = $("syncDot");
+  if (!el) return;
+  let k = "", t = "Niet gekoppeld";
+  if (state.pair) {
+    const pn = pullNote || "";
+    const slecht = sendFout || /^pc: fout|^pc-sync niet beschikbaar|^versleuteling/.test(pn);
+    const wacht = state.dirty || sending || /geen bericht|ouder dan|niet te ontcijferen/.test(pn);
+    k = slecht ? "bad" : wacht ? "warn" : "ok";
+    t = slecht ? "Synchronisatie mislukt" : wacht ? "Wacht op synchronisatie" : "Gesynchroniseerd";
+  }
+  el.className = "dot" + (k ? " " + k : "");
+  el.setAttribute("aria-label", t);
+  el.title = t;
 }
 $("pairBtn").addEventListener("click", () => {
   const c = $("pairCode").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
