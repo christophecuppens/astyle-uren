@@ -22,11 +22,13 @@
   .hint { margin: 10px 6px 0; font-size: 13px; color: #475569; line-height: 1.4; }
   @page { size: A4 portrait; margin: 0; }
   @media print {
-    html, body { margin: 0; padding: 0; width: 210mm; height: 297mm; background: #fff; }
+    /* Geen vaste hoogte op html, body of tussenlagen: iOS en Android maken
+       daardoor een lege tweede pagina. Alleen het vel zelf houdt zijn A4-maat. */
+    html, body { margin: 0; padding: 0; width: auto; height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff; }
     .bar, .hint { display: none !important; }
-    .stage { padding: 0; overflow: visible; }
-    .zoom { transform: none !important; width: auto; height: auto !important; }
-    .sheet { margin: 0 0 0 10mm; box-shadow: none; }
+    .stage { padding: 0; height: auto; overflow: visible; }
+    .zoom { transform: none !important; width: auto; height: auto !important; overflow: visible; }
+    .sheet { margin: 0 0 0 10mm; box-shadow: none; break-inside: avoid; page-break-inside: avoid; }
   }
 </style>
 </head>
