@@ -119,7 +119,7 @@ textarea{overflow:hidden}#f-clients{min-height:150px}#f-purch{min-height:84px}
 </head>
 <body>
 <header>
-  <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><small style="font-size:11px;opacity:.7">v20</small><span id="syncDot" class="dot" role="img" aria-label="Niet gekoppeld"></span>
+  <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><small style="font-size:11px;opacity:.7">v21</small><span id="syncDot" class="dot" role="img" aria-label="Niet gekoppeld"></span>
   <button id="badgeBtn" class="badge-btn" hidden>Badge aanzetten</button>
   <span id="badgeStatus" class="badge-status" hidden>Badge aan</span>
 </header>
@@ -939,8 +939,14 @@ function refreshHeaders() {
 
 /* ---------- klant zoeken: alleen de datums waarop je voor die klant werkte ---------- */
 let toonAlle = false;
+// Woorden die niet bij de klantnaam horen worden genegeerd.
+const NEGEER_RE = /(^|[^\p{L}\p{N}])(laden|lossen|winkel|magazijn|vuil|afvoeren)(?![\p{L}\p{N}])/giu;
+function schoonNaam(t) {
+  return String(t || "").replace(NEGEER_RE, "$1 ").replace(NEGEER_RE, "$1 ").replace(/\s+/g, " ")
+    .replace(/^[\s\-–—,:;\/&+().]+|[\s\-–—,:;\/&+().]+$/g, "");
+}
 function klantNamen(rec) {
-  return listOf(rec.clients).map(c => String((c && typeof c === "object" ? c.name : c) || "").split("|")[0].trim()).filter(Boolean);
+  return listOf(rec.clients).map(c => schoonNaam(String((c && typeof c === "object" ? c.name : c) || "").split("|")[0])).filter(Boolean);
 }
 function toonKlanten(box) {
   const per = {};
@@ -977,7 +983,7 @@ function toonKlanten(box) {
   });
 }
 function searchClient() {
-  const box = $("searchList"), q = $("clientSearch").value.trim().toLowerCase();
+  const box = $("searchList"), q = schoonNaam($("clientSearch").value).toLowerCase();
   box.innerHTML = "";
   if (!q) { if (toonAlle) toonKlanten(box); return; }
   const hits = Object.keys(state.records).filter(k => validDayKey(k) &&
