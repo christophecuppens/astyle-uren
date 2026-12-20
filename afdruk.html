@@ -46,7 +46,7 @@
   <a href="index.html">Terug</a>
 </div>
 <div class="stage"><div class="zoom" id="zoom"><div class="sheet" id="sheet"></div></div></div>
-<p class="hint">Kies in het afdrukvoorbeeld het papierformulier. Zet de schaal op 100% (werkelijke grootte) en druk af op het voorgedrukte formulier.</p>
+<p class="hint">Kies in het afdrukvoorbeeld het papierformulier. Zet de schaal op 100% (werkelijke grootte) en druk af op het voorgedrukte formulier. Op de iPhone maakt de knop een pdf van 1 pagina: kies in het deelvenster Afdrukken of Bewaar in Bestanden.</p>
 <script>
 "use strict";
 /* Zelfde afdruk als op de Mac: het voorgedrukte formulier met de gegevens van
@@ -295,7 +295,125 @@ zetIOSSchaal();
 window.addEventListener("beforeprint", zetIOSSchaal);
 window.addEventListener("resize", zetIOSSchaal);
 
+/* ---------- pdf van 1 pagina voor iOS ----------
+   iOS drukt een webpagina af met eigen marges, een vaste paginahoogte en een
+   voettekst met het webadres. Daarom tekent de iPhone het vel zelf op een
+   A4-canvas en zet dat in een pdf van 1 pagina: het vel op 100%, net als op de Mac. */
+function tekenVelOpCanvas() {
+  const sheet = document.getElementById("sheet");
+  const SW = sheet.offsetWidth || 714, SH = sheet.offsetHeight || 1123;
+  const A4W = 2480, A4H = 3500;
+  const cv = document.createElement("canvas");
+  cv.width = A4W; cv.height = A4H;
+  const c = cv.getContext("2d");
+  c.fillStyle = "#fff";
+  c.fillRect(0, 0, A4W, A4H);
+  const mm = 96 / 25.4;
+  const kx = A4W / (210 * mm), ky = A4H / (297 * mm);
+  c.save();
+  c.translate(10 * mm * kx, 0);
+  c.scale(kx, ky);
+  const tekenTekst = (tekst, x, y, fs, fw, lh, align) => {
+    c.font = fw + " " + fs + "px Arial, sans-serif";
+    c.textAlign = align;
+    const m = c.measureText("H");
+    const asc = m.fontBoundingBoxAscent || fs * 0.9;
+    const desc = m.fontBoundingBoxDescent || fs * 0.21;
+    c.textBaseline = "alphabetic";
+    c.fillText(tekst, x, y + (lh - (asc + desc)) / 2 + asc);
+  };
+  for (const el of sheet.children) {
+    if (el.classList.contains("form-image")) {
+      c.drawImage(el, 0, 0, SW, SH);
+      continue;
+    }
+    if (el.classList.contains("right-edge-mask")) {
+      c.fillStyle = "#fff";
+      c.fillRect(el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight);
+      continue;
+    }
+    if (el.classList.contains("grid-rule")) {
+      const cs = getComputedStyle(el);
+      c.fillStyle = cs.borderLeftColor || "#111";
+      c.fillRect(el.offsetLeft, el.offsetTop, parseFloat(cs.borderLeftWidth) || 0.83, el.offsetHeight);
+      continue;
+    }
+    if (!el.classList.contains("entry")) {
+      const cs = getComputedStyle(el);
+      const bw = parseFloat(cs.borderTopWidth) || 0;
+      if (bw > 0) {
+        c.fillStyle = cs.borderTopColor || "#111";
+        c.fillRect(el.offsetLeft, el.offsetTop, el.offsetWidth, bw);
+      }
+      continue;
+    }
+    const cs = getComputedStyle(el);
+    const fs = parseFloat(cs.fontSize);
+    const lh = parseFloat(cs.lineHeight) || fs * 1.05;
+    const fw = cs.fontWeight;
+    const left = el.offsetLeft, top = el.offsetTop, w = el.offsetWidth;
+    c.fillStyle = cs.color || "#111";
+    const spans = el.querySelectorAll("span");
+    if (spans.length === 2) {
+      tekenTekst(spans[0].textContent, left, top, fs, fw, lh, "left");
+      tekenTekst(spans[1].textContent, left + w, top, fs, fw, lh, "right");
+    } else {
+      const align = cs.textAlign === "center" ? "center" : cs.textAlign === "right" ? "right" : "left";
+      const x = align === "center" ? left + w / 2 : align === "right" ? left + w : left;
+      tekenTekst(el.textContent.trim(), x, top, fs, fw, lh, align);
+    }
+  }
+  c.restore();
+  return cv;
+}
+function maakPdfBlob() {
+  const cv = tekenVelOpCanvas();
+  const b64 = cv.toDataURL("image/jpeg", 0.92).split(",")[1];
+  const bin = atob(b64);
+  const jpg = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) jpg[i] = bin.charCodeAt(i);
+  const W = 595.28, H = 841.89;
+  const enc = new TextEncoder();
+  const chunks = [];
+  let pos = 0;
+  const push = d => { const b = typeof d === "string" ? enc.encode(d) : d; chunks.push(b); pos += b.length; };
+  push("%PDF-1.4\n");
+  const o1 = pos; push("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+  const o2 = pos; push("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+  const o3 = pos; push("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + W + " " + H + "] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n");
+  const o4 = pos; push("4 0 obj\n<< /Type /XObject /Subtype /Image /Width " + cv.width + " /Height " + cv.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpg.length + " >>\nstream\n"); push(jpg); push("\nendstream\nendobj\n");
+  const cont = "q " + W + " 0 0 " + H + " 0 0 cm /Im0 Do Q\n";
+  const o5 = pos; push("5 0 obj\n<< /Length " + cont.length + " >>\nstream\n" + cont + "endstream\nendobj\n");
+  const xref = pos;
+  push("xref\n0 6\n0000000000 65535 f \n" + [o1, o2, o3, o4, o5].map(o => String(o).padStart(10, "0") + " 00000 n \n").join("") +
+    "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
+  return new Blob(chunks, { type: "application/pdf" });
+}
+function openPdf(blob) {
+  const url = URL.createObjectURL(blob);
+  const w = window.open(url, "_blank");
+  if (!w) location.href = url;
+}
+function drukAfIOS() {
+  let blob;
+  try { blob = maakPdfBlob(); }
+  catch (e) { window.print(); return; }
+  const naam = "uren " + pad(weekStart.getDate()) + "-" + pad(weekStart.getMonth() + 1) + "-" + weekStart.getFullYear() + ".pdf";
+  try {
+    const file = new File([blob], naam, { type: "application/pdf" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: naam }).catch(err => {
+        if (err && err.name === "AbortError") return;
+        openPdf(blob);
+      });
+      return;
+    }
+  } catch (e) {}
+  openPdf(blob);
+}
+
 document.getElementById("printBtn").addEventListener("click", () => {
+  if (isIOS) { drukAfIOS(); return; }
   try { window.print(); }
   catch (e) { alert("Afdrukken werkt hier niet. Open deze pagina in Safari en gebruik Delen > Afdrukken."); }
 });
