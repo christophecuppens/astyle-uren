@@ -1,7 +1,10 @@
-const CACHE = "werkuren-v34";
+const CACHE = "werkuren-v35";
 const FILES = ["./", "./index.html", "./afdruk.html", "./versie.json", "./formulier-afdruk.png", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache:"reload" haalt de bestanden vers van GitHub, niet uit de http-cache van 10 minuten.
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(FILES.map(u => new Request(u, { cache: "reload" }))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   // Alle oude werkuren-caches weg, ook werkuren-test-v1 en proefversies.
@@ -14,7 +17,7 @@ self.addEventListener("fetch", e => {
   // Alleen GET van dezelfde origin cachen: ntfy (en andere origins) nooit.
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
   e.respondWith(
-    fetch(e.request).then(r => {
+    fetch(e.request, { cache: "no-cache" }).then(r => {
       if (r.ok) {
         const copy = r.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy));
