@@ -30,11 +30,12 @@
     .zoom { transform: none !important; width: auto; height: auto !important; overflow: visible; }
     .sheet { margin: 0 0 0 10mm; box-shadow: none; break-inside: avoid; page-break-inside: avoid; }
     /* iOS negeert de paginamarge en zet een voettekst met het webadres onderaan.
-       Daarom wordt het blad op iOS op 90% afgedrukt: het vel en alle maten
-       krimpen echt mee (--s), zodat alles op 1 pagina past. */
+       Het breekt de pagina op een vaste hoogte (de schermhoogte, ca. 842 px).
+       Daarom zet het script --ps zó dat het vel altijd binnen die hoogte past.
+       Het vel en alle maten krimpen echt mee (--s) en het vel staat gecentreerd. */
     @supports (-webkit-touch-callout: none) {
-      :root { --s: 0.9; }
-      .sheet { margin: 0 0 0 9mm; }
+      :root { --s: var(--ps, 0.74); }
+      .sheet { margin: 0 0 0 calc((210mm - 189mm * var(--s, 1)) / 2); }
     }
   }
 </style>
@@ -280,6 +281,19 @@ function pasSchaalAan() {
 pasSchaalAan();
 window.addEventListener("resize", pasSchaalAan);
 window.addEventListener("orientationchange", () => setTimeout(pasSchaalAan, 150));
+
+/* iOS drukt af met een vaste paginahoogte van ca. 842 px (schermhoogte, A4 in punten).
+   Zet de schaal zo dat het vel (297 mm) daar altijd in past: dan 1 pagina. */
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function zetIOSSchaal() {
+  if (!isIOS) return;
+  const hoogte = Math.min(window.innerHeight || 842, 842) - 8;
+  const s = Math.min(1, Math.max(0.4, hoogte / (297 * 96 / 25.4)));
+  document.documentElement.style.setProperty("--ps", s.toFixed(4));
+}
+zetIOSSchaal();
+window.addEventListener("beforeprint", zetIOSSchaal);
+window.addEventListener("resize", zetIOSSchaal);
 
 document.getElementById("printBtn").addEventListener("click", () => {
   try { window.print(); }
