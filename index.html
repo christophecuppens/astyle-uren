@@ -110,10 +110,11 @@
   .slist button .nm{color:var(--muted);font-size:13px;margin-left:8px}
   .heat summary{font-size:15px;font-weight:700;cursor:pointer}
   .heatwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:10px;padding-bottom:6px}
-  .heatgrid{display:grid;row-gap:3px;column-gap:3px;grid-template-rows:14px repeat(7,16px) 14px;width:max-content}
-  .hc{width:16px;height:16px;min-height:0;padding:0;border:0;border-radius:3px;touch-action:manipulation}
+  .heatbtn{width:100%;margin-top:8px}
+  .heatgrid{display:grid;row-gap:3px;column-gap:3px;grid-template-rows:14px repeat(7,var(--hc,16px)) 14px;width:max-content}
+  .hc{width:var(--hc,16px);height:var(--hc,16px);min-height:0;padding:0;border:0;border-radius:3px;touch-action:manipulation}
   .hm{font-size:10px;color:var(--muted);line-height:14px;white-space:nowrap}
-  .hd{font-size:10px;color:var(--muted);line-height:16px;text-align:right;padding-right:2px;position:sticky;left:0;background:var(--card)}
+  .hd{font-size:10px;color:var(--muted);line-height:var(--hc,16px);text-align:right;padding-right:2px;position:sticky;left:0;background:var(--card)}
   .hw{font-size:9px;font-weight:700;color:var(--muted);line-height:14px;text-align:center}
   .hw.over{color:var(--danger)}
   .heatlegend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:12px;color:var(--muted)}
@@ -121,6 +122,19 @@
   .hl{width:12px;height:12px;border-radius:3px;display:inline-block}
   .n0{background:#e6ecf3}.n1{background:#93c5fd}.n2{background:#3b82f6}.n3{background:#1d4ed8}.n4{background:#172554}
   @media (prefers-color-scheme: dark){.n0{background:#2c3c52}.n1{background:#2f5a94}.n2{background:#3f74c4}.n3{background:#6fa8ee}.n4{background:#b9d7ff}}
+  /* Schermvullend: laag over het hele scherm. Staat de telefoon rechtop, dan draait
+     de laag 90 graden, zodat de hittekaart breed (landschap) staat. */
+  .heatfull{position:fixed;inset:0;z-index:60;background:var(--card);overflow:hidden;overscroll-behavior:contain}
+  .heatfull[hidden]{display:none}
+  .hfstage{position:absolute;top:0;left:0;transform-origin:0 0;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;
+    padding:calc(env(safe-area-inset-top,0px) + 8px) calc(env(safe-area-inset-right,0px) + 8px) calc(env(safe-area-inset-bottom,0px) + 8px) calc(env(safe-area-inset-left,0px) + 8px)}
+  .hfstage.rot{padding:calc(env(safe-area-inset-right,0px) + 8px) calc(env(safe-area-inset-bottom,0px) + 8px) calc(env(safe-area-inset-left,0px) + 8px) calc(env(safe-area-inset-top,0px) + 8px)}
+  .hfbar{display:flex;align-items:center;gap:8px}
+  .hfbar .label{flex:1;text-align:center;font-weight:700;font-size:15px}
+  .hfbar button{min-height:40px;padding:6px 12px}
+  .hfwrap{flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;display:flex;align-items:center}
+  .hfwrap .heatgrid{flex:none;margin:0 auto}
+  .heatfull .heatlegend,.heatfull .hint{margin-top:0}
 </style>
 </head>
 <body>
@@ -171,6 +185,7 @@
       <button id="heatNext" aria-label="Volgend jaar">&#9654;</button>
     </div>
     <div class="heatwrap" id="heatWrap"><div class="heatgrid" id="heatGrid"></div></div>
+    <button id="heatFullBtn" class="heatbtn">Schermvullend</button>
     <div class="heatlegend">
       <span><i class="hl n0"></i>0</span>
       <span><i class="hl n1"></i>&lt;4 u</span>
@@ -212,6 +227,25 @@
     <button class="link" id="unpair" style="display:none">Ontkoppelen</button>
   </div>
 </main>
+<div class="heatfull" id="heatFull" hidden role="dialog" aria-modal="true" aria-label="Kalender hittekaart">
+  <div class="hfstage" id="hfStage">
+    <div class="hfbar">
+      <button id="hfPrev" aria-label="Vorig jaar">&#9664;</button>
+      <div class="label" id="hfYear"></div>
+      <button id="hfNext" aria-label="Volgend jaar">&#9654;</button>
+      <button id="hfClose">Klaar</button>
+    </div>
+    <div class="hfwrap" id="hfWrap"><div class="heatgrid" id="hfGrid"></div></div>
+    <div class="heatlegend">
+      <span><i class="hl n0"></i>0</span>
+      <span><i class="hl n1"></i>&lt;4 u</span>
+      <span><i class="hl n2"></i>4-8 u</span>
+      <span><i class="hl n3"></i>8-12 u</span>
+      <span><i class="hl n4"></i>12+ u</span>
+    </div>
+    <p class="hint">Kleur = uren per dag. Het getal onder een week is het weektotaal (rood boven 40 uur). Tik op een dag om die week te openen.</p>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1066,16 +1100,17 @@ const HEAT_MAANDEN = ["Jan", "Feb", "Mrt", "Apr", "Mei", "Jun", "Jul", "Aug", "S
 const HEAT_DAGEN = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
 let heatYear = new Date().getFullYear();
 function heatLevel(h) { return h <= 0 ? 0 : h < 4 ? 1 : h < 8 ? 2 : h < 12 ? 3 : 4; }
-function renderHeat() {
-  const grid = $("heatGrid"); if (!grid) return;
-  $("heatSummary").textContent = "Kalender hittekaart " + heatYear;
-  $("heatYear").textContent = String(heatYear);
-  const wrap = $("heatWrap"), bewaarScroll = wrap.scrollLeft;
+function heatSpan() {
   const first = mondayOf(new Date(heatYear, 0, 1));
   const last = mondayOf(new Date(heatYear, 11, 31));
-  const weken = Math.round((last - first) / 604800000) + 1;
+  return { first: first, weken: Math.round((last - first) / 604800000) + 1 };
+}
+function vulHeatGrid(grid, celPx, inVol) {
+  if (!grid) return;
+  const span = heatSpan(), first = span.first, weken = span.weken;
   grid.innerHTML = "";
-  grid.style.gridTemplateColumns = "24px repeat(" + weken + ", 16px)";
+  grid.style.setProperty("--hc", celPx + "px");
+  grid.style.gridTemplateColumns = "24px repeat(" + weken + ", " + celPx + "px)";
   const voeg = (el, kol, rij, tekst) => {
     if (tekst !== undefined) el.textContent = tekst;
     el.style.gridColumn = kol; el.style.gridRow = rij;
@@ -1102,7 +1137,7 @@ function renderHeat() {
       cel.className = "hc n" + heatLevel(h);
       cel.dataset.key = k;
       cel.setAttribute("aria-label", fmt(d) + ": " + nl(h) + " uur");
-      cel.addEventListener("click", () => openHeatDay(k));
+      cel.addEventListener("click", () => { if (inVol) sluitHeatVol(); openHeatDay(k); });
       voeg(cel, wi + 2, r + 2);
     }
     if (weekUren > 0) {
@@ -1111,6 +1146,12 @@ function renderHeat() {
       voeg(t, wi + 2, 9, String(Math.round(weekUren)));
     }
   }
+}
+function renderHeat() {
+  $("heatSummary").textContent = "Kalender hittekaart " + heatYear;
+  $("heatYear").textContent = String(heatYear);
+  const wrap = $("heatWrap"), bewaarScroll = wrap.scrollLeft;
+  vulHeatGrid($("heatGrid"), 16, false);
   wrap.scrollLeft = bewaarScroll;
 }
 function openHeatDay(key) {
@@ -1121,8 +1162,44 @@ function openHeatDay(key) {
   scrollNaOpen = key;
   render();
 }
+/* Schermvullend: de kaart vult het hele scherm. Houd je de telefoon rechtop, dan
+   draait de kaart 90 graden en staat hij in landschap. Draai je de telefoon, dan
+   staat hij zonder draaiing. De vakjes worden zo groot dat het hele jaar past. */
+function layoutHeatVol() {
+  const full = $("heatFull");
+  if (!full || full.hidden) return;
+  const stage = $("hfStage"), wrap = $("hfWrap");
+  const rechtop = window.innerHeight > window.innerWidth;
+  const W = rechtop ? window.innerHeight : window.innerWidth;
+  const H = rechtop ? window.innerWidth : window.innerHeight;
+  stage.style.width = W + "px";
+  stage.style.height = H + "px";
+  stage.style.transform = rechtop ? "translateX(" + H + "px) rotate(90deg)" : "none";
+  stage.classList.toggle("rot", rechtop);
+  const weken = heatSpan().weken;
+  const cel = Math.max(8, Math.min(22, Math.floor((wrap.clientWidth - 24) / weken) - 3));
+  $("hfYear").textContent = String(heatYear);
+  vulHeatGrid($("hfGrid"), cel, true);
+}
+function openHeatVol() {
+  $("heatFull").hidden = false;
+  document.documentElement.style.overflow = "hidden";
+  document.body.style.overflow = "hidden";
+  layoutHeatVol();
+}
+function sluitHeatVol() {
+  $("heatFull").hidden = true;
+  document.documentElement.style.overflow = "";
+  document.body.style.overflow = "";
+}
 $("heatPrev").addEventListener("click", () => { heatYear--; renderHeat(); $("heatWrap").scrollLeft = 0; });
 $("heatNext").addEventListener("click", () => { heatYear++; renderHeat(); $("heatWrap").scrollLeft = 0; });
+$("heatFullBtn").addEventListener("click", openHeatVol);
+$("hfClose").addEventListener("click", sluitHeatVol);
+$("hfPrev").addEventListener("click", () => { heatYear--; renderHeat(); layoutHeatVol(); });
+$("hfNext").addEventListener("click", () => { heatYear++; renderHeat(); layoutHeatVol(); });
+window.addEventListener("resize", layoutHeatVol);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("heatFull").hidden) sluitHeatVol(); });
 $("heatCard").addEventListener("toggle", () => {
   if (!$("heatCard").open) return;
   renderHeat();
