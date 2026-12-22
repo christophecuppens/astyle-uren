@@ -54,7 +54,7 @@
   .day-head .pay { color: var(--green); font-size: 18px; font-weight: 700; min-width: 0; text-align: right; }
   .day-head .line { font-size: 16px; line-height: 1.4; margin-top: 6px; color: var(--text); overflow-wrap: anywhere; }
   .day-head .hours.zero { color: var(--muted); font-weight: 400; }
-  .day.today .name::after { content: " ●"; color: var(--green); font-weight: 600; font-size: 12px; }
+  .day.today .name::after { content: "Vandaag"; display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--green); color: var(--card); font-size: 11px; font-weight: 700; letter-spacing: .2px; vertical-align: 2px; }
   .editor { padding: 0 14px 14px; border-top: 1px solid var(--line); }
   .editor label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
   .row2 { display: flex; gap: 10px; }
@@ -83,11 +83,18 @@
     pointer-events: none; transition: opacity .2s; max-width: 90%; text-align: center; }
   .toast.show { opacity: 1; }
   .install { font-size: 13px; color: var(--muted); line-height: 1.4; display: none; }
+  #safariHint { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 13px; }
+  #safariHint a { color: inherit; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { #safariHint { background: #3a2410; color: #fdba74; } }
+  .weekbar { position: sticky; top: 0; z-index: 20; background: var(--navy); color: #fff; border-radius: 14px;
+    padding: calc(env(safe-area-inset-top, 0px) + 8px) 10px 8px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+  .weekbar .label { color: #fff; white-space: nowrap; font-size: clamp(12px, 3.6vw, 15px); min-width: 0; }
+  .weekbar button { background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.4); }
   .toast.act { pointer-events: auto; }
   .toast button { margin-left: 12px; background: none; border: 0; color: #7fd3a8; font-weight: 700; min-height: 0; padding: 0 4px; text-decoration: underline; }
   .chips { display: block; margin-top: 6px; }
-  .chiprow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .chips button { min-height: 34px; padding: 4px 10px; border-radius: 999px; font-size: 14px; }
+  .chiprow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .chips button { min-height: 44px; padding: 8px 14px; border-radius: 999px; font-size: 14px; }
   .chips button.fx { background: var(--navy); color: #fff; border-color: var(--navy); }
   .chips button.rc { border-color: var(--green); color: var(--green); }
   @media (prefers-color-scheme: dark) { .chips button.fx { background: #2c5a94; border-color: #2c5a94; } }
@@ -111,11 +118,11 @@
   .heat summary{font-size:15px;font-weight:700;cursor:pointer}
   .heatwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:10px;padding-bottom:6px}
   .heatbtn{width:100%;margin-top:8px}
-  .heatgrid{display:grid;row-gap:3px;column-gap:3px;grid-template-rows:14px repeat(7,var(--hc,16px)) 14px;width:max-content}
+  .heatgrid{display:grid;row-gap:3px;column-gap:3px;grid-template-rows:var(--hrow,14px) repeat(7,var(--hc,16px)) var(--hrow,14px);width:max-content}
   .hc{width:var(--hc,16px);height:var(--hc,16px);min-height:0;padding:0;border:0;border-radius:3px;touch-action:manipulation}
-  .hm{font-size:10px;color:var(--muted);line-height:14px;white-space:nowrap}
-  .hd{font-size:10px;color:var(--muted);line-height:var(--hc,16px);text-align:right;padding-right:2px;position:sticky;left:0;background:var(--card)}
-  .hw{font-size:9px;font-weight:700;color:var(--muted);line-height:14px;text-align:center}
+  .hm{font-size:var(--hfont,10px);color:var(--muted);line-height:var(--hrow,14px);white-space:nowrap}
+  .hd{font-size:var(--hfont,10px);color:var(--muted);line-height:var(--hc,16px);text-align:right;padding-right:2px;position:sticky;left:0;background:var(--card)}
+  .hw{font-size:var(--hwfont,9px);font-weight:700;color:var(--muted);line-height:var(--hrow,14px);text-align:center}
   .hw.over{color:var(--danger)}
   .heatlegend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:12px;color:var(--muted)}
   .heatlegend span{display:flex;align-items:center;gap:4px}
@@ -124,7 +131,13 @@
   @media (prefers-color-scheme: dark){.n0{background:#2c3c52}.n1{background:#2f5a94}.n2{background:#3f74c4}.n3{background:#6fa8ee}.n4{background:#b9d7ff}}
   /* Schermvullend: laag over het hele scherm. Staat de telefoon rechtop, dan draait
      de laag 90 graden, zodat de hittekaart breed (landschap) staat. */
-  .heatfull{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:60;background:var(--card);overflow:hidden;overscroll-behavior:contain}
+  .heatfull{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:60;background:#0e1620;overflow:hidden;overscroll-behavior:contain;
+    --card:#17222f; --line:#2b3a4c; --text:#e8eef5; --muted:#a8b8cb}
+  .heatfull .n0{background:#2c3c52}.heatfull .n1{background:#2f5a94}.heatfull .n2{background:#3f74c4}.heatfull .n3{background:#6fa8ee}.heatfull .n4{background:#b9d7ff}
+  .heatfull .hd{background:#0e1620}
+  .heatfull .hfbar button{background:#17222f;color:#e8eef5;border-color:#3a4b61}
+  .heatfull .hfbar button.hfinfo{width:40px;padding:0;border-radius:999px;font-weight:700}
+  .heatfull .hfbar button.hfinfo.aan{background:#2f5a94;border-color:#2f5a94;color:#fff}
   .heaterr{position:fixed;left:0;right:0;top:0;z-index:100;background:#b91c1c;color:#fff;font-size:12px;line-height:1.35;padding:calc(env(safe-area-inset-top,0px) + 6px) 10px 6px;white-space:pre-wrap;word-break:break-word}
   .heatfull[hidden]{display:none}
   .hfstage{position:absolute;top:0;left:0;transform-origin:0 0;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;
@@ -145,17 +158,19 @@
   <span id="badgeStatus" class="badge-status" hidden>Badge aan</span>
 </header>
 <main>
-  <p class="hint" id="safariHint" hidden style="margin:0 0 12px;padding:10px 12px;background:#fff7ed;border-radius:10px;color:#9a3412">
+  <p class="hint" id="safariHint" hidden>
     Je kijkt naar een losse Safari-pagina met eigen gegevens. Open de app via het icoon op je <strong>home screen</strong> voor actuele uren.
   </p>
 
-  <div class="card">
+  <div class="weekbar" id="weekBar">
     <div class="weeknav">
       <button id="prev" aria-label="Vorige week">&#9664;</button>
       <div class="label" id="weekLabel"></div>
       <button id="next" aria-label="Volgende week">&#9654;</button>
     </div>
-    <div class="row2" style="margin-top:8px">
+  </div>
+  <div class="card">
+    <div class="row2">
       <button id="thisWeek">Deze week</button>
       <button id="printWeek">Afdrukken</button>
     </div>
@@ -234,6 +249,7 @@
       <button id="hfPrev" aria-label="Vorig jaar">&#9664;</button>
       <div class="label" id="hfYear"></div>
       <button id="hfNext" aria-label="Volgend jaar">&#9654;</button>
+      <button id="hfInfo" class="hfinfo" aria-label="Uitleg" aria-expanded="false">?</button>
       <button id="hfClose">Klaar</button>
     </div>
     <div class="hfwrap" id="hfWrap"><div class="heatgrid" id="hfGrid"></div></div>
@@ -244,7 +260,7 @@
       <span><i class="hl n3"></i>8-12 u</span>
       <span><i class="hl n4"></i>12+ u</span>
     </div>
-    <p class="hint">Kleur = uren per dag. Het getal onder een week is het weektotaal (rood boven 40 uur). Tik op een dag om die week te openen.</p>
+    <p class="hint" id="hfHint" hidden>Kleur = uren per dag. Het getal onder een week is het weektotaal (rood boven 40 uur). Tik op een dag om die week te openen.</p>
   </div>
 </div>
 <div class="heaterr" id="heatErr" hidden></div>
@@ -1112,7 +1128,16 @@ function vulHeatGrid(grid, celPx, inVol) {
   const span = heatSpan(), first = span.first, weken = span.weken;
   grid.innerHTML = "";
   grid.style.setProperty("--hc", celPx + "px");
-  grid.style.gridTemplateColumns = "24px repeat(" + weken + ", " + celPx + "px)";
+  // In schermvullend groeien de letters mee met de vakjes; in de kaart blijven ze klein.
+  const vol = !!inVol;
+  const kol = Math.max(24, Math.round(celPx * 1.25));
+  const hfont = vol ? Math.max(11, Math.min(14, Math.round(celPx * 0.72))) : 10;
+  const hwfont = vol ? Math.max(10, Math.min(13, Math.round(celPx * 0.66))) : 9;
+  const hrow = vol ? Math.max(14, Math.min(18, Math.round(celPx * 0.85))) : 14;
+  grid.style.setProperty("--hfont", hfont + "px");
+  grid.style.setProperty("--hwfont", hwfont + "px");
+  grid.style.setProperty("--hrow", hrow + "px");
+  grid.style.gridTemplateColumns = kol + "px repeat(" + weken + ", " + celPx + "px)";
   const voeg = (el, kol, rij, tekst) => {
     if (tekst !== undefined) el.textContent = tekst;
     el.style.gridColumn = kol; el.style.gridRow = rij;
@@ -1209,6 +1234,9 @@ function sluitHeatVol() {
   const full = $("heatFull");
   full.hidden = true;
   full.style.display = "";
+  const hint = $("hfHint"), info = $("hfInfo");
+  if (hint) hint.hidden = true;
+  if (info) { info.classList.remove("aan"); info.setAttribute("aria-expanded", "false"); }
   document.documentElement.style.overflow = "";
   document.body.style.overflow = "";
 }
@@ -1227,6 +1255,13 @@ bijTik($("heatFullBtn"), openHeatVol);
 bijTik($("hfClose"), sluitHeatVol);
 bijTik($("hfPrev"), () => { heatYear--; renderHeat(); layoutHeatVol(); });
 bijTik($("hfNext"), () => { heatYear++; renderHeat(); layoutHeatVol(); });
+bijTik($("hfInfo"), () => {
+  const hint = $("hfHint"), info = $("hfInfo");
+  hint.hidden = !hint.hidden;
+  info.classList.toggle("aan", !hint.hidden);
+  info.setAttribute("aria-expanded", String(!hint.hidden));
+  layoutHeatVol();
+});
 window.addEventListener("resize", layoutHeatVol);
 window.addEventListener("orientationchange", () => { layoutHeatVol(); setTimeout(layoutHeatVol, 250); });
 if (window.visualViewport) window.visualViewport.addEventListener("resize", layoutHeatVol);
