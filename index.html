@@ -886,12 +886,19 @@ function updateTotals() {
     (mOver ? " &middot; overuren " + nlKort(mOver) + " u" : "") + (mp ? " &middot; aankopen " + eur(mp) : "") +
     (hasCashEffect(py, pm) ? "<br>gestort " + eur(depositFor(py, pm)) + " &middot; cash te ontvangen " + eur(cashDueMonth(py, pm)) : "");
   // Zachte melding: een werkdag (ma-vr) die voorbij is en nog geen uren heeft.
+  // Alleen vanaf de eerste dag met uren, zodat oude weken (van voor je de app
+  // gebruikte) geen melding geven.
   const ww = $("weekWarn");
   if (ww) {
+    let eerste = null;
+    for (const k in state.records) {
+      if (!validDayKey(k) || k > vandaagK || dayHours(k) <= 0) continue;
+      if (!eerste || k < eerste) eerste = k;
+    }
     const kort = ["ma", "di", "wo", "do", "vr"], leeg = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 5 && eerste; i++) {
       const d = addDays(weekStart, i), k = iso(d);
-      if (k >= vandaagK || state.vrij[k] || dayHours(k) > 0) continue;
+      if (k < eerste || k >= vandaagK || state.vrij[k] || dayHours(k) > 0) continue;
       leeg.push(kort[i] + " " + fmtShort(d));
     }
     ww.hidden = !leeg.length;
@@ -1963,7 +1970,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v49";
+const APP_VER = "v50";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
