@@ -38,6 +38,7 @@
   .weeknav .label { flex: 1; text-align: center; font-weight: 700; font-size: 15px; }
   button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
     border-radius: 10px; padding: 10px 14px; min-height: 44px; }
+  button { transition: transform .12s ease, background-color .15s ease, border-color .15s ease; }
   button:active { transform: scale(.98); }
   button.primary { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
   @media (prefers-color-scheme: dark) { button.primary { background: #2c5a94; border-color: #2c5a94; } }
@@ -45,6 +46,7 @@
   .today-btn { width: 100%; margin-top: 8px; }
   .row2 button { flex: 1; min-width: 0; }
   .day { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--card); overflow: hidden; }
+  .day { transition: border-color .2s ease, box-shadow .2s ease; }
   .day.open { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
   .day-head { display: block; padding: 14px 16px; width: 100%; text-align: left;
     border: 0; border-radius: 0; background: none; min-height: 0; }
@@ -65,7 +67,8 @@
     background: #fde68a; border-color: #f59e0b; color: #3b2a00; }
   .vrijbtn.aan { background: #f59e0b; border-color: #d97706; color: #2b1d00; }
   @media (prefers-color-scheme: dark) { .vrijbtn { background: #4d3c12; border-color: #b45309; color: #fde68a; } .vrijbtn.aan { background: #b45309; border-color: #f59e0b; color: #fff7df; } }
-  .editor { padding: 0 14px 14px; border-top: 1px solid var(--line); }
+  .editor { padding: 0 14px 14px; border-top: 1px solid var(--line); animation: editorIn .2s ease-out; }
+  @keyframes editorIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
   .editor label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
   .row2 { display: flex; gap: 10px; }
   .row2 > div { flex: 1; }
@@ -84,6 +87,14 @@
   .warn { color: #b45309; font-size: 13px; margin-top: 6px; line-height: 1.4; }
   @media (prefers-color-scheme: dark) { .warn { color: #fbbf24; } }
   .saved { font-size: 12px; color: var(--green); margin-top: 10px; display: flex; justify-content: space-between; align-items: center; }
+  #f-saved { display: inline-block; }
+  #f-saved.pop { animation: savedPop .35s ease-out; }
+  @keyframes savedPop { from { opacity: .3; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    button, .day, .toast { transition: none; }
+    button:active { transform: none; }
+    .editor, #f-saved.pop { animation: none; }
+  }
   .totals { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .totals .big { font-size: 22px; font-weight: 700; }
   .totals .big.pay { text-align: right; }
@@ -94,10 +105,10 @@
   h2 { font-size: 15px; margin: 0 0 6px; }
   .sync p { margin: 4px 0 10px; font-size: 14px; color: var(--muted); line-height: 1.4; }
   .sync .btns { display: flex; flex-direction: column; gap: 8px; }
-  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); transform: translateX(-50%);
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); transform: translate(-50%, 10px);
     background: #111c2a; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0;
-    pointer-events: none; transition: opacity .2s; max-width: 90%; text-align: center; }
-  .toast.show { opacity: 1; }
+    pointer-events: none; transition: opacity .2s, transform .2s ease-out; max-width: 90%; text-align: center; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
   .install { font-size: 13px; color: var(--muted); line-height: 1.4; display: none; }
   #safariHint { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 13px; }
   #safariHint a { color: inherit; font-weight: 600; }
@@ -1221,7 +1232,12 @@ function flush(rerenderHeader, forceDeleteMark) {
       delete state.deleted[r.key]; markDirty();
     }
   }
-  if (saveState()) r.saved.textContent = "Automatisch bewaard";
+  if (saveState()) {
+    r.saved.textContent = "Automatisch bewaard";
+    r.saved.classList.remove("pop");
+    void r.saved.offsetWidth;   // animatie opnieuw laten starten
+    r.saved.classList.add("pop");
+  }
   if (rerenderHeader) refreshHeaders();
 }
 
@@ -1970,7 +1986,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v50";
+const APP_VER = "v51";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }

@@ -1,4 +1,4 @@
-const CACHE = "werkuren-v50";
+const CACHE = "werkuren-v51";
 const FILES = ["./", "./index.html", "./afdruk.html", "./versie.json", "./formulier-afdruk.png", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", e => {
   // cache:"reload" haalt de bestanden vers van GitHub, niet uit de http-cache van 10 minuten.
