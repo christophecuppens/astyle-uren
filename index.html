@@ -28,6 +28,10 @@
   header .badge-status { margin-left: auto; font-size: 12px; color: var(--navy-2); }
   header h1 { margin: 0; font-size: 22px; letter-spacing: .2px; }
   header p { margin: 3px 0 0; font-size: 13px; color: var(--navy-2); }
+  .verpill { font-size: 12px; font-weight: 700; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); padding: 2px 8px; border-radius: 999px; letter-spacing: .2px; flex: none; }
+  .verpill.dark { background: #dbeafe; border-color: #bfdbfe; color: var(--navy); }
+  @media (prefers-color-scheme: dark) { .verpill.dark { background: #22364d; border-color: #33506f; color: #dbeafe; } }
+  button:disabled { opacity: .5; }
   main { max-width: 560px; margin: 0 auto; padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 30px); }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
   .weeknav { display: flex; align-items: center; gap: 8px; }
@@ -170,7 +174,7 @@
 </head>
 <body>
 <header>
-  <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><small id="appVer" style="font-size:11px;opacity:.7"></small><span id="syncDot" class="dot" role="img" aria-label="Niet gekoppeld"></span>
+  <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><span id="appVer" class="verpill"></span><span id="syncDot" class="dot" role="img" aria-label="Niet gekoppeld"></span>
   <button id="badgeBtn" class="badge-btn" hidden>Badge aanzetten</button>
   <span id="badgeStatus" class="badge-status" hidden>Badge aan</span>
 </header>
@@ -253,11 +257,28 @@
     <p style="margin:8px 0 0">De eerste knop haalt de nieuwste gegevens via de koppelcode op. Het bestand is alleen nodig als de koppeling niet werkt; kies dan <strong>werkuren-pc-snapshot-....json</strong> in je synchronisatiemap, niet onder &ldquo;Recent&rdquo;.</p>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
   </div>
+  <div class="card sync">
+    <h2>Automatische back-up</h2>
+    <p id="backupInfo" style="margin:4px 0 10px">Nog geen automatische back-up.</p>
+    <div class="btns">
+      <button class="primary" id="backupRestore" disabled>Nieuwste back-up herstellen</button>
+    </div>
+    <p class="hint" style="margin-top:8px">De app bewaart elke week een kopie van je uren in de app. De nieuwste 6 kopieën blijven staan. Wil je ook een bestand buiten de telefoon, gebruik dan &ldquo;Naar pc sturen&rdquo;.</p>
+  </div>
 <div class="card sync">
     <div class="btns" id="pairRow"><input id="pairCode" placeholder="Koppelcode van de pc" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="pairBtn" class="primary">Koppel</button></div>
     <p id="pairStatus" style="margin:6px 0 0"></p>
+    <p id="syncInfo" style="margin:6px 0 0;font-weight:600"></p>
+    <button class="primary" id="syncNow" style="display:none;margin-top:8px">Nu syncen</button>
     <button class="link" id="pcForce" style="display:none">Gewiste pc-dagen terugzetten</button>
     <button class="link" id="unpair" style="display:none">Ontkoppelen</button>
+  </div>
+  <div class="card sync">
+    <div class="totals"><h2>Versie</h2><span class="verpill dark" id="verNow"></span></div>
+    <div class="btns" style="margin-top:8px">
+      <button id="checkUpdate">Controleer op update</button>
+    </div>
+    <p id="updateStatus" style="margin:8px 0 0">Hiermee zie je of je de nieuwste versie hebt.</p>
   </div>
 </main>
 <div class="heatfull" id="heatFull" hidden role="dialog" aria-modal="true" aria-label="Kalender hittekaart">
@@ -426,8 +447,66 @@ function loadState() {
   } catch (e) { /* lege start */ }
 }
 function saveState() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); publishStart(); return true; }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); maakAutoBackup(); publishStart(); return true; }
   catch (e) { toast("Opslaan mislukt. Is de opslag vol of geblokkeerd?"); return false; }
+}
+
+/* ---------- automatische back-up: elke week een kopie in de app ---------- */
+const BACKUP_KEY = "werkuren-test.backup.v1";
+const BACKUP_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const BACKUP_MAX = 6;
+function leesBackups() {
+  try {
+    const b = JSON.parse(localStorage.getItem(BACKUP_KEY) || "null");
+    if (b && Array.isArray(b.items)) return b;
+  } catch (e) {}
+  return { last: "", items: [] };
+}
+function bewaarBackups(b) { try { localStorage.setItem(BACKUP_KEY, JSON.stringify(b)); } catch (e) {} }
+function maakAutoBackup() {
+  try {
+    if (!Object.keys(state.records).length) return;      // niets om te bewaren
+    const b = leesBackups(), nu = Date.now(), vorige = Date.parse(b.last || "") || 0;
+    if (b.items.length && nu - vorige < BACKUP_WEEK_MS) return;
+    const data = JSON.stringify({ records: state.records, deleted: state.deleted, vrij: state.vrij, rate: state.rate,
+      rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections });
+    if (!data || data.length > 4000000) return;          // niet meer dan de opslag aankan
+    b.items.push({ at: new Date(nu).toISOString(), data: data });
+    while (b.items.length > BACKUP_MAX) b.items.shift();
+    b.last = new Date(nu).toISOString();
+    bewaarBackups(b);
+  } catch (e) {}
+}
+function toonBackupInfo() {
+  const el = $("backupInfo"), knop = $("backupRestore");
+  if (!el) return;
+  const b = leesBackups();
+  const laatste = b.items.length ? b.items[b.items.length - 1].at : "";
+  el.textContent = laatste
+    ? "Laatste automatische back-up: " + new Date(laatste).toLocaleString("nl-BE") + " (" + b.items.length + " bewaard)."
+    : "Nog geen automatische back-up.";
+  if (knop) knop.disabled = !b.items.length;
+}
+function herstelBackup() {
+  const b = leesBackups();
+  if (!b.items.length) { toast("Er is nog geen back-up."); return; }
+  const snap = b.items[b.items.length - 1];
+  const wanneer = new Date(snap.at).toLocaleString("nl-BE");
+  if (!confirm("Nieuwste back-up van " + wanneer + " herstellen? De huidige gegevens worden vervangen.")) return;
+  let d;
+  try { d = JSON.parse(snap.data); } catch (e) { toast("De back-up is beschadigd."); return; }
+  flush();
+  const vorige = JSON.stringify({ records: state.records, deleted: state.deleted, vrij: state.vrij, rate: state.rate,
+    rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections });
+  state.records = cleanRecords(d.records); state.deleted = cleanDeleted(d.deleted); state.vrij = cleanVrij(d.vrij);
+  state.deposits = cleanDeposits(d.deposits); state.corrections = cleanCorrections(d.corrections);
+  if (Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000) state.rate = d.rate;
+  state.rateHistory = cleanRateHistory(d.rateHistory);
+  markDirty(); saveState(); render();
+  toast("Back-up van " + wanneer + " hersteld.", "Ongedaan maken", () => {
+    try { Object.assign(state, JSON.parse(vorige)); } catch (e) {}
+    markDirty(); saveState(); render();
+  }, 9000);
 }
 
 /* ---------- Uren doorgeven aan de Scriptable-widget ----------
@@ -861,6 +940,7 @@ function render() {
   if ($("heatCard").open) renderHeat();
   $("rate").value = nl(state.rate);
   $("lastExport").textContent = state.lastExport ? "Laatst gedeeld: " + new Date(state.lastExport).toLocaleString("nl-BE") : "";
+  toonBackupInfo();
   if ($("clientSearch") && $("clientSearch").value) searchClient();
 }
 
@@ -992,20 +1072,21 @@ const FIXED = ["laden magazijn", "laden winkel", "lossen magazijn", "winkel maga
 function grow(el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; }
 function renderChips() {
   const r = editorRefs; if (!r) return;
-  const lines = r.clients.value.split("\n"), last = lines[lines.length - 1].trim().toLowerCase();
-  const have = new Set(lines.slice(0, -1).map(l => l.split("|")[0].trim().toLowerCase()));
-  // Alleen de vaste labels; klantnamen staan hier niet meer.
-  const names = FIXED.filter(n => {
-    const l = n.toLowerCase();
-    return !have.has(l) && !(last && (l === last || !l.includes(last)));
-  });
+  const lines = r.clients.value.split("\n");
+  // Vaste labels blijven altijd zichtbaar zolang ze nog niet in deze dag staan.
+  const have = new Set(lines.map(l => l.split("|")[0].trim().toLowerCase()).filter(Boolean));
+  const names = FIXED.filter(n => !have.has(n.toLowerCase()));
   r.chips.innerHTML = "";
   if (!names.length) return;
   const row = document.createElement("div"); row.className = "chiprow";
   names.forEach(n => {
     const b = document.createElement("button"); b.type = "button"; b.className = "fx"; b.textContent = n;
     b.addEventListener("click", () => {
-      lines[lines.length - 1] = n; r.clients.value = lines.join("\n") + "\n";
+      const cur = lines[lines.length - 1].trim().toLowerCase();
+      // Een half getypt label of lege regel wordt vervangen; anders komt er een nieuwe regel bij.
+      if (!cur || FIXED.some(x => x.startsWith(cur))) lines[lines.length - 1] = n;
+      else lines.push(n);
+      r.clients.value = lines.join("\n") + "\n";
       grow(r.clients); r.clients.focus(); schedule(); renderChips();
     });
     row.appendChild(b);
@@ -1661,10 +1742,35 @@ function setPairStatus(t) {
   $("pairRow").style.display = state.pair ? "none" : "flex";
   $("unpair").style.display = state.pair ? "" : "none";
   $("pcForce").style.display = state.pair && skipDelCount ? "" : "none";
+  $("syncNow").style.display = state.pair ? "" : "none";
   const base = !state.pair ? "" : t || (state.dirty ? "Wacht op verzending…"
     : (state.lastSent ? "Verzonden " + new Date(state.lastSent).toLocaleTimeString("nl-BE") : "Gekoppeld") + (state.fp ? " • controlegetal " + state.fp : ""));
   $("pairStatus").textContent = base + (state.pair && pullNote ? " • " + pullNote : "");
+  // Eén duidelijke regel: staan telefoon en pc gelijk, en wanneer is er gesynct?
+  const info = $("syncInfo");
+  if (info) {
+    let tekst = "", kleur = "";
+    if (!state.pair) tekst = "Niet gekoppeld met de pc.";
+    else if (sendFout) { tekst = "Verzenden naar de pc mislukt. Probeer het opnieuw."; kleur = "var(--danger)"; }
+    else if (state.dirty || sending) { tekst = "Wijzigingen wachten op verzending."; kleur = "#b45309"; }
+    else if (state.lastPc && state.lastSent) {
+      const t = Math.max(Date.parse(state.lastPc) || 0, Date.parse(state.lastSent) || 0);
+      tekst = "Telefoon en pc gelijk. Laatst gesynchroniseerd: " + new Date(t).toLocaleString("nl-BE") + ".";
+      kleur = "var(--green)";
+    } else if (state.lastSent) tekst = "Verzonden naar de pc. Nog geen gegevens van de pc ontvangen.";
+    else tekst = "Nog niet gesynchroniseerd.";
+    info.textContent = tekst; info.style.color = kleur;
+  }
   zetSyncBolletje();
+}
+async function syncNu() {
+  if (!state.pair) { toast("Koppel eerst met de pc."); return; }
+  flush();
+  $("pairStatus").textContent = "Synchroniseren…";
+  await trySend(true);
+  await pullPc(true);
+  setPairStatus();
+  if (sendFout) toast("Verzenden naar de pc mislukt. Probeer het opnieuw.");
 }
 // Bolletje in de kop: grijs = niet gekoppeld, groen = alles gelijk, oranje = bezig/wachten, rood = fout.
 function zetSyncBolletje() {
@@ -1781,15 +1887,69 @@ function openFromWidget() {
   hint.append(" ", link);
 }
 
-// Versienummer uit versie.json, zodat telefoon en Mac-app hetzelfde nummer tonen.
-fetch("versie.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null)
-  .then(v => { const el = $("appVer"); if (el && v && v.version) el.textContent = v.version; })
-  .catch(() => {});
+/* ---------- versie en update ---------- */
+// APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
+// service-worker nog een oude versie uit de cache toont.
+const APP_VER = "v48";
+let nieuwsteVersie = "";
+function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
+function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
+function zetUpdateKnop() {
+  const knop = $("checkUpdate");
+  if (nieuwsteVersie) {
+    knop.textContent = "Bijwerken naar " + nieuwsteVersie;
+    knop.classList.add("primary");
+    knop.dataset.actie = "bijwerken";
+  } else {
+    knop.textContent = "Controleer op update";
+    knop.classList.remove("primary");
+    knop.dataset.actie = "controleren";
+  }
+}
+async function controleerUpdate(handmatig) {
+  if (handmatig) zetUpdateStatus("Controleren…");
+  try {
+    const r = await fetchMetTimeout("versie.json?t=" + Date.now(), { cache: "no-store" }, 12000);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const v = await r.json();
+    if (!v || !v.version) throw new Error("geen versie");
+    if (versieNummer(v.version) > versieNummer(APP_VER)) {
+      nieuwsteVersie = v.version;
+      zetUpdateStatus("Nieuwe versie " + v.version + " gevonden. Je hebt nu " + APP_VER + ".");
+    } else {
+      nieuwsteVersie = "";
+      zetUpdateStatus("Je hebt de nieuwste versie (" + APP_VER + ").");
+    }
+  } catch (e) {
+    if (handmatig) zetUpdateStatus("Controleren mislukt. Probeer het later opnieuw.");
+  }
+  zetUpdateKnop();
+}
+async function werkBij() {
+  zetUpdateStatus("Bijwerken…");
+  flush();
+  try { const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); } catch (e) {}
+  try {
+    const regs = navigator.serviceWorker ? await navigator.serviceWorker.getRegistrations() : [];
+    await Promise.all(regs.map(r => r.update().catch(() => {})));
+  } catch (e) {}
+  location.reload();
+}
+$("checkUpdate").addEventListener("click", () => {
+  if ($("checkUpdate").dataset.actie === "bijwerken") werkBij();
+  else controleerUpdate(true);
+});
+$("backupRestore").addEventListener("click", herstelBackup);
+$("syncNow").addEventListener("click", syncNu);
+$("appVer").textContent = APP_VER;
+$("verNow").textContent = APP_VER;
 
 loadState();
 ruimOudeTombstones();
+maakAutoBackup();
 render();
 renderHeat();
+controleerUpdate(false);
 if (!IS_PWA && isIOS()) $("safariHint").hidden = false;
 openFromWidget();
 if (state.pair && !state.fp) derive(state.pair).then(d => { state.fp = d.topic.slice(3, 9); saveState(); setPairStatus(); })
