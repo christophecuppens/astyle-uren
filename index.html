@@ -88,9 +88,11 @@
   @media (prefers-color-scheme: dark) { #safariHint { background: #3a2410; color: #fdba74; } }
   body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px);
     background: var(--navy); z-index: 15; pointer-events: none; }
-  .weekbar { background: var(--navy); color: #fff; border-radius: 14px;
+  .weekbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--navy); color: #fff; border-radius: 14px;
     padding: 3px 10px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
-  .weekbar .label { color: #fff; white-space: nowrap; font-size: clamp(12px, 3.4vw, 14px); min-width: 0; }
+  .weekbar .label { color: #fff; white-space: nowrap; font-size: clamp(12px, 3.4vw, 14px); min-width: 0; font-variant-numeric: tabular-nums;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .weekbar .label .tmd { font-weight: 500; opacity: .8; }
   .weekbar button { background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.4);
     min-height: 24px; height: 24px; padding: 0 10px; line-height: 1; font-size: 13px; border-radius: 8px; }
   .toast.act { pointer-events: auto; }
@@ -801,7 +803,7 @@ function veiligeBovenrand() {
   return px;
 }
 function render() {
-  $("weekLabel").textContent = fmt(weekStart) + "  t/m  " + fmt(addDays(weekStart, 6));
+  $("weekLabel").innerHTML = '<span>' + fmt(weekStart) + '</span><span class="tmd">t/m</span><span>' + fmt(addDays(weekStart, 6)) + '</span>';
   const wrap = $("days"); wrap.innerHTML = "";
   const todayKey = iso(new Date());
   for (let i = 0; i < 7; i++) {
@@ -825,8 +827,9 @@ function render() {
     const doel = Array.from(wrap.children).find(el => el.dataset.key === scrollNaOpen);
     if (doel) {
       const huidig = window.pageYOffset || document.documentElement.scrollTop || 0;
-      // De dag begint bovenaan, direct onder de statusbalk (veilige rand).
-      const boven = veiligeBovenrand();
+      // De vaste weekbalk staat bovenaan; de dag begint er direct onder.
+      const wb = document.querySelector(".weekbar");
+      const boven = veiligeBovenrand() + (wb ? wb.getBoundingClientRect().height : 24);
       // Meteen springen, niet vloeiend: iOS stopt een vloeiende scroll soms
       // halverwege, waardoor de dag midden op het scherm blijft staan.
       const y = Math.max(0, doel.getBoundingClientRect().top + huidig - boven);
