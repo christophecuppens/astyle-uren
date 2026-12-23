@@ -48,6 +48,11 @@
   .day { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--card); overflow: hidden; }
   .day { transition: border-color .2s ease, box-shadow .2s ease; }
   .day.open { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
+  .day.open.flash { animation: cardSaved .6s ease-out; }
+  @keyframes cardSaved {
+    0% { border-color: var(--green); box-shadow: 0 0 0 2px var(--green), 0 0 0 7px rgba(95,208,154,.28); }
+    100% { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger), 0 0 0 7px rgba(95,208,154,0); }
+  }
   .day-head { display: block; padding: 14px 16px; width: 100%; text-align: left;
     border: 0; border-radius: 0; background: none; min-height: 0; }
   .day-head .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -67,8 +72,11 @@
     background: #fde68a; border-color: #f59e0b; color: #3b2a00; }
   .vrijbtn.aan { background: #f59e0b; border-color: #d97706; color: #2b1d00; }
   @media (prefers-color-scheme: dark) { .vrijbtn { background: #4d3c12; border-color: #b45309; color: #fde68a; } .vrijbtn.aan { background: #b45309; border-color: #f59e0b; color: #fff7df; } }
-  .editor { padding: 0 14px 14px; border-top: 1px solid var(--line); animation: editorIn .2s ease-out; }
-  @keyframes editorIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  /* De editor klapt open: de hoogte groeit van 0 naar de echte hoogte. */
+  .edwrap { display: grid; grid-template-rows: 1fr; animation: unfold .3s cubic-bezier(.2,.7,.2,1); }
+  .edclip { min-height: 0; overflow: hidden; }
+  @keyframes unfold { from { grid-template-rows: 0fr; opacity: .25; } to { grid-template-rows: 1fr; opacity: 1; } }
+  .editor { padding: 0 14px 14px; border-top: 1px solid var(--line); }
   .editor label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
   .row2 { display: flex; gap: 10px; }
   .row2 > div { flex: 1; }
@@ -87,13 +95,13 @@
   .warn { color: #b45309; font-size: 13px; margin-top: 6px; line-height: 1.4; }
   @media (prefers-color-scheme: dark) { .warn { color: #fbbf24; } }
   .saved { font-size: 12px; color: var(--green); margin-top: 10px; display: flex; justify-content: space-between; align-items: center; }
-  #f-saved { display: inline-block; }
-  #f-saved.pop { animation: savedPop .35s ease-out; }
-  @keyframes savedPop { from { opacity: .3; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+  #f-saved { display: inline-block; transform-origin: left center; }
+  #f-saved.pop { animation: savedPop .45s ease-out; }
+  @keyframes savedPop { 0% { opacity: 0; transform: scale(1.18); } 60% { opacity: 1; transform: scale(.98); } 100% { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) {
     button, .day, .toast { transition: none; }
     button:active { transform: none; }
-    .editor, #f-saved.pop { animation: none; }
+    .edwrap, #f-saved.pop, .day.open.flash { animation: none; }
   }
   .totals { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .totals .big { font-size: 22px; font-weight: 700; }
@@ -105,9 +113,9 @@
   h2 { font-size: 15px; margin: 0 0 6px; }
   .sync p { margin: 4px 0 10px; font-size: 14px; color: var(--muted); line-height: 1.4; }
   .sync .btns { display: flex; flex-direction: column; gap: 8px; }
-  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); transform: translate(-50%, 10px);
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); transform: translate(-50%, 16px);
     background: #111c2a; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0;
-    pointer-events: none; transition: opacity .2s, transform .2s ease-out; max-width: 90%; text-align: center; }
+    pointer-events: none; transition: opacity .25s, transform .25s ease-out; max-width: 90%; text-align: center; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
   .install { font-size: 13px; color: var(--muted); line-height: 1.4; display: none; }
   #safariHint { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 13px; }
@@ -953,7 +961,12 @@ function render() {
       render();
     });
     box.appendChild(head);
-    if (open) box.appendChild(buildEditor(key, rec));
+    if (open) {
+      const clip = document.createElement("div"); clip.className = "edclip";
+      const edwrap = document.createElement("div"); edwrap.className = "edwrap";
+      clip.appendChild(buildEditor(key, rec)); edwrap.appendChild(clip);
+      box.appendChild(edwrap);
+    }
     wrap.appendChild(box);
   }
   if (scrollNaOpen) {
@@ -1235,8 +1248,10 @@ function flush(rerenderHeader, forceDeleteMark) {
   if (saveState()) {
     r.saved.textContent = "Automatisch bewaard";
     r.saved.classList.remove("pop");
-    void r.saved.offsetWidth;   // animatie opnieuw laten starten
+    void r.saved.offsetWidth;   // animaties opnieuw laten starten
     r.saved.classList.add("pop");
+    const box = r.start.closest(".day");
+    if (box) { box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash"); }
   }
   if (rerenderHeader) refreshHeaders();
 }
@@ -1986,7 +2001,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v51";
+const APP_VER = "v52";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
