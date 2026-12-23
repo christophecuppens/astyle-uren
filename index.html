@@ -92,9 +92,9 @@
   .weekbar button { background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.4); }
   .toast.act { pointer-events: auto; }
   .toast button { margin-left: 12px; background: none; border: 0; color: #7fd3a8; font-weight: 700; min-height: 0; padding: 0 4px; text-decoration: underline; }
-  .chips { display: block; margin-top: 6px; }
-  .chiprow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-  .chips button { min-height: 44px; padding: 8px 14px; border-radius: 999px; font-size: 14px; }
+  .chips { display: block; margin-top: 4px; }
+  .chiprow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .chips button { min-height: 34px; padding: 5px 11px; border-radius: 999px; font-size: 13px; }
   .chips button.fx { background: var(--navy); color: #fff; border-color: var(--navy); }
   .chips button.rc { border-color: var(--green); color: var(--green); }
   @media (prefers-color-scheme: dark) { .chips button.fx { background: #2c5a94; border-color: #2c5a94; } }
@@ -822,9 +822,13 @@ function render() {
     const doel = Array.from(wrap.children).find(el => el.dataset.key === scrollNaOpen);
     if (doel) {
       const huidig = window.pageYOffset || document.documentElement.scrollTop || 0;
-      const y = Math.max(0, doel.getBoundingClientRect().top + huidig - veiligeBovenrand() - 24);
-      try { window.scrollTo({ top: y, behavior: "smooth" }); }
-      catch (e) { window.scrollTo(0, y); }
+      // De vaste weekbalk staat bovenaan; de dag begint er direct onder.
+      const wb = document.querySelector(".weekbar");
+      const boven = wb ? wb.getBoundingClientRect().bottom : veiligeBovenrand() + 24;
+      // Meteen springen, niet vloeiend: iOS stopt een vloeiende scroll soms
+      // halverwege, waardoor de dag midden op het scherm blijft staan.
+      const y = Math.max(0, doel.getBoundingClientRect().top + huidig - boven);
+      window.scrollTo(0, y);
     }
     scrollNaOpen = null;
   }
