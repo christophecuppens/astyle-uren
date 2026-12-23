@@ -88,8 +88,10 @@
   @media (prefers-color-scheme: dark) { #safariHint { background: #3a2410; color: #fdba74; } }
   body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px);
     background: var(--navy); z-index: 15; pointer-events: none; }
-  .weekbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--navy); color: #fff; border-radius: 14px;
+  .weekbar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 20; background: var(--navy); color: #fff; border-radius: 14px;
     padding: 3px 10px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+  /* 10 px lucht boven de weekbalk; de strook dekt de inhoud af die erachter scrolt. */
+  .weekbar::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; background: var(--bg); }
   .weekbar .label { color: #fff; white-space: nowrap; font-size: clamp(12px, 3.4vw, 14px); min-width: 0; font-variant-numeric: tabular-nums;
     display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .weekbar .label .tmd { font-weight: 500; opacity: .8; }
@@ -829,7 +831,7 @@ function render() {
       const huidig = window.pageYOffset || document.documentElement.scrollTop || 0;
       // De vaste weekbalk staat bovenaan; de dag begint er direct onder.
       const wb = document.querySelector(".weekbar");
-      const boven = veiligeBovenrand() + (wb ? wb.getBoundingClientRect().height : 24) + 8;
+      const boven = veiligeBovenrand() + 10 + (wb ? wb.getBoundingClientRect().height : 24) + 8;
       // Meteen springen, niet vloeiend: iOS stopt een vloeiende scroll soms
       // halverwege, waardoor de dag midden op het scherm blijft staan.
       const y = Math.max(0, doel.getBoundingClientRect().top + huidig - boven);
