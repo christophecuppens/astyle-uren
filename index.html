@@ -81,6 +81,8 @@
   input:focus, textarea:focus { outline: 2px solid var(--navy); outline-offset: 0; }
   .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .err { color: var(--danger); font-size: 13px; margin-top: 4px; min-height: 0; }
+  .warn { color: #b45309; font-size: 13px; margin-top: 6px; line-height: 1.4; }
+  @media (prefers-color-scheme: dark) { .warn { color: #fbbf24; } }
   .saved { font-size: 12px; color: var(--green); margin-top: 10px; display: flex; justify-content: space-between; align-items: center; }
   .totals { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .totals .big { font-size: 22px; font-weight: 700; }
@@ -207,6 +209,7 @@
     <div id="totCash" class="cash" hidden></div>
     <div id="totMonth" style="margin-top:8px;font-weight:600"></div>
     <div class="hint" id="totBuy"></div>
+    <div class="warn" id="weekWarn" hidden></div>
     <div class="rate-row">
       <span>Uurloon</span>
       <input id="rate" inputmode="decimal" value="13,00" aria-label="Uurloon in euro">
@@ -869,17 +872,38 @@ function updateTotals() {
   }
   const ref = selected && isInWeek(selected) ? selected : iso(weekStart), pre = ref.slice(0, 7);
   const vandaagK = iso(new Date());
-  let mh = 0, mp = 0, md = 0, mPay = 0;
+  let mh = 0, mp = 0, md = 0, mPay = 0, mOver = 0;
   // Toekomstige datums (bijv. uit een pc-snapshot) tellen niet in de maand mee.
   for (const k in state.records) if (validDayKey(k) && k.startsWith(pre) && k <= vandaagK) {
     const rec = state.records[k], x = dayHours(k);
     mh += x; mPay += x * rateVoor(k); if (x) md++;
+    if (x > STANDAARD_DAGUREN) mOver += x - STANDAARD_DAGUREN;
     listOf(rec.purchases).forEach(y => { mp += +(y && typeof y === "object" ? y.amount : 0) || 0; });
   }
   const mn = new Date(+pre.slice(0, 4), +pre.slice(5, 7) - 1, 1).toLocaleString("nl-BE", { month: "long", year: "numeric" });
   const py = +pre.slice(0, 4), pm = +pre.slice(5, 7);
-  $("totMonth").innerHTML = "<b>" + mn + "</b><br>" + nl(mh) + " uur &middot; " + eur(mPay) + "<br>" + md + " dagen" + (mp ? " &middot; aankopen " + eur(mp) : "") +
+  $("totMonth").innerHTML = "<b>" + mn + "</b><br>" + nl(mh) + " uur &middot; " + eur(mPay) + "<br>" + md + " dagen" +
+    (mOver ? " &middot; overuren " + nlKort(mOver) + " u" : "") + (mp ? " &middot; aankopen " + eur(mp) : "") +
     (hasCashEffect(py, pm) ? "<br>gestort " + eur(depositFor(py, pm)) + " &middot; cash te ontvangen " + eur(cashDueMonth(py, pm)) : "");
+  // Zachte melding: een werkdag (ma-vr) die voorbij is en nog geen uren heeft.
+  // Alleen vanaf de eerste dag met uren, zodat oude weken (van voor je de app
+  // gebruikte) geen melding geven.
+  const ww = $("weekWarn");
+  if (ww) {
+    let eerste = null;
+    for (const k in state.records) {
+      if (!validDayKey(k) || k > vandaagK || dayHours(k) <= 0) continue;
+      if (!eerste || k < eerste) eerste = k;
+    }
+    const kort = ["ma", "di", "wo", "do", "vr"], leeg = [];
+    for (let i = 0; i < 5 && eerste; i++) {
+      const d = addDays(weekStart, i), k = iso(d);
+      if (k < eerste || k >= vandaagK || state.vrij[k] || dayHours(k) > 0) continue;
+      leeg.push(kort[i] + " " + fmtShort(d));
+    }
+    ww.hidden = !leeg.length;
+    ww.textContent = leeg.length ? "Let op: nog geen uren op " + leeg.join(", ").replace(/, ([^,]*)$/, " en $1") + "." : "";
+  }
 }
 let scrollNaOpen = null;
 /* Meet de echte veilige bovenrand. In een iOS-web-app loopt de pagina onder
@@ -960,6 +984,7 @@ function buildEditor(key, rec) {
       '<div><label for="f-end">Einduur</label><input id="f-end" inputmode="decimal" autocomplete="off"></div>' +
     '</div>' +
     '<div class="err" id="f-err"></div>' +
+    '<div class="warn" id="f-warn" hidden></div>' +
     '<button type="button" id="f-vrij" class="vrijbtn" aria-pressed="false">Vandaag vrij</button>' +
     '<label for="f-clients">Klanten</label>' +
     '<textarea id="f-clients" autocapitalize="words"></textarea><div class="chips" id="f-chips"></div>' +
@@ -974,7 +999,7 @@ function buildEditor(key, rec) {
   q("#f-clients").value = clientsDraft;
   q("#f-purch").value = purchasesDraft;
   editorRefs = { key, start: q("#f-start"), end: q("#f-end"), clients: q("#f-clients"), purch: q("#f-purch"),
-                 err: q("#f-err"), saved: q("#f-saved"), chips: q("#f-chips") };
+                 err: q("#f-err"), warn: q("#f-warn"), saved: q("#f-saved"), chips: q("#f-chips") };
 
   ["start", "end", "clients", "purch"].forEach(k => editorRefs[k].addEventListener("input", () => {
     if (state.vrij[editorRefs.key]) {          // uren of tekst invullen maakt er weer een werkdag van
@@ -986,8 +1011,10 @@ function buildEditor(key, rec) {
     schedule();
   }));
   ["input", "focus"].forEach(ev => editorRefs.clients.addEventListener(ev, renderChips));
-  ["start", "end"].forEach(k => editorRefs[k].addEventListener("change", () => { editorRefs[k].value = normTime(editorRefs[k].value); schedule(); }));
+  ["start", "end"].forEach(k => editorRefs[k].addEventListener("change", () => { editorRefs[k].value = normTime(editorRefs[k].value); toonUurWaarschuwing(); schedule(); }));
+  ["start", "end"].forEach(k => editorRefs[k].addEventListener("input", toonUurWaarschuwing));
   renderChips();
+  toonUurWaarschuwing();
   const tas = [q("#f-clients"), q("#f-purch")];
   tas.forEach(t => t.addEventListener("input", () => grow(t)));
   requestAnimationFrame(() => tas.forEach(grow));
@@ -1070,28 +1097,80 @@ function buildEditor(key, rec) {
 
 const FIXED = ["laden magazijn", "laden winkel", "lossen magazijn", "winkel magazijn", "magazijn winkel", "vuil afvoeren"];
 function grow(el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; }
+/* Eerder gebruikte klantnamen, meest recente eerst. */
+function klantSuggesties() {
+  const per = {};
+  Object.keys(state.records).forEach(k => {
+    if (!validDayKey(k)) return;
+    const rec = state.records[k] || {};
+    const cl = listOf(rec.clients).length ? rec.clients : parseClients(rec.clients_text || "");
+    cl.forEach(c => {
+      const naam = String((c && typeof c === "object" ? c.name : c) || "").split("|")[0].trim();
+      if (!naam) return;
+      const sl = naam.toLowerCase(), e = per[sl] = per[sl] || { naam: naam, laatst: "" };
+      if (k > e.laatst) { e.naam = naam; e.laatst = k; }
+    });
+  });
+  return Object.keys(per).map(sl => per[sl]).sort((a, b) => a.laatst < b.laatst ? 1 : a.laatst > b.laatst ? -1 : 0);
+}
+/* Zachte waarschuwing in de editor als een dag meer dan 12 uur heeft. */
+function toonUurWaarschuwing() {
+  const r = editorRefs; if (!r || !r.warn) return;
+  let tekst = "";
+  try {
+    const s = normTime(r.start.value), e = normTime(r.end.value);
+    if (parseTime(s) !== null && parseTime(e) !== null) {
+      const h = recordMinutes(r.key, { start: s, end: e }, new Date()) / 60;
+      if (h > 12) tekst = "Let op: deze dag heeft meer dan 12 uur (" + nl(h) + " u).";
+    }
+  } catch (err) {}
+  r.warn.textContent = tekst; r.warn.hidden = !tekst;
+}
 function renderChips() {
   const r = editorRefs; if (!r) return;
   const lines = r.clients.value.split("\n");
+  const laatste = (lines[lines.length - 1] || "").split("|")[0].trim();
+  const cur = laatste.toLowerCase();
   // Vaste labels blijven altijd zichtbaar zolang ze nog niet in deze dag staan.
   const have = new Set(lines.map(l => l.split("|")[0].trim().toLowerCase()).filter(Boolean));
   const names = FIXED.filter(n => !have.has(n.toLowerCase()));
   r.chips.innerHTML = "";
-  if (!names.length) return;
-  const row = document.createElement("div"); row.className = "chiprow";
-  names.forEach(n => {
-    const b = document.createElement("button"); b.type = "button"; b.className = "fx"; b.textContent = n;
-    b.addEventListener("click", () => {
-      const cur = lines[lines.length - 1].trim().toLowerCase();
-      // Een half getypt label of lege regel wordt vervangen; anders komt er een nieuwe regel bij.
-      if (!cur || FIXED.some(x => x.startsWith(cur))) lines[lines.length - 1] = n;
-      else lines.push(n);
-      r.clients.value = lines.join("\n") + "\n";
-      grow(r.clients); r.clients.focus(); schedule(); renderChips();
+  if (names.length) {
+    const row = document.createElement("div"); row.className = "chiprow";
+    names.forEach(n => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "fx"; b.textContent = n;
+      b.addEventListener("click", () => {
+        const c = lines[lines.length - 1].trim().toLowerCase();
+        // Een half getypt label of lege regel wordt vervangen; anders komt er een nieuwe regel bij.
+        if (!c || FIXED.some(x => x.startsWith(c))) lines[lines.length - 1] = n;
+        else lines.push(n);
+        r.clients.value = lines.join("\n") + "\n";
+        grow(r.clients); r.clients.focus(); schedule(); renderChips();
+      });
+      row.appendChild(b);
     });
-    row.appendChild(b);
-  });
-  r.chips.appendChild(row);
+    r.chips.appendChild(row);
+  }
+  // Klantnamen van vroeger: zodra je typt, zie je passende namen. Tik om aan te vullen.
+  if (cur) {
+    const sug = klantSuggesties().filter(x => {
+      const sl = x.naam.toLowerCase();
+      return sl.startsWith(cur) && sl !== cur && !have.has(sl) && !FIXED.some(f => f.toLowerCase() === sl);
+    }).slice(0, 6);
+    if (sug.length) {
+      const row = document.createElement("div"); row.className = "chiprow";
+      sug.forEach(x => {
+        const b = document.createElement("button"); b.type = "button"; b.className = "rc"; b.textContent = x.naam;
+        b.addEventListener("click", () => {
+          lines[lines.length - 1] = x.naam;
+          r.clients.value = lines.join("\n") + "\n";
+          grow(r.clients); r.clients.focus(); schedule(); renderChips();
+        });
+        row.appendChild(b);
+      });
+      r.chips.appendChild(row);
+    }
+  }
 }
 function schedule() {
   if (!editorRefs) return;
@@ -1112,6 +1191,7 @@ function flush(rerenderHeader, forceDeleteMark) {
   if (!r || !document.body.contains(r.start)) return;
   const start = normTime(r.start.value), end = normTime(r.end.value);
   const clientsText = r.clients.value, purchText = r.purch.value;
+  toonUurWaarschuwing();
 
   let msg = "", startOk = false, endOk = false;
   try { parseTime(start); startOk = true; } catch (e) { msg = e.message; }
@@ -1890,7 +1970,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v48";
+const APP_VER = "v50";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
