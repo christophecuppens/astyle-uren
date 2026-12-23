@@ -829,7 +829,7 @@ function render() {
       const huidig = window.pageYOffset || document.documentElement.scrollTop || 0;
       // De vaste weekbalk staat bovenaan; de dag begint er direct onder.
       const wb = document.querySelector(".weekbar");
-      const boven = veiligeBovenrand() + (wb ? wb.getBoundingClientRect().height : 24);
+      const boven = veiligeBovenrand() + (wb ? wb.getBoundingClientRect().height : 24) + 8;
       // Meteen springen, niet vloeiend: iOS stopt een vloeiende scroll soms
       // halverwege, waardoor de dag midden op het scherm blijft staan.
       const y = Math.max(0, doel.getBoundingClientRect().top + huidig - boven);
