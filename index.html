@@ -41,7 +41,7 @@
   .today-btn { width: 100%; margin-top: 8px; }
   .row2 button { flex: 1; min-width: 0; }
   .day { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--card); overflow: hidden; }
-  .day.open { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy); }
+  .day.open { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
   .day-head { display: block; padding: 14px 16px; width: 100%; text-align: left;
     border: 0; border-radius: 0; background: none; min-height: 0; }
   .day-head .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -122,7 +122,7 @@
   .hc{width:var(--hc,16px);height:var(--hc,16px);min-height:0;padding:0;border:0;border-radius:3px;touch-action:manipulation}
   .hm{font-size:var(--hfont,10px);color:var(--muted);line-height:var(--hrow,14px);white-space:nowrap}
   .hd{font-size:var(--hfont,10px);color:var(--muted);line-height:var(--hc,16px);text-align:right;padding-right:2px;position:sticky;left:0;background:var(--card)}
-  .hw{font-size:var(--hwfont,9px);font-weight:700;color:var(--muted);line-height:var(--hrow,14px);text-align:center}
+  .hw{font-size:var(--hwfont,9px);font-weight:700;color:var(--muted);line-height:var(--hrow,14px);text-align:center;width:var(--hc,16px);font-variant-numeric:tabular-nums;overflow:hidden}
   .hw.over{color:var(--danger)}
   .heatlegend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:12px;color:var(--muted)}
   .heatlegend span{display:flex;align-items:center;gap:4px}
@@ -920,48 +920,29 @@ function buildEditor(key, rec) {
   return ed;
 }
 
-const FIXED = ["laden magazijn", "laden winkel", "lossen magazijn", "winkel magazijn", "vuil afvoeren"];
-function topNames(keys) {
-  const m = {};
-  keys.forEach(k => listOf((state.records[k] || {}).clients).forEach(c => {
-    const n = String((c && typeof c === "object" ? c.name : c) || "").trim(), l = n.toLowerCase();
-    if (n) (m[l] = m[l] || { n: n, c: 0 }).c++;
-  }));
-  return Object.values(m).sort((a, b) => b.c - a.c || a.n.localeCompare(b.n)).map(x => x.n);
-}
+const FIXED = ["laden magazijn", "laden winkel", "lossen magazijn", "winkel magazijn", "magazijn winkel", "vuil afvoeren"];
 function grow(el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; }
 function renderChips() {
   const r = editorRefs; if (!r) return;
   const lines = r.clients.value.split("\n"), last = lines[lines.length - 1].trim().toLowerCase();
   const have = new Set(lines.slice(0, -1).map(l => l.split("|")[0].trim().toLowerCase()));
-  const keys = Object.keys(state.records).sort().reverse();
-  const all = topNames(keys);
-  const recent = topNames(keys.filter(k => { const x = state.records[k] || {}; return x.start || x.end || listOf(x.clients).length; }).slice(0, 7));
-  const shown = new Set(have);
-  const take = (list, max, cls) => {
-    const out = [];
-    for (const n of list) {
-      const l = n.toLowerCase();
-      if (shown.has(l) || (last && (l === last || !l.includes(last)))) continue;
-      shown.add(l); out.push(n); if (out.length >= max) break;
-    }
-    return [cls, out];
-  };
-  const rows = last ? [take(FIXED.concat(all), 12, "")] : [take(FIXED, 5, "fx"), take(all, 5, "al"), take(recent, 5, "rc")];
-  r.chips.innerHTML = "";
-  rows.forEach(([cls, names]) => {
-    if (!names.length) return;
-    const row = document.createElement("div"); row.className = "chiprow";
-    names.forEach(n => {
-      const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = n;
-      b.addEventListener("click", () => {
-        lines[lines.length - 1] = n; r.clients.value = lines.join("\n") + "\n";
-        grow(r.clients); r.clients.focus(); schedule(); renderChips();
-      });
-      row.appendChild(b);
-    });
-    r.chips.appendChild(row);
+  // Alleen de vaste labels; klantnamen staan hier niet meer.
+  const names = FIXED.filter(n => {
+    const l = n.toLowerCase();
+    return !have.has(l) && !(last && (l === last || !l.includes(last)));
   });
+  r.chips.innerHTML = "";
+  if (!names.length) return;
+  const row = document.createElement("div"); row.className = "chiprow";
+  names.forEach(n => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "fx"; b.textContent = n;
+    b.addEventListener("click", () => {
+      lines[lines.length - 1] = n; r.clients.value = lines.join("\n") + "\n";
+      grow(r.clients); r.clients.focus(); schedule(); renderChips();
+    });
+    row.appendChild(b);
+  });
+  r.chips.appendChild(row);
 }
 function schedule() {
   if (!editorRefs) return;
@@ -1132,7 +1113,7 @@ function vulHeatGrid(grid, celPx, inVol) {
   const vol = !!inVol;
   const kol = Math.max(24, Math.round(celPx * 1.25));
   const hfont = vol ? Math.max(11, Math.min(14, Math.round(celPx * 0.72))) : 10;
-  const hwfont = vol ? Math.max(10, Math.min(13, Math.round(celPx * 0.66))) : 9;
+  const hwfont = vol ? Math.max(8, Math.min(13, Math.floor(celPx * 0.66))) : 9;
   const hrow = vol ? Math.max(14, Math.min(18, Math.round(celPx * 0.85))) : 14;
   grid.style.setProperty("--hfont", hfont + "px");
   grid.style.setProperty("--hwfont", hwfont + "px");
@@ -1170,7 +1151,10 @@ function vulHeatGrid(grid, celPx, inVol) {
     if (weekUren > 0) {
       const t = document.createElement("span");
       t.className = "hw" + (weekUren > 40 ? " over" : "");
-      voeg(t, wi + 2, 9, String(Math.round(weekUren)));
+      const txt = String(Math.round(weekUren));
+      // Laat het getal altijd binnen de kolom passen, zodat cijfers niet aan elkaar plakken.
+      t.style.fontSize = Math.max(6, Math.min(hwfont, Math.floor(celPx * 1.6 / txt.length))) + "px";
+      voeg(t, wi + 2, 9, txt);
     }
   }
 }
