@@ -55,6 +55,12 @@
   .day-head .line { font-size: 16px; line-height: 1.4; margin-top: 6px; color: var(--text); overflow-wrap: anywhere; }
   .day-head .hours.zero { color: var(--muted); font-weight: 400; }
   .day.today .name::after { content: "Vandaag"; display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--green); color: var(--card); font-size: 11px; font-weight: 700; letter-spacing: .2px; vertical-align: 2px; }
+  .day.vrij .name::after { content: "Vrij"; display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #fbbf24; color: #3b2a00; font-size: 11px; font-weight: 700; letter-spacing: .2px; vertical-align: 2px; }
+  .day.today.vrij .name::after { content: "Vandaag · Vrij"; }
+  .vrijbtn { display: block; width: 100%; margin-top: 8px; min-height: 36px; padding: 6px 12px; border-radius: 10px; font-weight: 700; font-size: 14px;
+    background: #fde68a; border-color: #f59e0b; color: #3b2a00; }
+  .vrijbtn.aan { background: #f59e0b; border-color: #d97706; color: #2b1d00; }
+  @media (prefers-color-scheme: dark) { .vrijbtn { background: #4d3c12; border-color: #b45309; color: #fde68a; } .vrijbtn.aan { background: #b45309; border-color: #f59e0b; color: #fff7df; } }
   .editor { padding: 0 14px 14px; border-top: 1px solid var(--line); }
   .editor label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
   .row2 { display: flex; gap: 10px; }
@@ -306,7 +312,7 @@ const WEBAPP_OPEN_URL = "webapp://toshalbir.github.io/astyle/";
 const FROM_WIDGET = new URLSearchParams(location.search).get("fromWidget") === "1";
 
 /* ---------- opslag ---------- */
-let state = { records: {}, deleted: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {} };
+let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {} };
 
 /* ---------- opslag valideren: geen enkele consument mag op vuile data crashen ---------- */
 function validDayKey(k) {
@@ -398,6 +404,11 @@ function cleanRateHistory(raw) {
   });
   return uniek;
 }
+function cleanVrij(raw) {
+  const out = {};
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) Object.keys(raw).forEach(k => { if (validDayKey(k) && raw[k]) out[k] = true; });
+  return out;
+}
 function loadState() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
@@ -405,6 +416,7 @@ function loadState() {
       const p = JSON.parse(raw);
       state.records = cleanRecords(p.records);
       state.deleted = cleanDeleted(p.deleted);
+      state.vrij = cleanVrij(p.vrij);
       state.deposits = cleanDeposits(p.deposits); state.corrections = cleanCorrections(p.corrections);
       state.pair = p.pair || ""; state.fp = p.fp || ""; state.lastPc = p.lastPc || ""; state.dirty = !!p.dirty; state.lastSent = p.lastSent || null;
       state.rate = Number.isFinite(p.rate) && p.rate >= 0 && p.rate <= 100000 ? p.rate : 13;
@@ -642,6 +654,7 @@ function lopendeDienst() {
 }
 function dayHours(key) {
   if (!validDayKey(key)) return 0;
+  if (state.vrij && state.vrij[key]) return 0;   // vrije dag telt niet als werkdag
   const r = state.records[key]; if (!r) return 0;
   return recordMinutes(key, r, new Date()) / 60;
 }
@@ -815,7 +828,7 @@ function render() {
   for (let i = 0; i < 7; i++) {
     const d = addDays(weekStart, i), key = iso(d), rec = recOf(key), open = key === selected;
     const box = document.createElement("div");
-    box.className = "day" + (open ? " open" : "") + (key === todayKey ? " today" : "");
+    box.className = "day" + (open ? " open" : "") + (key === todayKey ? " today" : "") + (state.vrij[key] ? " vrij" : "");
     box.dataset.key = key;
     const head = document.createElement("button");
     head.className = "day-head"; head.innerHTML = headHTML(i, d, rec);
@@ -867,6 +880,7 @@ function buildEditor(key, rec) {
       '<div><label for="f-end">Einduur</label><input id="f-end" inputmode="decimal" autocomplete="off"></div>' +
     '</div>' +
     '<div class="err" id="f-err"></div>' +
+    '<button type="button" id="f-vrij" class="vrijbtn" aria-pressed="false">Vandaag vrij</button>' +
     '<label for="f-clients">Klanten</label>' +
     '<textarea id="f-clients" autocapitalize="words"></textarea><div class="chips" id="f-chips"></div>' +
     '<label for="f-purch">Aankopen</label>' +
@@ -882,7 +896,15 @@ function buildEditor(key, rec) {
   editorRefs = { key, start: q("#f-start"), end: q("#f-end"), clients: q("#f-clients"), purch: q("#f-purch"),
                  err: q("#f-err"), saved: q("#f-saved"), chips: q("#f-chips") };
 
-  ["start", "end", "clients", "purch"].forEach(k => editorRefs[k].addEventListener("input", schedule));
+  ["start", "end", "clients", "purch"].forEach(k => editorRefs[k].addEventListener("input", () => {
+    if (state.vrij[editorRefs.key]) {          // uren of tekst invullen maakt er weer een werkdag van
+      delete state.vrij[editorRefs.key];
+      const box = document.querySelector('.day[data-key="' + editorRefs.key + '"]');
+      if (box) box.classList.remove("vrij");
+      zetVrijKnop();
+    }
+    schedule();
+  }));
   ["input", "focus"].forEach(ev => editorRefs.clients.addEventListener(ev, renderChips));
   ["start", "end"].forEach(k => editorRefs[k].addEventListener("change", () => { editorRefs[k].value = normTime(editorRefs[k].value); schedule(); }));
   renderChips();
@@ -892,6 +914,37 @@ function buildEditor(key, rec) {
   q("#f-clients").addEventListener("focus", e => {
     const t = e.target;
     if (t.value && !t.value.endsWith("\n")) { t.value += "\n"; grow(t); renderChips(); }
+  });
+  const vrijKnop = q("#f-vrij");
+  const zetVrijKnop = () => {
+    const aan = !!state.vrij[editorRefs.key];
+    vrijKnop.classList.toggle("aan", aan);
+    vrijKnop.setAttribute("aria-pressed", aan ? "true" : "false");
+    vrijKnop.textContent = aan ? "Vandaag vrij ✓" : "Vandaag vrij";
+  };
+  zetVrijKnop();
+  vrijKnop.addEventListener("click", () => {
+    const key = editorRefs.key;
+    clearTimeout(saveTimer); saveTimer = null;
+    if (state.vrij[key]) {
+      delete state.vrij[key];
+      markDirty(); saveState(); render();
+      toast("Vrije dag weggehaald.");
+      return;
+    }
+    // Bewaar de dag zodat de knop ongedaan gemaakt kan worden.
+    const prev = state.records[key] ? JSON.parse(JSON.stringify(state.records[key])) : null;
+    const prevTomb = state.deleted[key];
+    state.vrij[key] = true;
+    if (state.records[key]) state.deleted[key] = new Date().toISOString();
+    delete state.records[key];
+    markDirty(); saveState(); render();
+    toast("Vrije dag ingesteld.", "Ongedaan maken", () => {
+      delete state.vrij[key];
+      if (prev) { prev.updated = new Date().toISOString(); state.records[key] = prev; delete state.deleted[key]; }
+      else if (prevTomb) state.deleted[key] = prevTomb; else delete state.deleted[key];
+      markDirty(); saveState(); render();
+    }, 9000);
   });
   q("#f-clear").addEventListener("click", () => {
     const key = editorRefs.key, prevTomb = state.deleted[key];
