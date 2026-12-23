@@ -62,7 +62,11 @@
   input, textarea { width: 100%; font: inherit; font-size: 17px; /* 17px avoids iOS zoom on focus */
     border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); color: var(--text); }
   textarea { min-height: 84px; resize: vertical; overflow: hidden; }
-  #f-clients { min-height: 150px; }
+  #f-clients { min-height: 150px; --caret: #17365d; }
+  @media (prefers-color-scheme: dark) { #f-clients { --caret: #e8eef5; } }
+  /* Zichtbare knipperende cursor in het klantenveld (ook op iOS). */
+  #f-clients:focus { caret-color: var(--caret); animation: caretBlink 1s step-end infinite; }
+  @keyframes caretBlink { 0%, 49.9% { caret-color: var(--caret); } 50%, 100% { caret-color: transparent; } }
   #f-purch { min-height: 84px; }
   input:focus, textarea:focus { outline: 2px solid var(--navy); outline-offset: 0; }
   .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
