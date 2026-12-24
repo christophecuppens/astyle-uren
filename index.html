@@ -39,7 +39,7 @@
   button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
     border-radius: 10px; padding: 10px 14px; min-height: 44px; }
   button { transition: transform .12s ease, background-color .15s ease, border-color .15s ease; }
-  button:active { transform: scale(.98); }
+  button:active { transform: scale(.95) translateY(1px); }
   button.primary { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
   @media (prefers-color-scheme: dark) { button.primary { background: #2c5a94; border-color: #2c5a94; } }
   button.link { border: 0; background: none; color: var(--muted); text-decoration: underline; min-height: 36px; padding: 6px; }
@@ -48,6 +48,12 @@
   .day { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--card); overflow: hidden; }
   .day { transition: border-color .2s ease, box-shadow .2s ease; }
   .day.open { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
+  .day.today.gloed { animation: todayGlow 1.2s ease-out; }
+  @keyframes todayGlow {
+    0% { background-color: rgba(95,208,154,0); outline: 4px solid rgba(95,208,154,0); }
+    35% { background-color: rgba(95,208,154,.18); outline: 4px solid rgba(95,208,154,.5); }
+    100% { background-color: rgba(95,208,154,0); outline: 4px solid rgba(95,208,154,0); }
+  }
   .day.open.flash { animation: cardSaved .5s ease-out; }
   @keyframes cardSaved {
     0% { border-color: var(--green); box-shadow: 0 0 0 2px var(--green), 0 0 0 7px rgba(95,208,154,.28); }
@@ -85,10 +91,11 @@
   input, textarea { width: 100%; font: inherit; font-size: 17px; /* 17px avoids iOS zoom on focus */
     border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); color: var(--text); }
   textarea { min-height: 84px; resize: vertical; overflow: hidden; }
-  #f-clients { min-height: 150px; --caret: #17365d; }
-  @media (prefers-color-scheme: dark) { #f-clients { --caret: #e8eef5; } }
-  /* Zichtbare knipperende cursor in het klantenveld (ook op iOS). */
-  #f-clients:focus { caret-color: var(--caret); animation: caretBlink 1s step-end infinite; }
+  #f-clients { min-height: 150px; }
+  input, textarea { --caret: #17365d; }
+  @media (prefers-color-scheme: dark) { input, textarea { --caret: #e8eef5; } }
+  /* Zichtbare knipperende cursor in alle tekstvelden (ook op iOS). */
+  input:focus, textarea:focus { caret-color: var(--caret); animation: caretBlink 1s step-end infinite; }
   @keyframes caretBlink { 0%, 49.9% { caret-color: var(--caret); } 50%, 100% { caret-color: transparent; } }
   #f-purch { min-height: 84px; }
   input:focus, textarea:focus { outline: 2px solid var(--navy); outline-offset: 0; }
@@ -103,7 +110,7 @@
   @media (prefers-reduced-motion: reduce) {
     button, .day, .toast { transition: none; }
     button:active { transform: none; }
-    .edwrap, .edwrap.dicht, #f-saved.pop, .day.open.flash { animation: none; }
+    .edwrap, .edwrap.dicht, #f-saved.pop, .day.today.gloed, .day.open.flash { animation: none; }
   }
   .totals { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .totals .big { font-size: 22px; font-weight: 700; }
@@ -820,9 +827,9 @@ function headHTML(i, d, rec) {
   const t = rec.start || rec.end ? ((geldig(rec.start) ? rec.start : "—") + " – " + (geldig(rec.end) ? rec.end : "—")) : "";
   return '<div class="top"><div><span class="name">' + DAY_NAMES[i] + '</span><span class="date">' + fmtShort(d) + '</span></div>' +
     '<div class="nums">' +
-      '<div class="num"><span class="hours' + (h ? "" : " zero") + '">' + (h ? nl(h) + " u" : "—") + '</span>' +
+      '<div class="num"><span class="hours' + (h ? "" : " zero") + '" data-v="' + h + '">' + (h ? nl(h) + " u" : "—") + '</span>' +
         (over ? '<span class="extra">+' + nlKort(over) + ' u over</span>' : "") + '</div>' +
-      '<div class="num"><span class="pay">' + (h ? eur(h * tarief) : "") + '</span>' +
+      '<div class="num"><span class="pay" data-v="' + (h ? +(h * tarief).toFixed(2) : 0) + '">' + (h ? eur(h * tarief) : "") + '</span>' +
         (over ? '<span class="extra">+' + eur(over * tarief) + '</span>' : "") + '</div>' +
     '</div></div>' +
     (t ? '<div class="line">🕐 ' + esc(t) + '</div>' : "") + (cl ? '<div class="line">👤 ' + esc(cl) + '</div>' : "") + (pu ? '<div class="line">🧾 ' + esc(pu) + '</div>' : "");
@@ -945,7 +952,7 @@ function veiligeBovenrand() {
   if (IS_PWA && isIOS() && px < 59) px = 59;
   return px;
 }
-let sluitBezig = null;
+let sluitBezig = null, gloedWeek = null;
 /* Dag dichtklappen: de editor krimpt eerst in een halve seconde, daarna
    wordt de lijst opnieuw opgebouwd. */
 function sluitDag(box) {
@@ -962,10 +969,11 @@ function render() {
   $("weekLabel").innerHTML = '<span>' + fmt(weekStart) + '</span><span class="tmd">t/m</span><span>' + fmt(addDays(weekStart, 6)) + '</span>';
   const wrap = $("days"); wrap.innerHTML = "";
   const todayKey = iso(new Date());
+  const weekKey = iso(weekStart), gloed = weekKey !== gloedWeek;   // 1 keer per weekweergave
   for (let i = 0; i < 7; i++) {
     const d = addDays(weekStart, i), key = iso(d), rec = recOf(key), open = key === selected;
     const box = document.createElement("div");
-    box.className = "day" + (open ? " open" : "") + (key === todayKey ? " today" : "") + (state.vrij[key] ? " vrij" : "");
+    box.className = "day" + (open ? " open" : "") + (key === todayKey ? " today" : "") + (state.vrij[key] ? " vrij" : "") + (key === todayKey && gloed ? " gloed" : "");
     box.dataset.key = key;
     const head = document.createElement("button");
     head.className = "day-head"; head.innerHTML = headHTML(i, d, rec);
@@ -985,6 +993,7 @@ function render() {
     }
     wrap.appendChild(box);
   }
+  if (gloed) gloedWeek = weekKey;
   if (scrollNaOpen) {
     const doel = Array.from(wrap.children).find(el => el.dataset.key === scrollNaOpen);
     if (doel) {
@@ -1244,10 +1253,11 @@ function flush(rerenderHeader, forceDeleteMark) {
   const veiligeStart = !start ? "" : (startOk ? start : (old && old.start) || "");
   const veiligeEind = !end ? "" : (endOk ? end : (old && old.end) || "");
   if (msg && !start && !end && !clientsText.trim() && !purchText.trim() && !old) return;
+  let gewijzigd = false;
   const isEmpty = !veiligeStart && !veiligeEind && !clientsText.trim() && !purchText.trim();
   if (isEmpty) {
     // Alleen een verwijdermarkering als de dag op de telefoon bestond of expliciet is leeggemaakt.
-    if (old || forceDeleteMark) { delete state.records[r.key]; state.deleted[r.key] = new Date().toISOString(); markDirty(); }
+    if (old || forceDeleteMark) { delete state.records[r.key]; state.deleted[r.key] = new Date().toISOString(); markDirty(); gewijzigd = true; }
   } else {
     const unchanged = old && old.start === veiligeStart && old.end === veiligeEind &&
       (old.clients_text || "").trimEnd() === clientsText.trimEnd() && (old.purchases_text || "").trimEnd() === purchText.trimEnd();
@@ -1258,7 +1268,7 @@ function flush(rerenderHeader, forceDeleteMark) {
         clients_text: clientsText, purchases_text: purchText,
         updated: new Date().toISOString()
       };
-      delete state.deleted[r.key]; markDirty();
+      delete state.deleted[r.key]; markDirty(); gewijzigd = true;
     }
   }
   if (saveState()) {
@@ -1268,16 +1278,40 @@ function flush(rerenderHeader, forceDeleteMark) {
     r.saved.classList.add("pop");
     const box = r.start.closest(".day");
     if (box) { box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash"); }
+    // Korte trilling bij een echte wijziging. Werkt op Android; iPhone negeert dit.
+    if (gewijzigd && navigator.vibrate) { try { navigator.vibrate(8); } catch (e) {} }
   }
   if (rerenderHeader) refreshHeaders();
 }
 
 /* Alleen de kopregels en totalen vernieuwen, zodat het toetsenbord open blijft. */
+/* Laat een getal in de kop van een dag kort naar zijn nieuwe waarde rollen. */
+function rolGetal(el, van, naar, soort) {
+  if (!el || van === null || Math.abs(van - naar) < 0.005) return;
+  const duur = 450, start = performance.now();
+  const eind = () => soort === "uren" ? (naar ? nl(naar) + " u" : "—") : (naar ? eur(naar) : "");
+  const tijdens = w => soort === "uren" ? ((w > 0.05 || naar) ? nl(Math.round(w * 10) / 10) + " u" : "—") : (w > 0.005 ? eur(w) : "");
+  function teken(nu) {
+    const p = Math.min(1, (nu - start) / duur), e = 1 - Math.pow(1 - p, 3), w = van + (naar - van) * e;
+    el.textContent = p < 1 ? tijdens(w) : eind();
+    if (p < 1) requestAnimationFrame(teken);
+  }
+  requestAnimationFrame(teken);
+}
 function refreshHeaders() {
   const boxes = $("days").children;
+  const rust = matchMedia("(prefers-reduced-motion: reduce)").matches;
   for (let i = 0; i < 7; i++) {
-    const d = addDays(weekStart, i);
-    boxes[i].querySelector(".day-head").innerHTML = headHTML(i, d, recOf(iso(d)));
+    const d = addDays(weekStart, i), key = iso(d);
+    const head = boxes[i].querySelector(".day-head");
+    const oudU = head.querySelector(".hours"), oudP = head.querySelector(".pay");
+    const vanU = oudU ? parseFloat(oudU.dataset.v) || 0 : null;
+    const vanP = oudP ? parseFloat(oudP.dataset.v) || 0 : null;
+    head.innerHTML = headHTML(i, d, recOf(key));
+    if (rust) continue;
+    const h = dayHours(key), tarief = rateVoor(key);
+    rolGetal(head.querySelector(".hours"), vanU, h, "uren");
+    rolGetal(head.querySelector(".pay"), vanP, h ? +(h * tarief).toFixed(2) : 0, "euro");
   }
   updateTotals();
   updateBadge();
@@ -2017,7 +2051,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v53";
+const APP_VER = "v54";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
