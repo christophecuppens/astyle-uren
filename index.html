@@ -164,6 +164,8 @@
   .duur { font-size: 14px; font-weight: 600; color: var(--muted); margin-top: 8px; }
   .duur b { color: var(--text); font-variant-numeric: tabular-nums; }
   .duur:empty { display: none; }
+  .ptot { font-size: 14px; font-weight: 600; color: var(--muted); margin-top: 6px; }
+  .ptot:empty { display: none; }
   input, textarea { width: 100%; font: inherit; font-size: 17px; /* 17px avoids iOS zoom on focus */
     border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); color: var(--text); }
   textarea { min-height: 84px; resize: vertical; overflow: hidden; }
@@ -225,6 +227,20 @@
   .acc[open] summary { margin-bottom: 12px; }
   .acc .sync.blk + .sync.blk { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
   .acc .sync.blk p:last-child { margin-bottom: 0; }
+  /* Maand afdrukken: knop onder het maandvak. */
+  #printMonth { width: 100%; margin-top: 10px; min-height: 40px; padding: 8px 12px; font-size: 14px; }
+  /* Jaaroverzicht: per maand uren, bedrag, aankopen en vrije dagen. */
+  #yearList { margin-top: 10px; font-size: 14px; }
+  #yearList .ymrow, #yearList .ymsum { display: grid; grid-template-columns: minmax(0, 1fr) 72px 96px; column-gap: 8px; align-items: baseline; padding: 6px 0; }
+  #yearList .ymrow + .ymrow { border-top: 1px solid var(--line); }
+  #yearList .yml { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #yearList .ymh, #yearList .ymp { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #yearList .ymh { font-weight: 600; }
+  #yearList .ymp { color: var(--green); font-weight: 600; }
+  #yearList .ymrow.geen .ymh { color: var(--muted); font-weight: 400; }
+  #yearList .ymx { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  #yearList .ymsum { margin-top: 4px; padding-top: 8px; border-top: 2px solid var(--line); }
+  #yearList .ymsum .ymh, #yearList .ymsum .ymp { font-weight: 700; }
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); transform: translate(-50%, 16px);
     background: #111c2a; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0;
     pointer-events: none; transition: opacity .25s, transform .25s ease-out; max-width: 90%; text-align: center; }
@@ -390,6 +406,7 @@
   <div class="card">
     <div id="totCash" class="cash" hidden></div>
     <div id="totMonth"></div>
+    <button type="button" id="printMonth">Maand afdrukken</button>
     <div class="hint" id="totBuy"></div>
     <div class="warn" id="weekWarn" hidden></div>
     <div class="rate-row">
@@ -398,6 +415,16 @@
       <span>&euro;/uur</span>
     </div>
   </div>
+
+  <details class="card acc" id="yearCard">
+    <summary>Jaaroverzicht</summary>
+    <div class="weeknav" style="margin-top:10px">
+      <button id="yearPrev" aria-label="Vorig jaar">&#9664;</button>
+      <div class="label" id="yearLabel"></div>
+      <button id="yearNext" aria-label="Volgend jaar">&#9654;</button>
+    </div>
+    <div id="yearList"></div>
+  </details>
 
   <details class="card heat" id="heatCard">
     <summary id="heatSummary">Kalender hittekaart</summary>
@@ -917,6 +944,7 @@ function parsePurchases(text) {
 /* ---------- weergave ---------- */
 let weekStart = mondayOf(new Date());
 let selected = null;   // bij het openen van de app zijn alle dagen dicht
+let jaarToon = null, jaarRefJaar = null;   // jaaroverzicht: volgt eerst het jaar van het maandvak
 function isInWeek(key) {
   for (let i = 0; i < 7; i++) if (iso(addDays(weekStart, i)) === key) return true;
   return false;
@@ -1069,6 +1097,36 @@ function bijwerkenLeeg() {
   const knop = $("leegVul");
   if (knop) knop.hidden = !isInWeek(iso(new Date()));
 }
+/* Jaaroverzicht: per maand de uren, het bedrag, de aankopen en de vrije dagen. */
+function renderJaar() {
+  const lijst = $("yearList"), lab = $("yearLabel");
+  if (!lijst || !lab || !jaarToon) return;
+  const y = jaarToon, jr = String(y), vandaagK = iso(new Date());
+  const uh = new Array(13).fill(0), up = new Array(13).fill(0), ub = new Array(13).fill(0), uv = new Array(13).fill(0);
+  for (const k in state.records) {
+    if (!validDayKey(k) || k.slice(0, 4) !== jr || k > vandaagK) continue;
+    const m = +k.slice(5, 7), h = dayHours(k);
+    if (h) { uh[m] += h; up[m] += h * rateVoor(k); }
+    listOf(state.records[k] && state.records[k].purchases).forEach(p => { ub[m] += +(p && typeof p === "object" ? p.amount : 0) || 0; });
+  }
+  for (const k in state.vrij) {
+    if (state.vrij[k] && validDayKey(k) && k.slice(0, 4) === jr && k <= vandaagK) uv[+k.slice(5, 7)]++;
+  }
+  lab.textContent = jr;
+  const extra = (b, v) => [b ? "aankopen " + eur(b) : "", v ? v + (v === 1 ? " vrije dag" : " vrije dagen") : ""].filter(Boolean).join(" · ");
+  let html = "", th = 0, tp = 0, tb = 0, tv = 0;
+  for (let m = 1; m <= 12; m++) {
+    th += uh[m]; tp += up[m]; tb += ub[m]; tv += uv[m];
+    const ex = extra(ub[m], uv[m]);
+    html += '<div class="ymrow' + (uh[m] ? "" : " geen") + '"><span class="yml">' + MONTHS_NL[m - 1] + '</span>' +
+      '<span class="ymh">' + (uh[m] ? nl(uh[m]) + " u" : "—") + '</span><span class="ymp">' + (uh[m] ? eur(up[m]) : "") + '</span>' +
+      (ex ? '<span class="ymx">' + ex + '</span>' : "") + '</div>';
+  }
+  const exTot = extra(tb, tv);
+  html += '<div class="ymsum"><span class="yml">Totaal ' + jr + '</span><span class="ymh">' + nl(th) + ' u</span><span class="ymp">' + eur(tp) + '</span>' +
+    (exTot ? '<span class="ymx">' + exTot + '</span>' : "") + '</div>';
+  lijst.innerHTML = html;
+}
 function updateTotals() {
   let h = 0, p = 0, over = 0, weekPay = 0, overPay = 0;
   for (let i = 0; i < 7; i++) {
@@ -1148,6 +1206,9 @@ function updateTotals() {
   $("totMonth").innerHTML = "<b>" + mn + "</b><br>" + nl(mh) + " uur &middot; " + eur(mPay) + "<br>" + md + " dagen" +
     (mOver ? " &middot; overuren " + nlKort(mOver) + " u" : "") + (mp ? " &middot; aankopen " + eur(mp) : "") +
     (hasCashEffect(py, pm) ? "<br>gestort " + eur(depositFor(py, pm)) + " &middot; cash te ontvangen " + eur(cashDueMonth(py, pm)) : "") + mw;
+  // Jaaroverzicht: volgt het jaar van het maandvak, tot je zelf een ander jaar kiest.
+  if (jaarRefJaar !== py) { jaarRefJaar = py; jaarToon = py; }
+  renderJaar();
   // Zachte melding: een werkdag (ma-vr) die voorbij is en nog geen uren heeft.
   // Alleen vanaf de eerste dag met uren, zodat oude weken (van voor je de app
   // gebruikte) geen melding geven.
@@ -1311,7 +1372,7 @@ function buildEditor(key, rec) {
     '<label for="f-clients">Klanten</label>' +
     '<textarea id="f-clients" autocapitalize="words"></textarea><div class="chips" id="f-chips"></div>' +
     '<label for="f-purch">Aankopen</label>' +
-    '<textarea id="f-purch"></textarea>' +
+    '<textarea id="f-purch"></textarea><div class="ptot" id="f-ptot" aria-live="polite"></div>' +
     '' +
     '<div class="saved"><span id="f-saved">Automatisch bewaard</span><button class="link" id="f-agenda">Zet in agenda</button><button class="link" id="f-clear">Dag leegmaken</button></div>' +
     '<button type="button" class="klaar primary" id="f-klaar">Klaar</button>';
@@ -1322,7 +1383,7 @@ function buildEditor(key, rec) {
   q("#f-clients").value = clientsDraft;
   q("#f-purch").value = purchasesDraft;
   editorRefs = { key, start: q("#f-start"), end: q("#f-end"), clients: q("#f-clients"), purch: q("#f-purch"),
-                 err: q("#f-err"), warn: q("#f-warn"), saved: q("#f-saved"), chips: q("#f-chips"), duur: q("#f-duur") };
+                 err: q("#f-err"), warn: q("#f-warn"), saved: q("#f-saved"), chips: q("#f-chips"), duur: q("#f-duur"), ptot: q("#f-ptot") };
 
   ["start", "end", "clients", "purch"].forEach(k => editorRefs[k].addEventListener("input", () => {
     if (state.vrij[editorRefs.key]) {          // uren of tekst invullen maakt er weer een werkdag van
@@ -1331,6 +1392,7 @@ function buildEditor(key, rec) {
       if (box) box.classList.remove("vrij");
       zetVrijKnop();
     }
+    if (k === "purch") toonAankoopTotaal();
     schedule();
   }));
   ["input", "focus"].forEach(ev => editorRefs.clients.addEventListener(ev, renderChips));
@@ -1338,6 +1400,7 @@ function buildEditor(key, rec) {
   ["start", "end"].forEach(k => editorRefs[k].addEventListener("input", toonUurWaarschuwing));
   renderChips();
   toonUurWaarschuwing();
+  toonAankoopTotaal();
   const tas = [q("#f-clients"), q("#f-purch")];
   tas.forEach(t => t.addEventListener("input", () => grow(t)));
   requestAnimationFrame(() => tas.forEach(grow));
@@ -1380,7 +1443,7 @@ function buildEditor(key, rec) {
     const key = editorRefs.key, prevTomb = state.deleted[key];
     const prev = state.records[key] ? JSON.parse(JSON.stringify(state.records[key])) : null;
     editorRefs.start.value = editorRefs.end.value = editorRefs.clients.value = editorRefs.purch.value = "";
-    flush(true, true); renderChips();
+    flush(true, true); renderChips(); toonAankoopTotaal();
     toast("Dag leeggemaakt.", "Ongedaan maken", () => {
       if (prev) { prev.updated = new Date().toISOString(); state.records[key] = prev; delete state.deleted[key]; }
       else if (prevTomb) state.deleted[key] = prevTomb; else delete state.deleted[key];
@@ -1478,6 +1541,12 @@ function toonUurWaarschuwing() {
   } catch (err) {}
   if (r.duur) r.duur.innerHTML = duur;
   r.warn.textContent = tekst; r.warn.hidden = !tekst;
+}
+/* Live totaal van de aankopen terwijl je typt. */
+function toonAankoopTotaal() {
+  const r = editorRefs; if (!r || !r.ptot) return;
+  const som = parsePurchases(r.purch.value).reduce((a, p) => a + p.amount, 0);
+  r.ptot.textContent = som ? "Aankopen: " + eur(som) : "";
 }
 function renderChips() {
   const r = editorRefs; if (!r) return;
@@ -1984,6 +2053,13 @@ $("leegVul").addEventListener("click", () => {
   selected = t;
   scrollNaOpen = t;
   render();
+});
+$("yearPrev").addEventListener("click", () => { if (jaarToon) { jaarToon -= 1; renderJaar(); } });
+$("yearNext").addEventListener("click", () => { if (jaarToon) { jaarToon += 1; renderJaar(); } });
+$("printMonth").addEventListener("click", () => {
+  flush();
+  const ref = selected && isInWeek(selected) ? selected : iso(weekStart);
+  location.href = "afdruk.html?maand=" + ref.slice(0, 7);
 });
 $("printWeek").addEventListener("click", () => {
   flush();   // eerst de lopende invoer bewaren; de afdrukpagina leest de opslag
@@ -2500,7 +2576,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v65";
+const APP_VER = "v66";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }

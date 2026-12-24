@@ -20,6 +20,25 @@
   .entry { position: absolute; z-index: 2; box-sizing: border-box; color: #111; font-family: Arial, sans-serif; line-height: 1.05; white-space: normal; overflow-wrap: anywhere; text-transform: uppercase; }
   .centered { text-align: center; }
   .hint { margin: 10px 6px 0; font-size: 13px; color: #475569; line-height: 1.4; }
+  /* Maandafdruk: overzichtstabel, past op het scherm en op A4. */
+  body.maand .stage { overflow: visible; }
+  body.maand .zoom { width: auto; }
+  .msheet { width: 100%; max-width: 820px; margin: 0 auto; background: #fff; color: #111; box-shadow: 0 0 8px #777;
+    padding: 18px 16px 22px; font-family: Arial, sans-serif; font-size: 13px; line-height: 1.35; }
+  .msheet h1 { margin: 0 0 2px; font-size: 17px; }
+  .msheet .sub { margin: 0 0 10px; font-size: 13px; color: #444; }
+  .msheet .leeg { color: #555; }
+  .msheet table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .msheet th, .msheet td { padding: 5px 4px; border-bottom: 1px solid #ccc; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  .msheet th { font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: #333; border-bottom: 1.5px solid #111; }
+  .msheet .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .msheet td.vrij { font-style: italic; color: #555; }
+  .msheet .som { margin: 12px 0 0 auto; width: 72mm; max-width: 100%; }
+  .msheet .som div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+  .msheet .som .due { border-top: 1.5px solid #111; margin-top: 4px; padding-top: 5px; font-weight: 700; font-size: 14px; }
+  @media print {
+    .msheet tr { break-inside: avoid; page-break-inside: avoid; }
+  }
   @page { size: A4 portrait; margin: 0; }
   @media print {
     /* Geen vaste hoogte op html, body of tussenlagen: iOS en Android maken
@@ -65,11 +84,13 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 const n2 = x => String(+Number(x).toFixed(3));
 
 /* ---------- opslag ---------- */
-let state = { records: {}, rate: 13 };
+let state = { records: {}, rate: 13, vrij: {}, rateHistory: [] };
 try {
   const p = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
   if (p && typeof p === "object") {
     state.records = p.records && typeof p.records === "object" && !Array.isArray(p.records) ? p.records : {};
+    state.vrij = p.vrij && typeof p.vrij === "object" && !Array.isArray(p.vrij) ? p.vrij : {};
+    state.rateHistory = Array.isArray(p.rateHistory) ? p.rateHistory : [];
     const r = Number(p.rate);
     state.rate = Number.isFinite(r) && r >= 0 && r <= 100000 ? r : 13;
   }
@@ -264,8 +285,107 @@ function bouwFormulier() {
     .replace(/border-top:2\.5px/g, "border-top:calc(2.5px * var(--s, 1))");
 }
 
+/* ---------- maandafdruk: overzicht van alle dagen in een maand ---------- */
+const MAANDEN_NL = ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
+const DAGEN_KORT = ["zo", "ma", "di", "wo", "do", "vr", "za"];
+function leesMaand(s) {
+  const m = String(s || "").match(/^(\d{4})-(\d{2})$/);
+  if (!m) return null;
+  const y = +m[1], mo = +m[2];
+  if (y < 1970 || y > 9999 || mo < 1 || mo > 12) return null;
+  return new Date(y, mo - 1, 1);
+}
+function eurTekst(n) {
+  if (!Number.isFinite(n)) n = 0;
+  const [a, b] = n.toFixed(2).split(".");
+  return "€ " + a.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + (b || "00");
+}
+function uurloonOp(k) {
+  const h = state.rateHistory;
+  if (!h.length) return state.rate;
+  let r = h[0].rate;
+  for (const x of h) { if (x && x.from <= k) r = x.rate; else break; }
+  return r;
+}
+function bouwMaand(sheetEl, start) {
+  const y = start.getFullYear(), mo = start.getMonth();
+  const laatste = new Date(y, mo + 1, 0).getDate();
+  const vandaagK = iso(new Date());
+  const maandKort = MAANDEN_NL[mo].slice(0, 3);
+  const rijen = [];
+  let totH = 0, totLoon = 0, totAank = 0, totDagen = 0;
+  for (let d = 1; d <= laatste; d++) {
+    const dt = new Date(y, mo, d), k = iso(dt);
+    if (k > vandaagK) break;   // zelfde grens als de app: toekomst telt niet mee
+    const rec = state.records[k] || {};
+    const vrij = !!(state.vrij && state.vrij[k]);
+    const startText = String(rec.start || "").trim(), endText = String(rec.end || "").trim();
+    const h = dagUren(rec);
+    const namen = [];
+    for (const c of klantenVan(rec)) {
+      const cn = String(c && typeof c === "object" ? (c.name || "") : c).trim();
+      if (cn) namen.push(cn);
+    }
+    const aank = [];
+    let aankSom = 0;
+    for (const p of aankopenVan(rec)) {
+      if (p && typeof p === "object") {
+        const bedrag = Number(p.amount), som = Number.isFinite(bedrag) ? bedrag : 0;
+        aankSom += som;
+        const winkel = String(p.store || "").trim();
+        aank.push((winkel ? esc(winkel) + " " : "") + eurTekst(som));
+      }
+    }
+    if (!(startText || endText || h || namen.length || aank.length || vrij)) continue;
+    const datum = DAGEN_KORT[dt.getDay()] + " " + d + " " + maandKort;
+    if (vrij && !startText && !endText && !h && !namen.length && !aank.length) {
+      rijen.push('<tr><td>' + datum + '</td><td colspan="5" class="vrij">Vrij</td></tr>');
+      continue;
+    }
+    totDagen++; totH += h; totLoon += h * uurloonOp(k); totAank += aankSom;
+    rijen.push('<tr><td>' + datum + '</td>' +
+      '<td class="r">' + (startText ? esc(uurTekst(startText)) : "") + '</td>' +
+      '<td class="r">' + (endText ? esc(uurTekst(endText)) : "") + '</td>' +
+      '<td class="r">' + (h ? h.toFixed(2).replace(".", ",") + " u" : "") + '</td>' +
+      '<td>' + namen.map(esc).join(", ") + '</td>' +
+      '<td>' + aank.join(" · ") + '</td></tr>');
+  }
+  let html = '<h1>Christophe Cuppens</h1><p class="sub">Uren ' + MAANDEN_NL[mo] + ' ' + y + '</p>';
+  if (!rijen.length) {
+    html += '<p class="leeg">Geen uren in deze maand.</p>';
+  } else {
+    html += '<table><colgroup><col style="width:14%"><col style="width:8%"><col style="width:8%"><col style="width:10%"><col style="width:31%"><col style="width:29%"></colgroup>' +
+      '<thead><tr><th>Dag</th><th class="r">Begin</th><th class="r">Eind</th><th class="r">Uren</th><th>Klanten</th><th>Aankopen</th></tr></thead><tbody>' +
+      rijen.join("") + '</tbody></table>' +
+      '<div class="som">' +
+      '<div><span>Uren (' + totDagen + ' ' + (totDagen === 1 ? "dag" : "dagen") + ')</span><b>' + totH.toFixed(2).replace(".", ",") + ' u</b></div>' +
+      '<div><span>Loon</span><b>' + eurTekst(totLoon) + '</b></div>' +
+      (totAank ? '<div><span>Aankopen</span><b>' + eurTekst(totAank) + '</b></div>' : "") +
+      '<div class="due"><span>Te ontvangen</span><b>' + eurTekst(totLoon + totAank) + '</b></div>' +
+      '</div>';
+  }
+  sheetEl.innerHTML = html;
+  sheetEl.className = "msheet";
+}
+
 const sheet = document.getElementById("sheet");
 const zoom = document.getElementById("zoom");
+const maandStart = leesMaand(new URLSearchParams(location.search).get("maand"));
+if (maandStart) {
+  document.body.classList.add("maand");
+  bouwMaand(sheet, maandStart);
+  document.title = "Afdruk " + MAANDEN_NL[maandStart.getMonth()] + " " + maandStart.getFullYear();
+  const hint = document.querySelector(".hint");
+  if (hint) hint.textContent = "Kies in het afdrukvoorbeeld A4 (staand) en druk af. Op de iPhone kies je in het deelvenster Afdrukken of Bewaar als pdf.";
+  // Eigen paginamarge voor de maandafdruk; het weekformulier houdt marge 0.
+  const stPrint = document.createElement("style");
+  stPrint.textContent = "@media print { @page { size: A4 portrait; margin: 12mm; } .msheet { width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; box-shadow: none; } }";
+  document.head.appendChild(stPrint);
+  document.getElementById("printBtn").addEventListener("click", () => {
+    try { window.print(); }
+    catch (e) { alert("Afdrukken werkt hier niet. Open deze pagina in Safari en gebruik Delen > Afdrukken."); }
+  });
+} else {
 sheet.innerHTML = bouwFormulier();
 document.title = "Afdruk week " + pad(weekStart.getDate()) + "-" + pad(weekStart.getMonth() + 1) + "-" + weekStart.getFullYear();
 
@@ -417,6 +537,7 @@ document.getElementById("printBtn").addEventListener("click", () => {
   try { window.print(); }
   catch (e) { alert("Afdrukken werkt hier niet. Open deze pagina in Safari en gebruik Delen > Afdrukken."); }
 });
+}
 </script>
 </body>
 </html>
