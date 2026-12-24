@@ -22,6 +22,12 @@ if [ "$SW" = "$V" ]; then ok "sw.js cache: werkuren-$SW"; else mis "sw.js cache 
 APP=$(sed -n 's/^const APP_VER = "\(v[0-9][0-9]*\)";.*/\1/p' index.html | head -n 1)
 if [ "$APP" = "$V" ]; then ok "index.html APP_VER: $APP"; else mis "index.html APP_VER is $APP, verwacht $V"; fi
 
+ONTBREEKT=""
+for f in $(sed -n '/^const FILES = \[/,/^\];/p' sw.js | grep -o '"\./[^"]*"' | tr -d '"' | sed 's|^\./||'); do
+  [ -f "$f" ] || ONTBREEKT="$ONTBREEKT $f"
+done
+if [ -z "$ONTBREEKT" ]; then ok "sw.js bestanden: allemaal aanwezig"; else mis "sw.js noemt bestanden die ontbreken:$ONTBREEKT"; fi
+
 if [ -f mac/astyle-main/versie.json ]; then
   M=$(versie_uit < mac/astyle-main/versie.json)
   if [ "$M" = "$V" ]; then ok "mac/astyle-main/versie.json: $M"; else mis "mac/astyle-main/versie.json is $M, verwacht $V"; fi

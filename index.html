@@ -695,9 +695,11 @@ function cleanVrij(raw) {
   if (raw && typeof raw === "object" && !Array.isArray(raw)) Object.keys(raw).forEach(k => { if (validDayKey(k) && raw[k]) out[k] = true; });
   return out;
 }
+let laadFoutMelding = false;
 function loadState() {
+  let raw = null;
   try {
-    const raw = localStorage.getItem(STORE_KEY);
+    raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const p = JSON.parse(raw);
       state.records = cleanRecords(p.records);
@@ -709,7 +711,10 @@ function loadState() {
       state.rateHistory = cleanRateHistory(p.rateHistory);
       state.lastExport = p.lastExport || null;
     }
-  } catch (e) { /* lege start */ }
+  } catch (e) {
+    // Onleesbare opslag: niet stil overschrijven, maar de gebruiker melden dat er een back-up is.
+    if (raw) laadFoutMelding = true;
+  }
 }
 function saveState() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); maakAutoBackup(); publishStart(); return true; }
@@ -735,7 +740,7 @@ function maakAutoBackup() {
     if (b.items.length && nu - vorige < BACKUP_WEEK_MS) return;
     const data = JSON.stringify({ records: state.records, deleted: state.deleted, vrij: state.vrij, rate: state.rate,
       rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections });
-    if (!data || data.length > 4000000) return;          // niet meer dan de opslag aankan
+    if (!data || data.length > 1000000) return;          // niet meer dan de opslag aankan (tekens kosten 2 bytes)
     b.items.push({ at: new Date(nu).toISOString(), data: data });
     while (b.items.length > BACKUP_MAX) b.items.shift();
     b.last = new Date(nu).toISOString();
@@ -1201,7 +1206,7 @@ function updateTotals() {
     const parts = cashMonths.map(([y, m]) => { const c = corrTotal(y, m, cashTot);
       return MONTHS_NL[m - 1] + ": verdiend " + eur(monthEarned(y, m, cashTot)) + (c ? (c > 0 ? " + " : " − ") + "correctie " + eur(Math.abs(c)) : "") + " − gestort " + eur(depositFor(y, m)); });
     box.hidden = false;
-    box.innerHTML = '<div class="main"><span>Te ontvangen deze week</span><b>' + eur(cashH + p) + '</b></div>' +
+    box.innerHTML = '<div class="main"><span>Nog te ontvangen deze week</span><b>' + eur(cashH + p) + '</b></div>' +
       '<div class="sub">uren ' + eur(cashH) + ' + aankopen ' + eur(p) + '</div>' + parts.map(t => '<div class="sub">' + esc(t) + '</div>').join("");
   }
   const ref = selected && isInWeek(selected) ? selected : iso(weekStart), pre = ref.slice(0, 7);
@@ -2173,18 +2178,6 @@ function weekRapport() {
     blokken.map(b => b.join("\n")).join("\n\n" + "-".repeat(28) + "\n\n") +
     "\n\n" + "=".repeat(28) + "\nTotaal deze week: " + nl(totaal) + " u";
 }
-$("deelWeek").addEventListener("click", async () => {
-  flush();
-  const tekst = weekRapport();
-  if (!tekst) { toast("Geen uren in deze week om te delen."); return; }
-  try {
-    if (navigator.share) { await navigator.share({ title: "Astyle uren", text: tekst }); return; }
-  } catch (e) {
-    if (e && e.name === "AbortError") return;      // gebruiker annuleerde
-  }
-  window.open("https://wa.me/?text=" + encodeURIComponent(tekst), "_blank");
-});
-
 /* ---------- overzicht als plaatje: week, maand of jaar ---------- */
 const DAG_KORT = ["zo", "ma", "di", "wo", "do", "vr", "za"];
 const MAAND_KORT = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
@@ -2351,14 +2344,14 @@ function weekPlaatje() {
   const o = weekOverzicht(), t = o.tot, we = addDays(weekStart, 6);
   const som = [["Uren (" + t.dagen + " " + (t.dagen === 1 ? "dag" : "dagen") + ")", nl(t.h) + " u"], ["Loon", eur(t.loon)]];
   if (t.aank) som.push(["Aankopen", eur(t.aank)]);
-  som.push(["Te ontvangen", eur(t.loon + t.aank), true]);
+  som.push(["Totaal", eur(t.loon + t.aank), true]);
   return maakOverzichtPlaatje("Week " + weekNr(weekStart) + " · " + fmt(weekStart) + " t/m " + fmt(we), overzichtKolommen(), o.rijen, som);
 }
 function maandPlaatje(y, m) {
   const o = maandOverzicht(y, m), t = o.tot;
   const som = [["Uren (" + t.dagen + " " + (t.dagen === 1 ? "dag" : "dagen") + ")", nl(t.h) + " u"], ["Loon", eur(t.loon)]];
   if (t.aank) som.push(["Aankopen", eur(t.aank)]);
-  som.push(["Te ontvangen", eur(t.loon + t.aank), true]);
+  som.push(["Totaal", eur(t.loon + t.aank), true]);
   return maakOverzichtPlaatje("Uren " + MONTHS_NL[m - 1] + " " + y, overzichtKolommen(), o.rijen, som);
 }
 function jaarPlaatje(y) {
@@ -2888,7 +2881,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v67";
+const APP_VER = "v68";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
@@ -2957,6 +2950,7 @@ $("appVer").textContent = APP_VER;
 $("verNow").textContent = APP_VER;
 
 loadState();
+if (laadFoutMelding) toast("De opgeslagen gegevens zijn niet leesbaar. Herstel de nieuwste back-up via Sync en back-up.", null, null, 9000);
 ruimOudeTombstones();
 maakAutoBackup();
 render();
