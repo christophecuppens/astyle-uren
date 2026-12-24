@@ -46,9 +46,8 @@
   .today-btn { width: 100%; margin-top: 8px; }
   .row2 button { flex: 1; min-width: 0; }
   .row3 { display: flex; gap: 6px; }
-  .row3 button { flex: 1; min-width: 0; padding: 10px 2px; font-size: 12.5px; white-space: nowrap; }
-  @media (max-width: 365px) { .row3 button { font-size: 11px; padding: 10px 0; } }
-  @media (max-width: 330px) { .row3 button { font-size: 10.5px; } }
+  .row3 button { flex: 1; min-width: 0; padding: 10px 4px; font-size: 13px; white-space: nowrap; }
+  @media (max-width: 330px) { .row3 button { font-size: 12px; padding: 10px 2px; } }
   .day { position: relative; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--card); }
   .day { transition: border-color .2s ease, box-shadow .2s ease; }
   .day.open { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
@@ -271,7 +270,7 @@
     <div class="row3">
       <button id="thisWeek">Deze week</button>
       <button id="printWeek">Afdrukken</button>
-      <button id="deelWeek">Rapport collega</button>
+      <button id="deelWeek">Collega</button>
     </div>
   </div>
 
@@ -2245,7 +2244,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v57";
+const APP_VER = "v58";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
