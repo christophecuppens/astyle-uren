@@ -10,6 +10,19 @@
 <meta name="theme-color" content="#17365d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-startup-image" href="splash/splash-1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1260x2736.png" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-1242x2208.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="splash/splash-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
 <title>Astyle uren</title>
 <style>
   :root {
@@ -85,11 +98,16 @@
   /* Rustige beweging: kaarten komen bij openen zacht in beeld en schuiven bij een
      weekwissel na elkaar binnen vanaf de kant waar de week vandaan komt. */
   .day.ein { animation: dagIn .42s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 45ms); }
-  #days.van-links .day.ein { animation-name: dagInLinks; }
-  #days.van-rechts .day.ein { animation-name: dagInRechts; }
+  /* Weekwissel: de oude week schuift traag weg, de nieuwe komt langzaam van de andere kant. */
+  #days.weg-links { animation: weekUitLinks .26s ease-in both; pointer-events: none; }
+  #days.weg-rechts { animation: weekUitRechts .26s ease-in both; pointer-events: none; }
+  #days.van-links .day.ein { animation-name: dagInLinks; animation-duration: .62s; animation-timing-function: cubic-bezier(.22,.8,.25,1); animation-delay: calc(var(--i, 0) * 40ms); }
+  #days.van-rechts .day.ein { animation-name: dagInRechts; animation-duration: .62s; animation-timing-function: cubic-bezier(.22,.8,.25,1); animation-delay: calc(var(--i, 0) * 40ms); }
   @keyframes dagIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-  @keyframes dagInLinks { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: none; } }
-  @keyframes dagInRechts { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: none; } }
+  @keyframes weekUitLinks { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(-56px); } }
+  @keyframes weekUitRechts { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(56px); } }
+  @keyframes dagInLinks { from { opacity: 0; transform: translateX(-64px); } to { opacity: 1; transform: none; } }
+  @keyframes dagInRechts { from { opacity: 0; transform: translateX(64px); } to { opacity: 1; transform: none; } }
   .day.today.gloed { animation: todayGlow 1.2s ease-out; }
   @keyframes todayGlow {
     0% { background-color: rgba(95,208,154,0); outline: 4px solid rgba(95,208,154,0); }
@@ -195,7 +213,7 @@
     button, .day, .toast, .day-head .balk i { transition: none; }
     button:active { transform: none; }
     .edwrap, .edwrap.dicht, #f-saved.pop, #f-saved.wacht, .day.today.gloed, .day.open.flash,
-    .day.open.flash.schrik, .day.schrik, .day.ein, .leeg.ein, .vink { animation: none; }
+    .day.open.flash.schrik, .day.schrik, .day.ein, .leeg.ein, .vink, #days.weg-links, #days.weg-rechts { animation: none; }
     .thema-wissel *, .thema-wissel *::before, .thema-wissel *::after { transition: none; }
   }
   .totals { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
@@ -227,8 +245,15 @@
   .acc[open] summary { margin-bottom: 12px; }
   .acc .sync.blk + .sync.blk { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
   .acc .sync.blk p:last-child { margin-bottom: 0; }
-  /* Maand afdrukken: knop onder het maandvak. */
-  #printMonth { width: 100%; margin-top: 10px; min-height: 40px; padding: 8px 12px; font-size: 14px; }
+  /* Knoppen onder het maand- en jaaroverzicht. */
+  .mbtns { display: flex; gap: 8px; margin-top: 10px; }
+  .mbtns button { flex: 1; min-width: 0; min-height: 40px; padding: 8px 10px; font-size: 14px; }
+  /* Melding bovenaan als er een nieuwe versie klaarstaat. */
+  .updbar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 8px); z-index: 30; display: flex; align-items: center; gap: 10px;
+    background: var(--navy); color: #fff; border-radius: var(--r-sm); padding: 10px 12px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(15,23,42,.25); font-size: 14px; }
+  .updbar[hidden] { display: none; }
+  .updbar span { flex: 1; }
+  .updbar button { background: #fff; color: var(--navy); border-color: #fff; font-weight: 700; min-height: 38px; padding: 6px 14px; }
   /* Jaaroverzicht: per maand uren, bedrag, aankopen en vrije dagen. */
   #yearList { margin-top: 10px; font-size: 14px; }
   #yearList .ymrow, #yearList .ymsum { display: grid; grid-template-columns: minmax(0, 1fr) 72px 96px; column-gap: 8px; align-items: baseline; padding: 6px 0; }
@@ -359,6 +384,10 @@
   <span id="badgeStatus" class="badge-status" hidden>Badge aan</span>
 </header>
 <main>
+  <div class="updbar" id="updateBar" hidden role="status" aria-live="polite">
+    <span>Nieuwe versie <b id="updateVer"></b> staat klaar.</span>
+    <button type="button" id="updateNow">Bijwerken</button>
+  </div>
   <p class="hint" id="safariHint" hidden>
     Je kijkt naar een losse Safari-pagina met eigen gegevens. Open de app via het icoon op je <strong>home screen</strong> voor actuele uren.
   </p>
@@ -406,7 +435,10 @@
   <div class="card">
     <div id="totCash" class="cash" hidden></div>
     <div id="totMonth"></div>
-    <button type="button" id="printMonth">Maand afdrukken</button>
+    <div class="mbtns">
+      <button type="button" id="printMonth">Maand afdrukken</button>
+      <button type="button" id="deelMaand">Maand delen</button>
+    </div>
     <div class="hint" id="totBuy"></div>
     <div class="warn" id="weekWarn" hidden></div>
     <div class="rate-row">
@@ -424,6 +456,10 @@
       <button id="yearNext" aria-label="Volgend jaar">&#9654;</button>
     </div>
     <div id="yearList"></div>
+    <div class="mbtns">
+      <button type="button" id="printJaar">Jaar afdrukken</button>
+      <button type="button" id="deelJaar">Jaar delen</button>
+    </div>
   </details>
 
   <details class="card heat" id="heatCard">
@@ -1283,7 +1319,7 @@ function render() {
   // Korte begindatum houdt de weekbalk ook op smalle schermen op één regel; het jaar staat achter de einddatum.
   $("weekLabel").innerHTML = '<span class="wk">Week ' + weekNr(weekStart) + '</span><span>' + fmtShort(weekStart) + '</span><span class="tmd">t/m</span><span>' + fmtShort(addDays(weekStart, 6)) + '-' + addDays(weekStart, 6).getFullYear() + '</span>';
   const wrap = $("days");
-  wrap.classList.remove("van-links", "van-rechts");
+  wrap.classList.remove("van-links", "van-rechts", "weg-links", "weg-rechts");
   const beweeg = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const richting = slideRichting;
   slideRichting = "";
@@ -1997,12 +2033,26 @@ $("heatCard").addEventListener("toggle", () => {
 });
 
 /* ---------- navigatie ---------- */
+let weekWisselTimer = null;
 function goWeek(days) {
   flush();
-  weekStart = addDays(weekStart, days);
-  selected = iso(weekStart);
-  slideRichting = days < 0 ? "vorige" : "volgende";
-  render();
+  const wrap = $("days");
+  if (weekWisselTimer) {
+    clearTimeout(weekWisselTimer); weekWisselTimer = null;
+    wrap.classList.remove("weg-links", "weg-rechts");
+  }
+  const klaar = () => {
+    weekWisselTimer = null;
+    weekStart = addDays(weekStart, days);
+    selected = iso(weekStart);
+    slideRichting = days < 0 ? "vorige" : "volgende";
+    render();
+  };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { klaar(); return; }
+  // Traag en duidelijk: de oude week schuift eerst weg, daarna komt de nieuwe binnen.
+  void wrap.offsetWidth;
+  wrap.classList.add(days < 0 ? "weg-rechts" : "weg-links");
+  weekWisselTimer = setTimeout(klaar, 260);
 }
 $("prev").addEventListener("click", () => goWeek(-7));
 $("next").addEventListener("click", () => goWeek(7));
@@ -2056,10 +2106,28 @@ $("leegVul").addEventListener("click", () => {
 });
 $("yearPrev").addEventListener("click", () => { if (jaarToon) { jaarToon -= 1; renderJaar(); } });
 $("yearNext").addEventListener("click", () => { if (jaarToon) { jaarToon += 1; renderJaar(); } });
+function maandKeuze() { return selected && isInWeek(selected) ? selected : iso(weekStart); }
 $("printMonth").addEventListener("click", () => {
   flush();
-  const ref = selected && isInWeek(selected) ? selected : iso(weekStart);
-  location.href = "afdruk.html?maand=" + ref.slice(0, 7);
+  location.href = "afdruk.html?maand=" + maandKeuze().slice(0, 7);
+});
+$("deelMaand").addEventListener("click", async () => {
+  flush();
+  const ref = maandKeuze(), y = +ref.slice(0, 4), m = +ref.slice(5, 7);
+  const o = maandOverzicht(y, m);
+  if (!o.tot.dagen) { toast("Geen uren in deze maand om te delen."); return; }
+  await deelPlaatje(maandPlaatje(y, m), "uren-" + ref.slice(0, 7) + ".png");
+});
+$("printJaar").addEventListener("click", () => {
+  flush();
+  if (jaarToon) location.href = "afdruk.html?jaar=" + jaarToon;
+});
+$("deelJaar").addEventListener("click", async () => {
+  flush();
+  if (!jaarToon) return;
+  const o = jaarOverzicht(jaarToon);
+  if (!o.tot.dagen) { toast("Geen uren in dit jaar om te delen."); return; }
+  await deelPlaatje(jaarPlaatje(jaarToon), "uren-" + jaarToon + ".png");
 });
 $("printWeek").addEventListener("click", () => {
   flush();   // eerst de lopende invoer bewaren; de afdrukpagina leest de opslag
@@ -2114,6 +2182,250 @@ $("deelWeek").addEventListener("click", async () => {
   } catch (e) {
     if (e && e.name === "AbortError") return;      // gebruiker annuleerde
   }
+  window.open("https://wa.me/?text=" + encodeURIComponent(tekst), "_blank");
+});
+
+/* ---------- overzicht als plaatje: week, maand of jaar ---------- */
+const DAG_KORT = ["zo", "ma", "di", "wo", "do", "vr", "za"];
+const MAAND_KORT = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+function overzichtRegel(dt, rec, k) {
+  const vrij = !!(state.vrij && state.vrij[k]);
+  const h = dayHours(k), namen = rapportKlanten(rec);
+  const aankopen = listOf(rec.purchases).map(p => ({
+    store: String((p && typeof p === "object" ? p.store : p) || "").trim(),
+    amount: +(p && typeof p === "object" ? p.amount : 0) || 0
+  })).filter(p => p.store || p.amount);
+  const begin = rec.start ? tijdMooi(rec.start) : "", eind = rec.end ? tijdMooi(rec.end) : "";
+  if (!(begin || eind || h || namen.length || aankopen.length || vrij)) return null;
+  const dag = DAG_KORT[dt.getDay()] + " " + dt.getDate() + " " + MAAND_KORT[dt.getMonth()];
+  if (vrij && !begin && !eind && !h && !namen.length && !aankopen.length) return { vrij: true, dag: dag, h: 0, loon: 0, aank: 0 };
+  const aank = aankopen.reduce((a, p) => a + p.amount, 0);
+  return { dag: dag, begin: begin, eind: eind, uren: h ? nl(h) + " u" : "",
+    klanten: namen.join(", "), aankopen: aankopen.map(p => (p.store ? p.store + " " : "") + eur(p.amount)).join(" · "),
+    h: h, loon: h * rateVoor(k), aank: aank };
+}
+function telRij(op, rij) {
+  if (!rij) return;
+  op.rijen.push(rij);
+  if (rij.vrij) { op.tot.vrij++; return; }
+  op.tot.dagen++; op.tot.h += rij.h; op.tot.loon += rij.loon; op.tot.aank += rij.aank;
+}
+function maandOverzicht(y, m) {
+  const op = { rijen: [], tot: { h: 0, loon: 0, aank: 0, dagen: 0, vrij: 0 } };
+  const laatste = new Date(y, m, 0).getDate(), vandaagK = iso(new Date());
+  for (let d = 1; d <= laatste; d++) {
+    const dt = new Date(y, m - 1, d), k = iso(dt);
+    if (k > vandaagK) break;   // zelfde grens als de app: toekomst telt niet mee
+    telRij(op, overzichtRegel(dt, recOf(k), k));
+  }
+  return op;
+}
+function weekOverzicht() {
+  const op = { rijen: [], tot: { h: 0, loon: 0, aank: 0, dagen: 0, vrij: 0 } };
+  for (let i = 0; i < 7; i++) {
+    const dt = addDays(weekStart, i), k = iso(dt);
+    telRij(op, overzichtRegel(dt, recOf(k), k));
+  }
+  return op;
+}
+function jaarOverzicht(y) {
+  const jr = String(y), vandaagK = iso(new Date());
+  const uh = new Array(13).fill(0), up = new Array(13).fill(0), ub = new Array(13).fill(0), uv = new Array(13).fill(0), ud = new Array(13).fill(0);
+  for (const k in state.records) {
+    if (!validDayKey(k) || k.slice(0, 4) !== jr || k > vandaagK) continue;
+    const m = +k.slice(5, 7), h = dayHours(k);
+    if (h) { uh[m] += h; up[m] += h * rateVoor(k); ud[m]++; }
+    listOf(state.records[k] && state.records[k].purchases).forEach(p => { ub[m] += +(p && typeof p === "object" ? p.amount : 0) || 0; });
+  }
+  for (const k in state.vrij) {
+    if (state.vrij[k] && validDayKey(k) && k.slice(0, 4) === jr && k <= vandaagK) uv[+k.slice(5, 7)]++;
+  }
+  const rijen = [], tot = { h: 0, loon: 0, aank: 0, vrij: 0, dagen: 0 };
+  for (let m = 1; m <= 12; m++) {
+    tot.h += uh[m]; tot.loon += up[m]; tot.aank += ub[m]; tot.vrij += uv[m]; tot.dagen += ud[m];
+    rijen.push({ maand: MONTHS_NL[m - 1], uren: uh[m] ? nl(uh[m]) + " u" : "—",
+      bedrag: uh[m] ? eur(up[m]) : "", aankopen: ub[m] ? eur(ub[m]) : "", vrijedagen: uv[m] ? String(uv[m]) : "",
+      leeg: !uh[m] && !ub[m] && !uv[m] });
+  }
+  return { rijen: rijen, tot: tot };
+}
+function maakOverzichtPlaatje(subtitel, kolommen, rijen, som) {
+  const W = 1080, PAD = 48, TOP = 96, KOP = 56, REGEL = 34, FS = 22;
+  const font = FS + "px Arial, Helvetica, sans-serif";
+  const meet = document.createElement("canvas").getContext("2d");
+  function wikkel(tekst, breedte) {
+    meet.font = font;
+    const woorden = String(tekst == null ? "" : tekst).split(/\s+/).filter(Boolean);
+    if (!woorden.length) return [""];
+    const regels = []; let regel = "";
+    for (const w of woorden) {
+      const kand = regel ? regel + " " + w : w;
+      if (!regel || meet.measureText(kand).width <= breedte) regel = kand;
+      else { regels.push(regel); regel = w; }
+    }
+    regels.push(regel);
+    return regels;
+  }
+  const gemeten = rijen.map(r => {
+    if (r.vrij) return { r: r, regels: {}, h: REGEL + 16 };
+    const regels = {}; let n = 1;
+    kolommen.forEach(k => {
+      const rr = wikkel(r[k.key], k.w - 18);
+      regels[k.key] = rr; n = Math.max(n, rr.length);
+    });
+    return { r: r, regels: regels, h: REGEL * n + 16 };
+  });
+  const somB = som.length ? 26 + som.length * REGEL + 8 : 0;
+  const H = TOP + KOP + gemeten.reduce((a, g) => a + g.h, 0) + somB + PAD + 6;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const c = cv.getContext("2d");
+  c.fillStyle = "#ffffff"; c.fillRect(0, 0, W, H);
+  c.fillStyle = "#17365d"; c.fillRect(0, 0, W, TOP);
+  c.textBaseline = "middle";
+  c.textAlign = "left"; c.fillStyle = "#ffffff"; c.font = "bold 34px Arial, Helvetica, sans-serif";
+  c.fillText("Christophe Cuppens", PAD, 38);
+  c.fillStyle = "#dbeafe"; c.font = "24px Arial, Helvetica, sans-serif";
+  c.fillText(subtitel, PAD, 72);
+  c.fillStyle = "#ffffff"; c.font = "bold 20px Arial, Helvetica, sans-serif"; c.textAlign = "right";
+  c.fillText("Astyle uren", W - PAD, 40);
+  const xs = []; let x = PAD;
+  kolommen.forEach(k => { xs.push(x); x += k.w; });
+  c.font = "bold 17px Arial, Helvetica, sans-serif"; c.fillStyle = "#333333";
+  kolommen.forEach((k, i) => {
+    c.textAlign = k.links ? "left" : "right";
+    c.fillText(k.label.toUpperCase(), k.links ? xs[i] + (i ? 6 : 0) : xs[i] + k.w - 10, TOP + KOP / 2 + 2);
+  });
+  c.strokeStyle = "#111111"; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(PAD, TOP + KOP); c.lineTo(W - PAD, TOP + KOP); c.stroke();
+  let y = TOP + KOP;
+  gemeten.forEach(g => {
+    c.strokeStyle = "#cccccc"; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(PAD, y + g.h - 0.75); c.lineTo(W - PAD, y + g.h - 0.75); c.stroke();
+    if (g.r.vrij) {
+      c.textAlign = "left"; c.fillStyle = "#555555"; c.font = "italic " + font;
+      c.fillText(g.r.dag, xs[0], y + g.h / 2);
+      c.fillText("Vrij", xs[1] + 6, y + g.h / 2);
+    } else {
+      kolommen.forEach((k, i) => {
+        const regels = g.regels[k.key] || [];
+        c.font = (k.vet ? "bold " : "") + font;
+        c.fillStyle = k.kleur || (g.r.leeg ? "#555555" : "#111111");
+        c.textAlign = k.links ? "left" : "right";
+        const cx = k.links ? xs[i] + (i ? 6 : 0) : xs[i] + k.w - 10;
+        regels.forEach((regel, li) => {
+          c.fillText(regel, cx, y + 8 + 17 + li * REGEL, k.w - 18);
+        });
+      });
+    }
+    y += g.h;
+  });
+  if (som.length) {
+    y += 26;
+    const boxW = 520, bx = W - PAD - boxW;
+    som.forEach((regel, i) => {
+      const laatste = regel[2] === true;
+      const cy = y + 17 + i * REGEL;
+      if (laatste) {
+        c.strokeStyle = "#111111"; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(bx, cy - REGEL / 2); c.lineTo(W - PAD, cy - REGEL / 2); c.stroke();
+      }
+      c.textAlign = "left"; c.fillStyle = "#111111"; c.font = (laatste ? "bold " : "") + font;
+      c.fillText(regel[0], bx, cy);
+      c.textAlign = "right"; c.fillText(String(regel[1]), W - PAD, cy);
+    });
+  }
+  return cv;
+}
+function overzichtKolommen() {
+  return [
+    { label: "Dag", key: "dag", w: 128, links: true },
+    { label: "Begin", key: "begin", w: 78 },
+    { label: "Eind", key: "eind", w: 78 },
+    { label: "Uren", key: "uren", w: 100, vet: true },
+    { label: "Klanten", key: "klanten", w: 320, links: true },
+    { label: "Aankopen", key: "aankopen", w: 280, links: true }
+  ];
+}
+function weekPlaatje() {
+  const o = weekOverzicht(), t = o.tot, we = addDays(weekStart, 6);
+  const som = [["Uren (" + t.dagen + " " + (t.dagen === 1 ? "dag" : "dagen") + ")", nl(t.h) + " u"], ["Loon", eur(t.loon)]];
+  if (t.aank) som.push(["Aankopen", eur(t.aank)]);
+  som.push(["Te ontvangen", eur(t.loon + t.aank), true]);
+  return maakOverzichtPlaatje("Week " + weekNr(weekStart) + " · " + fmt(weekStart) + " t/m " + fmt(we), overzichtKolommen(), o.rijen, som);
+}
+function maandPlaatje(y, m) {
+  const o = maandOverzicht(y, m), t = o.tot;
+  const som = [["Uren (" + t.dagen + " " + (t.dagen === 1 ? "dag" : "dagen") + ")", nl(t.h) + " u"], ["Loon", eur(t.loon)]];
+  if (t.aank) som.push(["Aankopen", eur(t.aank)]);
+  som.push(["Te ontvangen", eur(t.loon + t.aank), true]);
+  return maakOverzichtPlaatje("Uren " + MONTHS_NL[m - 1] + " " + y, overzichtKolommen(), o.rijen, som);
+}
+function jaarPlaatje(y) {
+  const o = jaarOverzicht(y), t = o.tot;
+  const kol = [
+    { label: "Maand", key: "maand", w: 260, links: true },
+    { label: "Uren", key: "uren", w: 150, vet: true },
+    { label: "Bedrag", key: "bedrag", w: 190, kleur: "#176b45" },
+    { label: "Aankopen", key: "aankopen", w: 190 },
+    { label: "Vrije dagen", key: "vrijedagen", w: 194 }
+  ];
+  const som = [["Uren (" + t.dagen + " " + (t.dagen === 1 ? "dag" : "dagen") + ")", nl(t.h) + " u"], ["Loon", eur(t.loon)]];
+  if (t.aank) som.push(["Aankopen", eur(t.aank)]);
+  if (t.vrij) som.push(["Vrije dagen", String(t.vrij)]);
+  return maakOverzichtPlaatje("Overzicht " + y, kol, o.rijen, som);
+}
+function bewaarPlaatje(blob, naam) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = naam; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast("Plaatje bewaard: " + naam);
+}
+async function deelPlaatje(cv, naam) {
+  let blob = null;
+  try { blob = await new Promise(r => cv.toBlob(r, "image/png")); } catch (e) {}
+  if (!blob) { toast("Plaatje maken mislukt."); return; }
+  const file = new File([blob], naam, { type: "image/png" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: naam });
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") return;   // gebruiker annuleerde
+  }
+  bewaarPlaatje(blob, naam);
+}
+/* Collega: eerst een plaatje met het weekoverzicht, anders de tekst zoals vroeger. */
+$("deelWeek").addEventListener("click", async () => {
+  flush();
+  const tekst = weekRapport();
+  if (!tekst) { toast("Geen uren in deze week om te delen."); return; }
+  const naam = "uren-week-" + iso(weekStart) + ".png";
+  const o = weekOverzicht();
+  let blob = null;
+  if (o.tot.dagen) {
+    try { blob = await new Promise(r => weekPlaatje().toBlob(r, "image/png")); } catch (e) {}
+  }
+  if (blob) {
+    const file = new File([blob], naam, { type: "image/png" });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: naam });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return;   // gebruiker annuleerde
+    }
+  }
+  // Oudere toestellen of geen uren: deel de tekst, zoals vroeger.
+  try {
+    if (navigator.share) { await navigator.share({ title: "Astyle uren", text: tekst }); return; }
+  } catch (e) {
+    if (e && e.name === "AbortError") return;
+  }
+  if (blob) { bewaarPlaatje(blob, naam); return; }
   window.open("https://wa.me/?text=" + encodeURIComponent(tekst), "_blank");
 });
 $("rate").addEventListener("change", () => {
@@ -2576,7 +2888,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v66";
+const APP_VER = "v67";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
@@ -2592,6 +2904,13 @@ function zetUpdateKnop() {
     knop.dataset.actie = "controleren";
   }
 }
+function toonUpdateMelding() {
+  const bar = $("updateBar"), ver = $("updateVer");
+  if (!bar || !ver || !nieuwsteVersie) return;
+  ver.textContent = nieuwsteVersie;
+  bar.hidden = false;
+}
+function verbergUpdateMelding() { const bar = $("updateBar"); if (bar) bar.hidden = true; }
 async function controleerUpdate(handmatig) {
   if (handmatig) zetUpdateStatus("Controleren…");
   try {
@@ -2602,9 +2921,11 @@ async function controleerUpdate(handmatig) {
     if (versieNummer(v.version) > versieNummer(APP_VER)) {
       nieuwsteVersie = v.version;
       zetUpdateStatus("Nieuwe versie " + v.version + " gevonden. Je hebt nu " + APP_VER + ".");
+      toonUpdateMelding();
     } else {
       nieuwsteVersie = "";
       zetUpdateStatus("Je hebt de nieuwste versie (" + APP_VER + ").");
+      verbergUpdateMelding();
     }
   } catch (e) {
     if (handmatig) zetUpdateStatus("Controleren mislukt. Probeer het later opnieuw.");
@@ -2624,6 +2945,11 @@ async function werkBij() {
 $("checkUpdate").addEventListener("click", () => {
   if ($("checkUpdate").dataset.actie === "bijwerken") werkBij();
   else controleerUpdate(true);
+});
+$("updateNow").addEventListener("click", werkBij);
+// Kom je terug in de app, kijk dan opnieuw of er een nieuwe versie is.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && !nieuwsteVersie) controleerUpdate(false);
 });
 $("backupRestore").addEventListener("click", herstelBackup);
 $("syncNow").addEventListener("click", syncNu);
