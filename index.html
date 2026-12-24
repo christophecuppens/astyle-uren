@@ -45,9 +45,35 @@
   button.link { border: 0; background: none; color: var(--muted); text-decoration: underline; min-height: 36px; padding: 6px; }
   .today-btn { width: 100%; margin-top: 8px; }
   .row2 button { flex: 1; min-width: 0; }
-  .day { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--card); overflow: hidden; }
+  .day { position: relative; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--card); }
   .day { transition: border-color .2s ease, box-shadow .2s ease; }
   .day.open { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
+  .day.overdag:not(.open) { border-color: #f59e0b; box-shadow: 0 0 0 2px rgba(245,158,11,.35); }
+  .day.schrik { animation: kaartSchrik .45s ease-in-out; }
+  @keyframes kaartSchrik {
+    0%, 100% { transform: none; }
+    20% { transform: translateX(-4px); }
+    40% { transform: translateX(4px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(2px); }
+  }
+  /* Klein vinkje op de kaart na opslaan. */
+  .vink { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--green); color: var(--card); display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; line-height: 1; box-shadow: 0 2px 6px rgba(0,0,0,.22);
+    pointer-events: none; animation: vinkWeg 1.4s ease forwards; }
+  @keyframes vinkWeg {
+    0% { opacity: 0; transform: scale(.4); }
+    15% { opacity: 1; transform: scale(1.1); }
+    28% { transform: scale(1); }
+    70% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: translateY(-6px) scale(.9); }
+  }
+  /* Weekwissel: de nieuwe week schuift zacht binnen vanaf de kant waar hij vandaan komt. */
+  #days.schuif-vorige { animation: weekVanLinks .35s ease-out; }
+  #days.schuif-volgende { animation: weekVanRechts .35s ease-out; }
+  @keyframes weekVanLinks { from { opacity: .35; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
+  @keyframes weekVanRechts { from { opacity: .35; transform: translateX(26px); } to { opacity: 1; transform: none; } }
   .day.today.gloed { animation: todayGlow 1.2s ease-out; }
   @keyframes todayGlow {
     0% { background-color: rgba(95,208,154,0); outline: 4px solid rgba(95,208,154,0); }
@@ -55,6 +81,7 @@
     100% { background-color: rgba(95,208,154,0); outline: 4px solid rgba(95,208,154,0); }
   }
   .day.open.flash { animation: cardSaved .5s ease-out; }
+  .day.open.flash.schrik { animation: cardSaved .5s ease-out, kaartSchrik .45s ease-in-out; }
   @keyframes cardSaved {
     0% { border-color: var(--green); box-shadow: 0 0 0 2px var(--green), 0 0 0 7px rgba(95,208,154,.28); }
     100% { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger), 0 0 0 7px rgba(95,208,154,0); }
@@ -70,6 +97,12 @@
   .day-head .hours { font-size: 18px; font-weight: 700; min-width: 0; text-align: right; }
   .day-head .pay { color: var(--green); font-size: 18px; font-weight: 700; min-width: 0; text-align: right; }
   .day-head .line { font-size: 16px; line-height: 1.4; margin-top: 6px; color: var(--text); overflow-wrap: anywhere; }
+  /* Dunne urenbalk onder de dag: groeit mee met de uren; boven 8 uur oranje. */
+  .day-head .balk { height: 4px; border-radius: 999px; background: var(--bg); margin-top: 8px; overflow: hidden; }
+  .day-head .balk i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--green);
+    transition: width .5s cubic-bezier(.2,.7,.2,1); }
+  .day-head .balk i.aan { width: var(--w, 0%); }
+  .day-head .balk.over i { background: #f59e0b; }
   .day-head .hours.zero { color: var(--muted); font-weight: 400; }
   .day.today .name::after { content: "Vandaag"; display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--green); color: var(--card); font-size: 11px; font-weight: 700; letter-spacing: .2px; vertical-align: 2px; }
   .day.vrij .name::after { content: "Vrij"; display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #fbbf24; color: #3b2a00; font-size: 11px; font-weight: 700; letter-spacing: .2px; vertical-align: 2px; }
@@ -107,10 +140,18 @@
   #f-saved { display: inline-block; transform-origin: left center; }
   #f-saved.pop { animation: savedPop .45s ease-out; }
   @keyframes savedPop { 0% { opacity: 0; transform: scale(1.18); } 60% { opacity: 1; transform: scale(.98); } 100% { opacity: 1; transform: none; } }
+  #f-saved.wacht { animation: savePulse .8s ease-in-out infinite; }
+  @keyframes savePulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+  /* Bij wisselen tussen licht en donker faden de kleuren zacht mee. */
+  .thema-wissel *, .thema-wissel *::before, .thema-wissel *::after {
+    transition: background-color .6s ease, color .6s ease, border-color .6s ease;
+  }
   @media (prefers-reduced-motion: reduce) {
-    button, .day, .toast { transition: none; }
+    button, .day, .toast, .day-head .balk i { transition: none; }
     button:active { transform: none; }
-    .edwrap, .edwrap.dicht, #f-saved.pop, .day.today.gloed, .day.open.flash { animation: none; }
+    .edwrap, .edwrap.dicht, #f-saved.pop, #f-saved.wacht, .day.today.gloed, .day.open.flash,
+    .day.open.flash.schrik, .day.schrik, #days.schuif-vorige, #days.schuif-volgende, .vink { animation: none; }
+    .thema-wissel *, .thema-wissel *::before, .thema-wissel *::after { transition: none; }
   }
   .totals { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .totals .big { font-size: 22px; font-weight: 700; }
@@ -148,6 +189,8 @@
   .chips button { min-height: 30px; height: 30px; padding: 3px 9px; border-radius: 999px; font-size: 12px; line-height: 1; }
   .chips button.fx { background: var(--navy); color: #fff; border-color: var(--navy); }
   .chips button.rc { border-color: var(--green); color: var(--green); }
+  .chips .chiprow.top button { border-color: var(--navy); color: var(--navy); font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .chips .chiprow.top button { border-color: #7fb0ea; color: #bcd8ff; } }
   @media (prefers-color-scheme: dark) { .chips button.fx { background: #2c5a94; border-color: #2c5a94; } }
   #totMonth { background: var(--bg); border-radius: 10px; padding: 12px 14px; margin-top: 12px; font-size: 16px; line-height: 1.5; }
   .cash { background: var(--bg); border-radius: 10px; padding: 12px 14px; margin-top: 12px; line-height: 1.45; }
@@ -358,6 +401,17 @@ if (window.matchMedia) {
   };
   if (standaloneMQ.addEventListener) standaloneMQ.addEventListener("change", pwaGewijzigd);
   else if (standaloneMQ.addListener) standaloneMQ.addListener(pwaGewijzigd);   // oudere iOS
+  // Licht/donker wisselen op de telefoon: de kleuren faden zacht mee.
+  const darkMQ = window.matchMedia("(prefers-color-scheme: dark)");
+  let themaTimer = null;
+  const themaWissel = () => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    document.documentElement.classList.add("thema-wissel");
+    clearTimeout(themaTimer);
+    themaTimer = setTimeout(() => document.documentElement.classList.remove("thema-wissel"), 700);
+  };
+  if (darkMQ.addEventListener) darkMQ.addEventListener("change", themaWissel);
+  else if (darkMQ.addListener) darkMQ.addListener(themaWissel);
 }
 // Widget-tikken openen een gewone https-link; de handmatige link blijft bruikbaar.
 const WEBAPP_OPEN_URL = "webapp://toshalbir.github.io/astyle/";
@@ -818,6 +872,7 @@ function headHTML(i, d, rec) {
   const h = dayHours(iso(d));
   const tarief = rateVoor(iso(d));
   const over = h > STANDAARD_DAGUREN ? h - STANDAARD_DAGUREN : 0;   // overuren die dag
+  const balkPct = h > 0 ? (h >= STANDAARD_DAGUREN ? 100 : Math.round(h / STANDAARD_DAGUREN * 100)) : 0;
   const cl = listOf(rec.clients).map(c => (c && typeof c === "object" ? c.name : c) || "").filter(Boolean).join(", ");
   const pu = listOf(rec.purchases).map(p => {
     const store = p && typeof p === "object" ? p.store : p, amount = p && typeof p === "object" ? p.amount : 0;
@@ -832,7 +887,8 @@ function headHTML(i, d, rec) {
       '<div class="num"><span class="pay" data-v="' + (h ? +(h * tarief).toFixed(2) : 0) + '">' + (h ? eur(h * tarief) : "") + '</span>' +
         (over ? '<span class="extra">+' + eur(over * tarief) + '</span>' : "") + '</div>' +
     '</div></div>' +
-    (t ? '<div class="line">🕐 ' + esc(t) + '</div>' : "") + (cl ? '<div class="line">👤 ' + esc(cl) + '</div>' : "") + (pu ? '<div class="line">🧾 ' + esc(pu) + '</div>' : "");
+    (t ? '<div class="line">🕐 ' + esc(t) + '</div>' : "") + (cl ? '<div class="line">👤 ' + esc(cl) + '</div>' : "") + (pu ? '<div class="line">🧾 ' + esc(pu) + '</div>' : "") +
+    '<div class="balk' + (over ? " over" : "") + '" aria-hidden="true"><i style="--w:' + balkPct + '%"></i></div>';
 }
 /* Badge op het appicoon: hele uren van de lopende week, afgerond.
    iOS 16.4+ staat dit alleen toe voor een web-app op het startscherm en
@@ -952,7 +1008,24 @@ function veiligeBovenrand() {
   if (IS_PWA && isIOS() && px < 59) px = 59;
   return px;
 }
-let sluitBezig = null, gloedWeek = null;
+let sluitBezig = null, gloedWeek = null, slideRichting = "", netGeveegd = 0;
+/* Urenbalken starten op 0 en groeien naar hun waarde. */
+function startBalken(root) {
+  if (!root) return;
+  const fills = root.querySelectorAll(".balk i:not(.aan)");
+  if (!fills.length) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { fills.forEach(el => el.classList.add("aan")); return; }
+  requestAnimationFrame(() => fills.forEach(el => el.classList.add("aan")));
+}
+/* Klein vinkje op de kaart na opslaan; verdwijnt na een korte tijd. */
+function toonVink(box) {
+  if (!box) return;
+  box.querySelectorAll(".vink").forEach(el => el.remove());
+  const v = document.createElement("span");
+  v.className = "vink"; v.textContent = "✓"; v.setAttribute("aria-hidden", "true");
+  box.appendChild(v);
+  setTimeout(() => v.remove(), 1500);
+}
 /* Dag dichtklappen: de editor krimpt eerst in een halve seconde, daarna
    wordt de lijst opnieuw opgebouwd. */
 function sluitDag(box) {
@@ -967,17 +1040,25 @@ function sluitDag(box) {
 function render() {
   if (sluitBezig) { clearTimeout(sluitBezig.timer); sluitBezig = null; }
   $("weekLabel").innerHTML = '<span>' + fmt(weekStart) + '</span><span class="tmd">t/m</span><span>' + fmt(addDays(weekStart, 6)) + '</span>';
-  const wrap = $("days"); wrap.innerHTML = "";
+  const wrap = $("days");
+  wrap.classList.remove("schuif-vorige", "schuif-volgende");
+  if (slideRichting && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    void wrap.offsetWidth;
+    wrap.classList.add("schuif-" + slideRichting);
+  }
+  slideRichting = "";
+  wrap.innerHTML = "";
   const todayKey = iso(new Date());
   const weekKey = iso(weekStart), gloed = weekKey !== gloedWeek;   // 1 keer per weekweergave
   for (let i = 0; i < 7; i++) {
     const d = addDays(weekStart, i), key = iso(d), rec = recOf(key), open = key === selected;
     const box = document.createElement("div");
-    box.className = "day" + (open ? " open" : "") + (key === todayKey ? " today" : "") + (state.vrij[key] ? " vrij" : "") + (key === todayKey && gloed ? " gloed" : "");
+    box.className = "day" + (open ? " open" : "") + (key === todayKey ? " today" : "") + (state.vrij[key] ? " vrij" : "") + (key === todayKey && gloed ? " gloed" : "") + (dayHours(key) > STANDAARD_DAGUREN ? " overdag" : "");
     box.dataset.key = key;
     const head = document.createElement("button");
     head.className = "day-head"; head.innerHTML = headHTML(i, d, rec);
     head.addEventListener("click", () => {
+      if (Date.now() - netGeveegd < 500) return;   // net geveegd: geen dag openen
       flush();
       if (open) { sluitDag(box); return; }
       selected = key;
@@ -994,6 +1075,7 @@ function render() {
     wrap.appendChild(box);
   }
   if (gloed) gloedWeek = weekKey;
+  startBalken(wrap);
   if (scrollNaOpen) {
     const doel = Array.from(wrap.children).find(el => el.dataset.key === scrollNaOpen);
     if (doel) {
@@ -1162,6 +1244,28 @@ function klantSuggesties() {
   });
   return Object.keys(per).map(sl => per[sl]).sort((a, b) => a.laatst < b.laatst ? 1 : a.laatst > b.laatst ? -1 : 0);
 }
+/* De klanten waar je het vaakst voor werkte (aantal dagen), meest recente eerst bij gelijke stand. */
+function topKlanten(aantal) {
+  const per = {};
+  Object.keys(state.records).forEach(k => {
+    if (!validDayKey(k)) return;
+    const rec = state.records[k] || {};
+    const cl = listOf(rec.clients).length ? rec.clients : parseClients(rec.clients_text || "");
+    const gezien = {};
+    klantNamen({ clients: cl }).forEach(n => {
+      const sl = n.toLowerCase();
+      if (gezien[sl]) return;
+      gezien[sl] = 1;
+      const e = per[sl] = per[sl] || { naam: n, dagen: 0, laatst: "" };
+      e.dagen++;
+      if (k > e.laatst) { e.laatst = k; e.naam = n; }
+    });
+  });
+  return Object.keys(per).map(sl => per[sl])
+    .filter(x => !FIXED.some(f => f.toLowerCase() === x.naam.toLowerCase()))
+    .sort((a, b) => b.dagen - a.dagen || (a.laatst < b.laatst ? 1 : a.laatst > b.laatst ? -1 : 0))
+    .slice(0, aantal);
+}
 /* Zachte waarschuwing in de editor als een dag meer dan 12 uur heeft. */
 function toonUurWaarschuwing() {
   const r = editorRefs; if (!r || !r.warn) return;
@@ -1200,6 +1304,23 @@ function renderChips() {
     });
     r.chips.appendChild(row);
   }
+  // De drie klanten waar je het vaakst voor werkte, altijd als tikbare knoppen.
+  const tops = topKlanten(3).filter(x => !have.has(x.naam.toLowerCase()));
+  if (tops.length) {
+    const row = document.createElement("div"); row.className = "chiprow top";
+    tops.forEach(x => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "rc"; b.textContent = x.naam;
+      b.title = x.dagen + (x.dagen === 1 ? " dag" : " dagen");
+      b.addEventListener("click", () => {
+        const l = r.clients.value.split("\n");
+        if (!(l[l.length - 1] || "").trim()) l[l.length - 1] = x.naam; else l.push(x.naam);
+        r.clients.value = l.join("\n").replace(/\n+$/, "") + "\n";
+        grow(r.clients); r.clients.focus(); schedule(); renderChips();
+      });
+      row.appendChild(b);
+    });
+    r.chips.appendChild(row);
+  }
   // Klantnamen van vroeger: zodra je typt, zie je passende namen. Tik om aan te vullen.
   if (cur) {
     const sug = klantSuggesties().filter(x => {
@@ -1223,6 +1344,8 @@ function renderChips() {
 }
 function schedule() {
   if (!editorRefs) return;
+  editorRefs.saved.classList.remove("pop");
+  editorRefs.saved.classList.add("wacht");
   editorRefs.saved.textContent = "Wijzigingen worden bewaard…";
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => flush(true), 500);
@@ -1272,14 +1395,15 @@ function flush(rerenderHeader, forceDeleteMark) {
     }
   }
   if (saveState()) {
+    r.saved.classList.remove("wacht");
     r.saved.textContent = "Automatisch bewaard";
     r.saved.classList.remove("pop");
     void r.saved.offsetWidth;   // animaties opnieuw laten starten
     r.saved.classList.add("pop");
     const box = r.start.closest(".day");
     if (box) { box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash"); }
-    // Korte trilling bij een echte wijziging. Werkt op Android; iPhone negeert dit.
-    if (gewijzigd && navigator.vibrate) { try { navigator.vibrate(8); } catch (e) {} }
+    // Klein vinkje op de kaart en korte trilling bij een echte wijziging. Trillen werkt op Android; iPhone negeert dit.
+    if (gewijzigd) { toonVink(box); if (navigator.vibrate) { try { navigator.vibrate(8); } catch (e) {} } }
   }
   if (rerenderHeader) refreshHeaders();
 }
@@ -1302,14 +1426,22 @@ function refreshHeaders() {
   const boxes = $("days").children;
   const rust = matchMedia("(prefers-reduced-motion: reduce)").matches;
   for (let i = 0; i < 7; i++) {
-    const d = addDays(weekStart, i), key = iso(d);
-    const head = boxes[i].querySelector(".day-head");
+    const d = addDays(weekStart, i), key = iso(d), box = boxes[i];
+    const head = box.querySelector(".day-head");
     const oudU = head.querySelector(".hours"), oudP = head.querySelector(".pay");
     const vanU = oudU ? parseFloat(oudU.dataset.v) || 0 : null;
     const vanP = oudP ? parseFloat(oudP.dataset.v) || 0 : null;
     head.innerHTML = headHTML(i, d, recOf(key));
-    if (rust) continue;
+    startBalken(head);
     const h = dayHours(key), tarief = rateVoor(key);
+    // Meer dan 8 uur: oranje rand. Net over de grens gegaan: de kaart trilt even.
+    box.classList.toggle("overdag", h > STANDAARD_DAGUREN);
+    if (!rust && h > STANDAARD_DAGUREN && vanU !== null && vanU <= STANDAARD_DAGUREN) {
+      box.classList.remove("schrik"); void box.offsetWidth; box.classList.add("schrik");
+      clearTimeout(box._schrikTimer);
+      box._schrikTimer = setTimeout(() => box.classList.remove("schrik"), 500);
+    }
+    if (rust) continue;
     rolGetal(head.querySelector(".hours"), vanU, h, "uren");
     rolGetal(head.querySelector(".pay"), vanP, h ? +(h * tarief).toFixed(2) : 0, "euro");
   }
@@ -1575,10 +1707,31 @@ function goWeek(days) {
   flush();
   weekStart = addDays(weekStart, days);
   selected = iso(weekStart);
+  slideRichting = days < 0 ? "vorige" : "volgende";
   render();
 }
 $("prev").addEventListener("click", () => goWeek(-7));
 $("next").addEventListener("click", () => goWeek(7));
+/* Veeg over de dagen: naar links = volgende week, naar rechts = vorige week. */
+(function () {
+  const wrap = $("days");
+  let sx = 0, sy = 0, aktief = false;
+  wrap.addEventListener("touchstart", e => {
+    if (e.touches.length !== 1) { aktief = false; return; }
+    const t = e.target;
+    if (t && t.closest && t.closest("input, textarea, .editor, .vink")) { aktief = false; return; }
+    aktief = true; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+  }, { passive: true });
+  wrap.addEventListener("touchend", e => {
+    if (!aktief || !e.changedTouches.length) return;
+    aktief = false;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+    netGeveegd = Date.now();
+    goWeek(dx < 0 ? 7 : -7);
+  }, { passive: true });
+  wrap.addEventListener("touchcancel", () => { aktief = false; }, { passive: true });
+})();
 $("thisWeek").addEventListener("click", () => {
   flush();
   weekStart = mondayOf(new Date());
@@ -2051,7 +2204,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v54";
+const APP_VER = "v55";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
