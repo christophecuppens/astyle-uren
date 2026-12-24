@@ -1775,8 +1775,12 @@ function weekRapport() {
     totaal += h; dagen++;
     const s = rec.start ? tijdMooi(rec.start) : "—", e = rec.end ? tijdMooi(rec.end) : "—";
     const kl = rapportKlanten(rec);
-    regels.push(DAY_NAMES[i] + " " + fmt(d) + ": " + s + " – " + e + " · " + nl(h) + " u");
+    const kop = DAY_NAMES[i] + " " + fmt(d) + " · " + s + " – " + e;
+    regels.push(kop);
+    regels.push("-".repeat(kop.length));
     regels.push("Klanten: " + (kl.length ? kl.join(", ") : "geen"));
+    regels.push("");
+    regels.push("Totaal: " + nl(h) + " u");
     regels.push("");
   }
   if (!dagen) return "";
@@ -2254,7 +2258,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v59";
+const APP_VER = "v60";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
