@@ -48,7 +48,7 @@
   .day { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--card); overflow: hidden; }
   .day { transition: border-color .2s ease, box-shadow .2s ease; }
   .day.open { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
-  .day.open.flash { animation: cardSaved .6s ease-out; }
+  .day.open.flash { animation: cardSaved .5s ease-out; }
   @keyframes cardSaved {
     0% { border-color: var(--green); box-shadow: 0 0 0 2px var(--green), 0 0 0 7px rgba(95,208,154,.28); }
     100% { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger), 0 0 0 7px rgba(95,208,154,0); }
@@ -72,10 +72,12 @@
     background: #fde68a; border-color: #f59e0b; color: #3b2a00; }
   .vrijbtn.aan { background: #f59e0b; border-color: #d97706; color: #2b1d00; }
   @media (prefers-color-scheme: dark) { .vrijbtn { background: #4d3c12; border-color: #b45309; color: #fde68a; } .vrijbtn.aan { background: #b45309; border-color: #f59e0b; color: #fff7df; } }
-  /* De editor klapt open: de hoogte groeit van 0 naar de echte hoogte. */
-  .edwrap { display: grid; grid-template-rows: 1fr; animation: unfold .3s cubic-bezier(.2,.7,.2,1); }
+  /* De editor klapt open en dicht: de hoogte groeit of krimpt in een halve seconde. */
+  .edwrap { display: grid; grid-template-rows: 1fr; animation: unfold .5s cubic-bezier(.2,.7,.2,1); }
   .edclip { min-height: 0; overflow: hidden; }
   @keyframes unfold { from { grid-template-rows: 0fr; opacity: .25; } to { grid-template-rows: 1fr; opacity: 1; } }
+  .edwrap.dicht { animation: dicht .5s cubic-bezier(.4,0,.2,1) forwards; }
+  @keyframes dicht { from { grid-template-rows: 1fr; opacity: 1; } to { grid-template-rows: 0fr; opacity: 0; } }
   .editor { padding: 0 14px 14px; border-top: 1px solid var(--line); }
   .editor label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
   .row2 { display: flex; gap: 10px; }
@@ -101,7 +103,7 @@
   @media (prefers-reduced-motion: reduce) {
     button, .day, .toast { transition: none; }
     button:active { transform: none; }
-    .edwrap, #f-saved.pop, .day.open.flash { animation: none; }
+    .edwrap, .edwrap.dicht, #f-saved.pop, .day.open.flash { animation: none; }
   }
   .totals { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .totals .big { font-size: 22px; font-weight: 700; }
@@ -943,7 +945,20 @@ function veiligeBovenrand() {
   if (IS_PWA && isIOS() && px < 59) px = 59;
   return px;
 }
+let sluitBezig = null;
+/* Dag dichtklappen: de editor krimpt eerst in een halve seconde, daarna
+   wordt de lijst opnieuw opgebouwd. */
+function sluitDag(box) {
+  const wrap = box.querySelector(".edwrap");
+  selected = null;
+  if (!wrap || matchMedia("(prefers-reduced-motion: reduce)").matches) { render(); return; }
+  if (wrap.classList.contains("dicht")) return;
+  box.classList.remove("flash");
+  wrap.classList.add("dicht");
+  sluitBezig = { key: box.dataset.key, timer: setTimeout(() => { sluitBezig = null; render(); }, 500) };
+}
 function render() {
+  if (sluitBezig) { clearTimeout(sluitBezig.timer); sluitBezig = null; }
   $("weekLabel").innerHTML = '<span>' + fmt(weekStart) + '</span><span class="tmd">t/m</span><span>' + fmt(addDays(weekStart, 6)) + '</span>';
   const wrap = $("days"); wrap.innerHTML = "";
   const todayKey = iso(new Date());
@@ -956,8 +971,9 @@ function render() {
     head.className = "day-head"; head.innerHTML = headHTML(i, d, rec);
     head.addEventListener("click", () => {
       flush();
-      selected = open ? null : key;
-      if (selected) scrollNaOpen = key;   // geopende dag bovenaan in beeld
+      if (open) { sluitDag(box); return; }
+      selected = key;
+      scrollNaOpen = key;   // geopende dag bovenaan in beeld
       render();
     });
     box.appendChild(head);
@@ -2001,7 +2017,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v52";
+const APP_VER = "v53";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
