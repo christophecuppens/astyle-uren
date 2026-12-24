@@ -196,6 +196,10 @@
   @media (prefers-color-scheme: dark) { .chips .chiprow.top button { border-color: #7fb0ea; color: #bcd8ff; } }
   @media (prefers-color-scheme: dark) { .chips button.fx { background: #2c5a94; border-color: #2c5a94; } }
   #totMonth { background: var(--bg); border-radius: 10px; padding: 12px 14px; margin-top: 12px; font-size: 16px; line-height: 1.5; }
+  #totMonth .mweeks { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 500; }
+  #totMonth .mwrow, #totMonth .mwsum { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+  #totMonth .mwrow b, #totMonth .mwsum b { font-variant-numeric: tabular-nums; }
+  #totMonth .mwsum { margin-top: 5px; padding-top: 6px; border-top: 1px solid var(--line); font-weight: 700; }
   .cash { background: var(--bg); border-radius: 10px; padding: 12px 14px; margin-top: 12px; line-height: 1.45; }
 .cash .main{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:16px;font-weight:700}
 .cash .main b{color:var(--green);font-size:21px}
@@ -970,9 +974,25 @@ function updateTotals() {
   }
   const mn = new Date(+pre.slice(0, 4), +pre.slice(5, 7) - 1, 1).toLocaleString("nl-BE", { month: "long", year: "numeric" });
   const py = +pre.slice(0, 4), pm = +pre.slice(5, 7);
+  // Uren per week in de maand: elke week telt alleen de dagen die in de maand vallen.
+  const maandKort = ["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
+  const mBegin = new Date(py, pm - 1, 1), mEind = new Date(py, pm, 0);
+  let mw = "";
+  for (let ma = mondayOf(mBegin); ma <= mEind; ma = addDays(ma, 7)) {
+    let wh = 0;
+    for (let i = 0; i < 7; i++) {
+      const k = iso(addDays(ma, i));
+      if (k.startsWith(pre) && k <= vandaagK) wh += dayHours(k);
+    }
+    if (wh <= 0) continue;
+    const ws = ma < mBegin ? mBegin : ma, we = addDays(ma, 6) > mEind ? mEind : addDays(ma, 6);
+    const wk = ws.getDate() === we.getDate() ? ws.getDate() + " " + maandKort[pm - 1] : ws.getDate() + "–" + we.getDate() + " " + maandKort[pm - 1];
+    mw += '<div class="mwrow"><span>Week ' + wk + '</span><b>' + nl(wh) + ' u</b></div>';
+  }
+  if (mw) mw = '<div class="mweeks">' + mw + '<div class="mwsum"><span>Totaal ' + MONTHS_NL[pm - 1] + '</span><b>' + nl(mh) + ' u</b></div></div>';
   $("totMonth").innerHTML = "<b>" + mn + "</b><br>" + nl(mh) + " uur &middot; " + eur(mPay) + "<br>" + md + " dagen" +
     (mOver ? " &middot; overuren " + nlKort(mOver) + " u" : "") + (mp ? " &middot; aankopen " + eur(mp) : "") +
-    (hasCashEffect(py, pm) ? "<br>gestort " + eur(depositFor(py, pm)) + " &middot; cash te ontvangen " + eur(cashDueMonth(py, pm)) : "");
+    (hasCashEffect(py, pm) ? "<br>gestort " + eur(depositFor(py, pm)) + " &middot; cash te ontvangen " + eur(cashDueMonth(py, pm)) : "") + mw;
   // Zachte melding: een werkdag (ma-vr) die voorbij is en nog geen uren heeft.
   // Alleen vanaf de eerste dag met uren, zodat oude weken (van voor je de app
   // gebruikte) geen melding geven.
@@ -2259,7 +2279,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v61";
+const APP_VER = "v62";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
