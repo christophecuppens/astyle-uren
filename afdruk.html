@@ -36,6 +36,7 @@
   .msheet .som { margin: 12px 0 0 auto; width: 72mm; max-width: 100%; }
   .msheet .som div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
   .msheet .som .due { border-top: 1.5px solid #111; margin-top: 4px; padding-top: 5px; font-weight: 700; font-size: 14px; }
+  .msheet tfoot td { font-weight: 700; border-top: 1.5px solid #111; border-bottom: 0; padding-top: 7px; }
   @media print {
     .msheet tr { break-inside: avoid; page-break-inside: avoid; }
   }
@@ -368,16 +369,65 @@ function bouwMaand(sheetEl, start) {
   sheetEl.className = "msheet";
 }
 
+/* ---------- jaardruk: overzicht van alle maanden in een jaar ---------- */
+function leesJaar(s) {
+  const m = String(s || "").match(/^(\d{4})$/);
+  if (!m) return null;
+  const y = +m[1];
+  return y >= 1970 && y <= 9999 ? y : null;
+}
+function bouwJaar(sheetEl, y) {
+  const jr = String(y), vandaagK = iso(new Date());
+  const uh = new Array(13).fill(0), up = new Array(13).fill(0), ub = new Array(13).fill(0), uv = new Array(13).fill(0);
+  for (const k in state.records) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || k.slice(0, 4) !== jr || k > vandaagK) continue;
+    const m = +k.slice(5, 7), rec = state.records[k], h = dagUren(rec);
+    if (h) { uh[m] += h; up[m] += h * uurloonOp(k); }
+    for (const p of aankopenVan(rec)) {
+      if (p && typeof p === "object") { const b = Number(p.amount); if (Number.isFinite(b)) ub[m] += b; }
+    }
+  }
+  for (const k in state.vrij) {
+    if (state.vrij[k] && /^\d{4}-\d{2}-\d{2}$/.test(k) && k.slice(0, 4) === jr && k <= vandaagK) uv[+k.slice(5, 7)]++;
+  }
+  let th = 0, tp = 0, tb = 0, tv = 0, rijen = "";
+  for (let m = 1; m <= 12; m++) {
+    th += uh[m]; tp += up[m]; tb += ub[m]; tv += uv[m];
+    const leeg = !uh[m] && !ub[m] && !uv[m];
+    rijen += '<tr' + (leeg ? ' class="leeg"' : '') + '><td>' + MAANDEN_NL[m - 1] + '</td>' +
+      '<td class="r">' + (uh[m] ? uh[m].toFixed(2).replace(".", ",") + ' u' : "—") + '</td>' +
+      '<td class="r">' + (uh[m] ? eurTekst(up[m]) : "") + '</td>' +
+      '<td class="r">' + (ub[m] ? eurTekst(ub[m]) : "") + '</td>' +
+      '<td class="r">' + (uv[m] ? String(uv[m]) : "") + '</td></tr>';
+  }
+  sheetEl.innerHTML = '<h1>Christophe Cuppens</h1><p class="sub">Overzicht ' + y + '</p>' +
+    '<table><colgroup><col style="width:28%"><col style="width:17%"><col style="width:19%"><col style="width:19%"><col style="width:17%"></colgroup>' +
+    '<thead><tr><th>Maand</th><th class="r">Uren</th><th class="r">Bedrag</th><th class="r">Aankopen</th><th class="r">Vrije dagen</th></tr></thead><tbody>' +
+    rijen + '</tbody><tfoot><tr><td>Totaal ' + y + '</td>' +
+    '<td class="r">' + th.toFixed(2).replace(".", ",") + ' u</td>' +
+    '<td class="r">' + eurTekst(tp) + '</td>' +
+    '<td class="r">' + (tb ? eurTekst(tb) : "") + '</td>' +
+    '<td class="r">' + (tv ? String(tv) : "") + '</td></tr></tfoot></table>';
+  sheetEl.className = "msheet";
+}
+
 const sheet = document.getElementById("sheet");
 const zoom = document.getElementById("zoom");
-const maandStart = leesMaand(new URLSearchParams(location.search).get("maand"));
-if (maandStart) {
+const zoek = new URLSearchParams(location.search);
+const maandStart = leesMaand(zoek.get("maand"));
+const jaarNr = maandStart ? null : leesJaar(zoek.get("jaar"));
+if (maandStart || jaarNr) {
   document.body.classList.add("maand");
-  bouwMaand(sheet, maandStart);
-  document.title = "Afdruk " + MAANDEN_NL[maandStart.getMonth()] + " " + maandStart.getFullYear();
+  if (maandStart) {
+    bouwMaand(sheet, maandStart);
+    document.title = "Afdruk " + MAANDEN_NL[maandStart.getMonth()] + " " + maandStart.getFullYear();
+  } else {
+    bouwJaar(sheet, jaarNr);
+    document.title = "Overzicht " + jaarNr;
+  }
   const hint = document.querySelector(".hint");
   if (hint) hint.textContent = "Kies in het afdrukvoorbeeld A4 (staand) en druk af. Op de iPhone kies je in het deelvenster Afdrukken of Bewaar als pdf.";
-  // Eigen paginamarge voor de maandafdruk; het weekformulier houdt marge 0.
+  // Eigen paginamarge voor de maand- en jaardruk; het weekformulier houdt marge 0.
   const stPrint = document.createElement("style");
   stPrint.textContent = "@media print { @page { size: A4 portrait; margin: 12mm; } .msheet { width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; box-shadow: none; } }";
   document.head.appendChild(stPrint);
