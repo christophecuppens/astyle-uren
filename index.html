@@ -44,8 +44,10 @@
   @media (prefers-color-scheme: dark) { button.primary { background: #2c5a94; border-color: #2c5a94; } }
   button.link { border: 0; background: none; color: var(--muted); text-decoration: underline; min-height: 36px; padding: 6px; }
   .today-btn { width: 100%; margin-top: 8px; }
-  .deelweek { width: 100%; margin-top: 8px; }
   .row2 button { flex: 1; min-width: 0; }
+  .row3 { display: flex; gap: 6px; }
+  .row3 button { flex: 1; min-width: 0; padding: 10px 4px; font-size: 13px; white-space: nowrap; }
+  @media (max-width: 330px) { .row3 button { font-size: 12px; padding: 10px 2px; } }
   .day { position: relative; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--card); }
   .day { transition: border-color .2s ease, box-shadow .2s ease; }
   .day.open { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
@@ -265,11 +267,11 @@
     </div>
   </div>
   <div class="card">
-    <div class="row2">
+    <div class="row3">
       <button id="thisWeek">Deze week</button>
       <button id="printWeek">Afdrukken</button>
+      <button id="deelWeek">Collega</button>
     </div>
-    <button id="deelWeek" class="deelweek">Rapport voor collega sturen</button>
   </div>
 
   <div id="days"></div>
@@ -1754,6 +1756,16 @@ function tijdMooi(v) {
     return m === null ? "" : pad(Math.floor(m / 60)) + ":" + pad(m % 60);
   } catch (e) { return String(v || "").trim(); }
 }
+/* Klantnamen voor het rapport: precies zoals ze ingevuld zijn, ook namen als
+   "Laden magazijn". Die woorden horen wel bij het zoeken weg, maar niet hier. */
+function rapportKlanten(rec) {
+  const naam = c => String((c && typeof c === "object" ? c.name : c) || "").split("|")[0].trim();
+  const uitLijst = listOf(rec.clients)
+    .filter(c => !(c && typeof c === "object" && c.type === "purchase"))
+    .map(naam).filter(Boolean);
+  if (uitLijst.length) return uitLijst;
+  return String(rec.clients_text || "").split(/\r?\n/).map(r => r.split("|")[0].trim()).filter(Boolean);
+}
 function weekRapport() {
   const regels = [];
   let totaal = 0, dagen = 0;
@@ -1762,7 +1774,7 @@ function weekRapport() {
     if (h <= 0) continue;
     totaal += h; dagen++;
     const s = rec.start ? tijdMooi(rec.start) : "—", e = rec.end ? tijdMooi(rec.end) : "—";
-    const kl = klantNamen(rec);
+    const kl = rapportKlanten(rec);
     regels.push(DAY_NAMES[i] + " " + fmt(d) + ": " + s + " – " + e + " · " + nl(h) + " u");
     regels.push("Klanten: " + (kl.length ? kl.join(", ") : "geen"));
     regels.push("");
@@ -2242,7 +2254,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v56";
+const APP_VER = "v59";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
