@@ -44,6 +44,7 @@
   @media (prefers-color-scheme: dark) { button.primary { background: #2c5a94; border-color: #2c5a94; } }
   button.link { border: 0; background: none; color: var(--muted); text-decoration: underline; min-height: 36px; padding: 6px; }
   .today-btn { width: 100%; margin-top: 8px; }
+  .deelweek { width: 100%; margin-top: 8px; }
   .row2 button { flex: 1; min-width: 0; }
   .day { position: relative; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--card); }
   .day { transition: border-color .2s ease, box-shadow .2s ease; }
@@ -70,10 +71,10 @@
     100% { opacity: 0; transform: translateY(-6px) scale(.9); }
   }
   /* Weekwissel: de nieuwe week schuift zacht binnen vanaf de kant waar hij vandaan komt. */
-  #days.schuif-vorige { animation: weekVanLinks .35s ease-out; }
-  #days.schuif-volgende { animation: weekVanRechts .35s ease-out; }
-  @keyframes weekVanLinks { from { opacity: .35; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
-  @keyframes weekVanRechts { from { opacity: .35; transform: translateX(26px); } to { opacity: 1; transform: none; } }
+  #days.schuif-vorige { animation: weekVanLinks .65s cubic-bezier(.2,.7,.2,1); }
+  #days.schuif-volgende { animation: weekVanRechts .65s cubic-bezier(.2,.7,.2,1); }
+  @keyframes weekVanLinks { from { opacity: .35; transform: translateX(-44px); } to { opacity: 1; transform: none; } }
+  @keyframes weekVanRechts { from { opacity: .35; transform: translateX(44px); } to { opacity: 1; transform: none; } }
   .day.today.gloed { animation: todayGlow 1.2s ease-out; }
   @keyframes todayGlow {
     0% { background-color: rgba(95,208,154,0); outline: 4px solid rgba(95,208,154,0); }
@@ -268,6 +269,7 @@
       <button id="thisWeek">Deze week</button>
       <button id="printWeek">Afdrukken</button>
     </div>
+    <button id="deelWeek" class="deelweek">Rapport voor collega sturen</button>
   </div>
 
   <div id="days"></div>
@@ -1744,6 +1746,42 @@ $("printWeek").addEventListener("click", () => {
   flush();   // eerst de lopende invoer bewaren; de afdrukpagina leest de opslag
   location.href = "afdruk.html?week=" + iso(weekStart);
 });
+/* Weekrapport als tekst voor een collega: dag, datum, begin- en einduur,
+   klanten, uren per dag en het weektotaal. */
+function tijdMooi(v) {
+  try {
+    const m = parseTime(v);
+    return m === null ? "" : pad(Math.floor(m / 60)) + ":" + pad(m % 60);
+  } catch (e) { return String(v || "").trim(); }
+}
+function weekRapport() {
+  const regels = [];
+  let totaal = 0, dagen = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(weekStart, i), key = iso(d), h = dayHours(key), rec = recOf(key);
+    if (h <= 0) continue;
+    totaal += h; dagen++;
+    const s = rec.start ? tijdMooi(rec.start) : "—", e = rec.end ? tijdMooi(rec.end) : "—";
+    const kl = klantNamen(rec);
+    regels.push(DAY_NAMES[i] + " " + fmt(d) + ": " + s + " – " + e + " · " + nl(h) + " u");
+    regels.push("Klanten: " + (kl.length ? kl.join(", ") : "geen"));
+    regels.push("");
+  }
+  if (!dagen) return "";
+  return "Astyle uren – week " + fmt(weekStart) + " t/m " + fmt(addDays(weekStart, 6)) + "\n\n" +
+    regels.join("\n").replace(/\n+$/, "") + "\n\nTotaal week: " + nl(totaal) + " u";
+}
+$("deelWeek").addEventListener("click", async () => {
+  flush();
+  const tekst = weekRapport();
+  if (!tekst) { toast("Geen uren in deze week om te delen."); return; }
+  try {
+    if (navigator.share) { await navigator.share({ title: "Astyle uren", text: tekst }); return; }
+  } catch (e) {
+    if (e && e.name === "AbortError") return;      // gebruiker annuleerde
+  }
+  window.open("https://wa.me/?text=" + encodeURIComponent(tekst), "_blank");
+});
 $("rate").addEventListener("change", () => {
   flush();   // eerst de lopende invoer bewaren; render() bouwt de editor opnieuw op
   const v = parseFloat($("rate").value.replace("€", "").replace(",", "."));
@@ -2204,7 +2242,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v55";
+const APP_VER = "v56";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
