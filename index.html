@@ -14,14 +14,18 @@
 <style>
   :root {
     --navy: #17365d; --navy-2: #dbeafe; --green: #176b45; --bg: #f1f5f9; --card: #ffffff;
-    --line: #d5dde8; --text: #14202e; --muted: #64748b; --danger: #d70015;
+    --line: #dde3ec; --text: #14202e; --muted: #64748b; --danger: #d70015;
+    --r: 16px; --r-sm: 12px;
+    --shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 18px rgba(15,23,42,.06);
+    --shadow-sm: 0 1px 2px rgba(15,23,42,.05);
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0e1620; --card: #17222f; --line: #2b3a4c; --text: #e8eef5; --muted: #93a4b8; --green: #5fd09a; --danger: #ff5c5c; }
+    :root { --bg: #0e1620; --card: #17222f; --line: #2b3a4c; --text: #e8eef5; --muted: #93a4b8; --green: #5fd09a; --danger: #ff5c5c;
+      --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 22px rgba(0,0,0,.28); --shadow-sm: 0 1px 2px rgba(0,0,0,.3); }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
-    font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; font-size: 16px; }
+    font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; font-size: 16px; -webkit-font-smoothing: antialiased; }
   header { display: flex; align-items: center; gap: 12px; background: var(--navy); color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px; }
   .logo { width: 38px; height: 38px; border-radius: 9px; flex: none; }
   header .badge-btn { margin-left: auto; min-height: 34px; padding: 6px 10px; font-size: 13px; background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.4); }
@@ -33,11 +37,13 @@
   @media (prefers-color-scheme: dark) { .verpill.dark { background: #22364d; border-color: #33506f; color: #dbeafe; } }
   button:disabled { opacity: .5; }
   main { max-width: 560px; margin: 0 auto; padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 30px); }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
+  .card > .cash:first-child { margin-top: 0; }
+  #totCash[hidden] + #totMonth { margin-top: 0; }
   .weeknav { display: flex; align-items: center; gap: 8px; }
   .weeknav .label { flex: 1; text-align: center; font-weight: 700; font-size: 15px; }
   button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
-    border-radius: 10px; padding: 10px 14px; min-height: 44px; }
+    border-radius: var(--r-sm); padding: 10px 14px; min-height: 44px; }
   button { transition: transform .12s ease, background-color .15s ease, border-color .15s ease; }
   button:active { transform: scale(.95) translateY(1px); }
   button.primary { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
@@ -45,13 +51,14 @@
   button.link { border: 0; background: none; color: var(--muted); text-decoration: underline; min-height: 36px; padding: 6px; }
   .today-btn { width: 100%; margin-top: 8px; }
   .row2 button { flex: 1; min-width: 0; }
-  .row3 { display: flex; gap: 6px; }
-  .row3 button { flex: 1; min-width: 0; padding: 10px 4px; font-size: 13px; white-space: nowrap; }
-  @media (max-width: 330px) { .row3 button { font-size: 12px; padding: 10px 2px; } }
-  .day { position: relative; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--card); }
+  .row3 { display: flex; gap: 8px; }
+  .row3 button { flex: 1; min-width: 0; padding: 10px 4px; font-size: 13px; white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .row3 button svg { flex: none; width: 15px; height: 15px; opacity: .85; }
+  @media (max-width: 330px) { .row3 button { font-size: 12px; padding: 10px 2px; gap: 4px; } .row3 button svg { width: 14px; height: 14px; } }
+  .day { position: relative; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 10px; background: var(--card); box-shadow: var(--shadow-sm); }
   .day { transition: border-color .2s ease, box-shadow .2s ease; }
   .day.open { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
-  .day.overdag:not(.open) { border-color: #f59e0b; box-shadow: 0 0 0 2px rgba(245,158,11,.35); }
   .day.schrik { animation: kaartSchrik .45s ease-in-out; }
   @keyframes kaartSchrik {
     0%, 100% { transform: none; }
@@ -72,11 +79,14 @@
     70% { opacity: 1; transform: scale(1); }
     100% { opacity: 0; transform: translateY(-6px) scale(.9); }
   }
-  /* Weekwissel: de nieuwe week schuift zacht binnen vanaf de kant waar hij vandaan komt. */
-  #days.schuif-vorige { animation: weekVanLinks .65s cubic-bezier(.2,.7,.2,1); }
-  #days.schuif-volgende { animation: weekVanRechts .65s cubic-bezier(.2,.7,.2,1); }
-  @keyframes weekVanLinks { from { opacity: .35; transform: translateX(-44px); } to { opacity: 1; transform: none; } }
-  @keyframes weekVanRechts { from { opacity: .35; transform: translateX(44px); } to { opacity: 1; transform: none; } }
+  /* Rustige beweging: kaarten komen bij openen zacht in beeld en schuiven bij een
+     weekwissel na elkaar binnen vanaf de kant waar de week vandaan komt. */
+  .day.ein { animation: dagIn .42s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+  #days.van-links .day.ein { animation-name: dagInLinks; }
+  #days.van-rechts .day.ein { animation-name: dagInRechts; }
+  @keyframes dagIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes dagInLinks { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: none; } }
+  @keyframes dagInRechts { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: none; } }
   .day.today.gloed { animation: todayGlow 1.2s ease-out; }
   @keyframes todayGlow {
     0% { background-color: rgba(95,208,154,0); outline: 4px solid rgba(95,208,154,0); }
@@ -91,25 +101,39 @@
   }
   .day-head { display: block; padding: 14px 16px; width: 100%; text-align: left;
     border: 0; border-radius: 0; background: none; min-height: 0; }
-  .day-head .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-  .day-head .name { font-size: 18px; font-weight: 700; }
-  .day-head .date { color: var(--muted); font-size: 15px; margin-left: 8px; }
-  .day-head .nums { display: flex; gap: 14px; align-items: flex-start; }
-  .day-head .nums .num { display: flex; flex-direction: column; align-items: flex-end; }
-  .day-head .nums .extra { color: var(--danger); font-size: 14px; font-weight: 700; line-height: 1.15; margin-top: 2px; }
-  .day-head .hours { font-size: 18px; font-weight: 700; min-width: 0; text-align: right; }
-  .day-head .pay { color: var(--green); font-size: 18px; font-weight: 700; min-width: 0; text-align: right; }
-  .day-head .line { font-size: 16px; line-height: 1.4; margin-top: 6px; color: var(--text); overflow-wrap: anywhere; }
+  /* Vaste indeling per dag: naam links, uren in de tweede kolom, bedrag rechts. */
+  .day-head .top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(66px, auto) minmax(84px, auto); column-gap: 10px; align-items: start; }
+  .day-head .who { min-width: 0; }
+  .day-head .name { font-size: clamp(16px, 4.6vw, 18px); font-weight: 700; letter-spacing: -.1px; }
+  .day-head .date { color: var(--muted); font-size: 14px; margin-left: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pill { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    letter-spacing: .2px; vertical-align: 2px; white-space: nowrap; }
+  .pill.vandaag { background: var(--green); color: var(--card); }
+  .pill.vrij { background: #fbbf24; color: #3b2a00; }
+  .pill.over { background: #fef3c7; color: #92400e; }
+  @media (prefers-color-scheme: dark) { .pill.over { background: #4d3c12; color: #fde68a; } }
+  .day-head .num { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
+  .day-head .extra { color: var(--danger); font-size: 12px; font-weight: 700; line-height: 1.2; margin-top: 2px; white-space: nowrap; }
+  .day-head .hours { font-size: 17px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .day-head .pay { color: var(--green); font-size: 16px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .day-head .line { display: flex; align-items: flex-start; gap: 8px; font-size: 15px; line-height: 1.45; margin-top: 6px; color: var(--text); }
+  .day-head .line span { min-width: 0; overflow-wrap: anywhere; }
+  .day-head .line .ico { flex: none; width: 14px; height: 14px; margin-top: 3px; color: var(--muted); }
   /* Dunne urenbalk onder de dag: groeit mee met de uren; boven 8 uur oranje. */
-  .day-head .balk { height: 4px; border-radius: 999px; background: var(--bg); margin-top: 8px; overflow: hidden; }
+  .day-head .balk { height: 5px; border-radius: 999px; background: var(--bg); margin-top: 10px; overflow: hidden; }
   .day-head .balk i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--green);
     transition: width .5s cubic-bezier(.2,.7,.2,1); }
   .day-head .balk i.aan { width: var(--w, 0%); }
   .day-head .balk.over i { background: #f59e0b; }
   .day-head .hours.zero { color: var(--muted); font-weight: 400; }
-  .day.today .name::after { content: "Vandaag"; display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--green); color: var(--card); font-size: 11px; font-weight: 700; letter-spacing: .2px; vertical-align: 2px; }
-  .day.vrij .name::after { content: "Vrij"; display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #fbbf24; color: #3b2a00; font-size: 11px; font-weight: 700; letter-spacing: .2px; vertical-align: 2px; }
-  .day.today.vrij .name::after { content: "Vandaag · Vrij"; }
+  /* Op smalle schermen iets compacter, zodat ook een dag met label op één regel past. */
+  @media (max-width: 340px) {
+    .day-head .top { column-gap: 6px; grid-template-columns: minmax(0, 1fr) minmax(58px, auto) minmax(78px, auto); }
+    .day-head .date { margin-left: 4px; font-size: 13px; }
+    .day-head .hours { font-size: 16px; }
+    .day-head .pay { font-size: 15px; }
+    .pill { margin-left: 4px; padding: 2px 5px; font-size: 10px; }
+  }
   .vrijbtn { display: block; width: 100%; margin-top: 8px; min-height: 36px; padding: 6px 12px; border-radius: 10px; font-weight: 700; font-size: 14px;
     background: #fde68a; border-color: #f59e0b; color: #3b2a00; }
   .vrijbtn.aan { background: #f59e0b; border-color: #d97706; color: #2b1d00; }
@@ -153,16 +177,24 @@
     button, .day, .toast, .day-head .balk i { transition: none; }
     button:active { transform: none; }
     .edwrap, .edwrap.dicht, #f-saved.pop, #f-saved.wacht, .day.today.gloed, .day.open.flash,
-    .day.open.flash.schrik, .day.schrik, #days.schuif-vorige, #days.schuif-volgende, .vink { animation: none; }
+    .day.open.flash.schrik, .day.schrik, .day.ein, .leeg.ein, .vink { animation: none; }
     .thema-wissel *, .thema-wissel *::before, .thema-wissel *::after { transition: none; }
   }
   .totals { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-  .totals .big { font-size: 22px; font-weight: 700; }
-  .totals .big.pay { text-align: right; }
-  .totals .big .extra { display: block; color: var(--danger); font-size: 14px; font-weight: 700; margin-top: 2px; }
-  .totals .pay { color: var(--green); }
-  .rate-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; color: var(--muted); }
-  .rate-row input { width: 90px; font-size: 16px; text-align: right; padding: 6px 10px; }
+  /* Weektotaal: één rustige kaart met uren links en bedrag rechts. */
+  .weeksum .wsum { display: flex; align-items: stretch; gap: 16px; }
+  .weeksum .wcell { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .weeksum .wcell.right { align-items: flex-end; text-align: right; }
+  .weeksum .wlab { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .weeksum .wval { font-size: clamp(21px, 6.4vw, 30px); font-weight: 700; line-height: 1.15; letter-spacing: -.5px;
+    font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .weeksum .wval.pay { color: var(--green); }
+  .weeksum .wextra { font-size: 12px; font-weight: 600; color: var(--danger); line-height: 1.2; }
+  .weeksum .wextra:empty { display: none; }
+  .weeksum .wsep { width: 1px; background: var(--line); flex: none; }
+  .rate-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
+    font-size: 13px; color: var(--muted); }
+  .rate-row input { width: 84px; font-size: 16px; text-align: right; padding: 6px 10px; }
   h2 { font-size: 15px; margin: 0 0 6px; }
   .sync p { margin: 4px 0 10px; font-size: 14px; color: var(--muted); line-height: 1.4; }
   .sync .btns { display: flex; flex-direction: column; gap: 8px; }
@@ -176,8 +208,17 @@
   @media (prefers-color-scheme: dark) { #safariHint { background: #3a2410; color: #fdba74; } }
   body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px);
     background: var(--navy); z-index: 15; pointer-events: none; }
-  .weekbar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 20; background: var(--navy); color: #fff; border-radius: 14px;
-    padding: 3px 10px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+  .weekbar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 20; background: var(--navy); color: #fff; border-radius: var(--r);
+    padding: 3px 10px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(15,23,42,.18); }
+  /* Lege week: nette melding met een knop. */
+  .leeg { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; background: var(--card); border: 1px dashed var(--line);
+    border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; color: var(--muted); }
+  .leeg[hidden] { display: none; }
+  .leeg .liko { flex: none; width: 30px; height: 30px; color: var(--muted); opacity: .8; }
+  .leeg .lt { flex: 1 1 160px; min-width: 0; font-size: 13px; line-height: 1.4; }
+  .leeg .lt b { display: block; color: var(--text); font-size: 15px; }
+  .leeg button { flex: 1 0 100%; min-height: 40px; padding: 8px 12px; font-size: 14px; white-space: nowrap; }
+  .leeg.ein { animation: dagIn .42s cubic-bezier(.2,.7,.2,1) both; }
   /* 10 px lucht boven de weekbalk; de strook dekt de inhoud af die erachter scrolt. */
   .weekbar::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; background: var(--bg); }
   .weekbar .label { color: #fff; white-space: nowrap; font-size: clamp(12px, 3.4vw, 14px); min-width: 0; font-variant-numeric: tabular-nums;
@@ -195,12 +236,16 @@
   .chips .chiprow.top button { border-color: var(--navy); color: var(--navy); font-weight: 600; }
   @media (prefers-color-scheme: dark) { .chips .chiprow.top button { border-color: #7fb0ea; color: #bcd8ff; } }
   @media (prefers-color-scheme: dark) { .chips button.fx { background: #2c5a94; border-color: #2c5a94; } }
-  #totMonth { background: var(--bg); border-radius: 10px; padding: 12px 14px; margin-top: 12px; font-size: 16px; line-height: 1.5; }
-  #totMonth .mweeks { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 500; }
-  #totMonth .mwrow, #totMonth .mwsum { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
-  #totMonth .mwrow b, #totMonth .mwsum b { font-variant-numeric: tabular-nums; }
-  #totMonth .mwsum { margin-top: 5px; padding-top: 6px; border-top: 1px solid var(--line); font-weight: 700; }
-  .cash { background: var(--bg); border-radius: 10px; padding: 12px 14px; margin-top: 12px; line-height: 1.45; }
+  #totMonth { background: var(--bg); border-radius: var(--r-sm); padding: 12px 14px; margin-top: 12px; font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  #totMonth .mweeks { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 500; }
+  #totMonth .mwrow { display: grid; grid-template-columns: minmax(0, 1fr) 56px 54px; align-items: center; gap: 8px; padding: 3px 0; }
+  #totMonth .mwrow .mwl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #totMonth .mbar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  #totMonth .mbar i { display: block; height: 100%; width: var(--w, 0%); border-radius: 999px; background: var(--navy); }
+  @media (prefers-color-scheme: dark) { #totMonth .mbar i { background: #7fb0ea; } }
+  #totMonth .mwrow b, #totMonth .mwsum b { font-variant-numeric: tabular-nums; text-align: right; }
+  #totMonth .mwsum { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-weight: 700; }
+  .cash { background: var(--bg); border-radius: var(--r-sm); padding: 12px 14px; margin-top: 12px; line-height: 1.45; }
 .cash .main{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:16px;font-weight:700}
 .cash .main b{color:var(--green);font-size:21px}
 .cash .sub{font-size:13px;color:var(--muted);margin-top:3px}
@@ -270,23 +315,41 @@
       <button id="next" aria-label="Volgende week">&#9654;</button>
     </div>
   </div>
+  <div class="card weeksum" id="weekSum">
+    <div class="wsum">
+      <div class="wcell">
+        <span class="wlab">Uren deze week</span>
+        <span class="wval" id="totHours">0,00 u</span>
+        <span class="wextra" id="totHoursOver"></span>
+      </div>
+      <div class="wsep" aria-hidden="true"></div>
+      <div class="wcell right">
+        <span class="wlab">Bedrag deze week</span>
+        <span class="wval pay" id="totPay">&euro; 0,00</span>
+        <span class="wextra" id="totPayOver"></span>
+      </div>
+    </div>
+  </div>
+
   <div class="card">
     <div class="row3">
-      <button id="thisWeek">Deze week</button>
-      <button id="printWeek">Afdrukken</button>
-      <button id="deelWeek">Collega</button>
+      <button id="thisWeek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>Deze week</button>
+      <button id="printWeek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Afdrukken</button>
+      <button id="deelWeek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>Collega</button>
     </div>
+  </div>
+
+  <div class="leeg" id="weekLeeg" hidden>
+    <svg class="liko" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M9 15h6"/></svg>
+    <div class="lt"><b>Nog geen uren in deze week</b>Vul je uren in om te starten.</div>
+    <button type="button" class="primary" id="leegVul">Vul vandaag in</button>
   </div>
 
   <div id="days"></div>
 
   <div class="card">
-    <div class="totals">
-      <div class="big" id="totHours">Totaal uren: 0,00</div>
-      <div class="big pay" id="totPay"></div>
-    </div>
     <div id="totCash" class="cash" hidden></div>
-    <div id="totMonth" style="margin-top:8px;font-weight:600"></div>
+    <div id="totMonth"></div>
     <div class="hint" id="totBuy"></div>
     <div class="warn" id="weekWarn" hidden></div>
     <div class="rate-row">
@@ -876,9 +939,16 @@ function weekCash(a, b) {                         // cash voor de uren van a t/m
 }
 const hasCashEffect = (y, m) => depositFor(y, m) > 0 || hasCorr(y, m);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+/* Kleine lijntekeningen in dezelfde stijl, voor uren, klanten en aankopen. */
+const ICO = {
+  klok: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  klant: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+  aankoop: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>'
+};
 function headHTML(i, d, rec) {
-  const h = dayHours(iso(d));
-  const tarief = rateVoor(iso(d));
+  const key = iso(d);
+  const h = dayHours(key);
+  const tarief = rateVoor(key);
   const over = h > STANDAARD_DAGUREN ? h - STANDAARD_DAGUREN : 0;   // overuren die dag
   const balkPct = h > 0 ? (h >= STANDAARD_DAGUREN ? 100 : Math.round(h / STANDAARD_DAGUREN * 100)) : 0;
   const cl = listOf(rec.clients).map(c => (c && typeof c === "object" ? c.name : c) || "").filter(Boolean).join(", ");
@@ -888,14 +958,19 @@ function headHTML(i, d, rec) {
   }).join("; ");
   function geldig(v) { try { return parseTime(v) !== null; } catch (e) { return false; } }
   const t = rec.start || rec.end ? ((geldig(rec.start) ? rec.start : "—") + " – " + (geldig(rec.end) ? rec.end : "—")) : "";
-  return '<div class="top"><div><span class="name">' + DAY_NAMES[i] + '</span><span class="date">' + fmtShort(d) + '</span></div>' +
-    '<div class="nums">' +
-      '<div class="num"><span class="hours' + (h ? "" : " zero") + '" data-v="' + h + '">' + (h ? nl(h) + " u" : "—") + '</span>' +
-        (over ? '<span class="extra">+' + nlKort(over) + ' u over</span>' : "") + '</div>' +
-      '<div class="num"><span class="pay" data-v="' + (h ? +(h * tarief).toFixed(2) : 0) + '">' + (h ? eur(h * tarief) : "") + '</span>' +
-        (over ? '<span class="extra">+' + eur(over * tarief) + '</span>' : "") + '</div>' +
-    '</div></div>' +
-    (t ? '<div class="line">🕐 ' + esc(t) + '</div>' : "") + (cl ? '<div class="line">👤 ' + esc(cl) + '</div>' : "") + (pu ? '<div class="line">🧾 ' + esc(pu) + '</div>' : "") +
+  // Status als klein label; de kaart zelf blijft rustig.
+  const vandaag = key === iso(new Date()), vrij = !!(state.vrij && state.vrij[key]);
+  const pills = (vandaag ? '<span class="pill vandaag">Vandaag</span>' : "") +
+    (vrij ? '<span class="pill vrij">Vrij</span>' : "") + (over ? '<span class="pill over">Te veel uren</span>' : "");
+  return '<div class="top"><div class="who"><span class="name">' + DAY_NAMES[i] + '</span> <span class="date">' + fmtShort(d) + '</span>' + pills + '</div>' +
+    '<div class="num h"><span class="hours' + (h ? "" : " zero") + '" data-v="' + h + '">' + (h ? nl(h) + " u" : "—") + '</span>' +
+      (over ? '<span class="extra">+' + nlKort(over) + ' u over</span>' : "") + '</div>' +
+    '<div class="num p"><span class="pay" data-v="' + (h ? +(h * tarief).toFixed(2) : 0) + '">' + (h ? eur(h * tarief) : "") + '</span>' +
+      (over ? '<span class="extra">+' + eur(over * tarief) + '</span>' : "") + '</div>' +
+    '</div>' +
+    (t ? '<div class="line">' + ICO.klok + '<span>' + esc(t) + '</span></div>' : "") +
+    (cl ? '<div class="line">' + ICO.klant + '<span>' + esc(cl) + '</span></div>' : "") +
+    (pu ? '<div class="line">' + ICO.aankoop + '<span>' + esc(pu) + '</span></div>' : "") +
     '<div class="balk' + (over ? " over" : "") + '" aria-hidden="true"><i style="--w:' + balkPct + '%"></i></div>';
 }
 /* Badge op het appicoon: hele uren van de lopende week, afgerond.
@@ -928,6 +1003,15 @@ $("badgeBtn").addEventListener("click", async () => {
   } catch (e) { toast("Badge kon niet worden aangezet."); }
 });
 
+/* Lege week: toon de nette melding zolang er in de bekeken week geen uren zijn. */
+function bijwerkenLeeg() {
+  const el = $("weekLeeg"); if (!el) return;
+  let tot = 0;
+  for (let i = 0; i < 7; i++) tot += dayHours(iso(addDays(weekStart, i)));
+  el.hidden = tot > 0;
+  const knop = $("leegVul");
+  if (knop) knop.hidden = !isInWeek(iso(new Date()));
+}
 function updateTotals() {
   let h = 0, p = 0, over = 0, weekPay = 0, overPay = 0;
   for (let i = 0; i < 7; i++) {
@@ -944,10 +1028,10 @@ function updateTotals() {
     }
     listOf(rec.purchases).forEach(x => { p += +(x && typeof x === "object" ? x.amount : 0) || 0; });
   }
-  $("totHours").innerHTML = "Totaal uren: " + nl(h) +
-    (over ? '<span class="extra">+' + nlKort(over) + ' u over</span>' : "");
-  $("totPay").innerHTML = "Week: " + eur(weekPay) +
-    (over ? '<span class="extra">+' + eur(overPay) + '</span>' : "");
+  $("totHours").textContent = nl(h) + " u";
+  $("totPay").textContent = eur(weekPay);
+  $("totHoursOver").textContent = over ? "+" + nlKort(over) + " u over" : "";
+  $("totPayOver").textContent = over ? "+" + eur(overPay) : "";
   $("totBuy").textContent = p ? "Aankopen deze week: " + eur(p) : "";
   const we = addDays(weekStart, 6), vandaag = new Date();
   // Zelfde grens als het maandvak: toekomstige datums tellen niet mee.
@@ -977,7 +1061,7 @@ function updateTotals() {
   // Uren per week in de maand: elke week telt alleen de dagen die in de maand vallen.
   const maandKort = ["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
   const mBegin = new Date(py, pm - 1, 1), mEind = new Date(py, pm, 0);
-  let mw = "";
+  const weken = [];
   for (let ma = mondayOf(mBegin); ma <= mEind; ma = addDays(ma, 7)) {
     let wh = 0;
     for (let i = 0; i < 7; i++) {
@@ -987,8 +1071,15 @@ function updateTotals() {
     if (wh <= 0) continue;
     const ws = ma < mBegin ? mBegin : ma, we = addDays(ma, 6) > mEind ? mEind : addDays(ma, 6);
     const wk = ws.getDate() === we.getDate() ? ws.getDate() + " " + maandKort[pm - 1] : ws.getDate() + "–" + we.getDate() + " " + maandKort[pm - 1];
-    mw += '<div class="mwrow"><span>Week ' + wk + '</span><b>' + nl(wh) + ' u</b></div>';
+    weken.push({ wk: wk, wh: wh });
   }
+  // Klein staafje naast elke week: de langste week vult de balk helemaal.
+  const maxW = weken.reduce((a, x) => Math.max(a, x.wh), 0);
+  let mw = "";
+  weken.forEach(x => {
+    const pct = maxW > 0 ? Math.max(4, Math.round(x.wh / maxW * 100)) : 0;
+    mw += '<div class="mwrow"><span class="mwl">Week ' + x.wk + '</span><span class="mbar" aria-hidden="true"><i style="--w:' + pct + '%"></i></span><b>' + nl(x.wh) + ' u</b></div>';
+  });
   if (mw) mw = '<div class="mweeks">' + mw + '<div class="mwsum"><span>Totaal ' + MONTHS_NL[pm - 1] + '</span><b>' + nl(mh) + ' u</b></div></div>';
   $("totMonth").innerHTML = "<b>" + mn + "</b><br>" + nl(mh) + " uur &middot; " + eur(mPay) + "<br>" + md + " dagen" +
     (mOver ? " &middot; overuren " + nlKort(mOver) + " u" : "") + (mp ? " &middot; aankopen " + eur(mp) : "") +
@@ -1012,6 +1103,7 @@ function updateTotals() {
     ww.hidden = !leeg.length;
     ww.textContent = leeg.length ? "Let op: nog geen uren op " + leeg.join(", ").replace(/, ([^,]*)$/, " en $1") + "." : "";
   }
+  bijwerkenLeeg();
 }
 let scrollNaOpen = null;
 /* Meet de echte veilige bovenrand. In een iOS-web-app loopt de pagina onder
@@ -1032,7 +1124,7 @@ function veiligeBovenrand() {
   if (IS_PWA && isIOS() && px < 59) px = 59;
   return px;
 }
-let sluitBezig = null, gloedWeek = null, slideRichting = "", netGeveegd = 0;
+let sluitBezig = null, gloedWeek = null, slideRichting = "", netGeveegd = 0, eersteRender = true;
 /* Urenbalken starten op 0 en groeien naar hun waarde. */
 function startBalken(root) {
   if (!root) return;
@@ -1065,13 +1157,19 @@ function render() {
   if (sluitBezig) { clearTimeout(sluitBezig.timer); sluitBezig = null; }
   $("weekLabel").innerHTML = '<span>' + fmt(weekStart) + '</span><span class="tmd">t/m</span><span>' + fmt(addDays(weekStart, 6)) + '</span>';
   const wrap = $("days");
-  wrap.classList.remove("schuif-vorige", "schuif-volgende");
-  if (slideRichting && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    void wrap.offsetWidth;
-    wrap.classList.add("schuif-" + slideRichting);
-  }
+  wrap.classList.remove("van-links", "van-rechts");
+  const beweeg = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const richting = slideRichting;
   slideRichting = "";
+  // Beweging alleen bij het openen en bij een weekwissel, niet bij elke tik.
+  const anim = beweeg && (eersteRender || !!richting);
+  if (anim && richting) { void wrap.offsetWidth; wrap.classList.add(richting === "vorige" ? "van-links" : "van-rechts"); }
   wrap.innerHTML = "";
+  const leegBlok = $("weekLeeg");
+  if (leegBlok) {
+    leegBlok.classList.remove("ein");
+    if (anim) { void leegBlok.offsetWidth; leegBlok.classList.add("ein"); }
+  }
   const todayKey = iso(new Date());
   const weekKey = iso(weekStart), gloed = weekKey !== gloedWeek;   // 1 keer per weekweergave
   for (let i = 0; i < 7; i++) {
@@ -1096,8 +1194,10 @@ function render() {
       clip.appendChild(buildEditor(key, rec)); edwrap.appendChild(clip);
       box.appendChild(edwrap);
     }
+    if (anim) { box.classList.add("ein"); box.style.setProperty("--i", String(i)); }
     wrap.appendChild(box);
   }
+  eersteRender = false;
   if (gloed) gloedWeek = weekKey;
   startBalken(wrap);
   if (scrollNaOpen) {
@@ -1764,6 +1864,14 @@ $("thisWeek").addEventListener("click", () => {
   scrollNaOpen = selected;
   render();
 });
+$("leegVul").addEventListener("click", () => {
+  flush();
+  const t = iso(new Date());
+  weekStart = mondayOf(new Date());
+  selected = t;
+  scrollNaOpen = t;
+  render();
+});
 $("printWeek").addEventListener("click", () => {
   flush();   // eerst de lopende invoer bewaren; de afdrukpagina leest de opslag
   location.href = "afdruk.html?week=" + iso(weekStart);
@@ -2279,7 +2387,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v62";
+const APP_VER = "v63";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
