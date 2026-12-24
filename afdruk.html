@@ -166,7 +166,7 @@ function bouwFormulier() {
   const rowBottom = [20.91, 33.32, 45.74, 58.16, 70.57, 82.99];
   for (let i = 0; i < 6; i++) {
     const d = addDays(weekStart, i);
-    const rec = state.records[iso(d)] || {};
+    const rec = (state.vrij && state.vrij[iso(d)]) ? {} : (state.records[iso(d)] || {});   // vrije dag telt niet mee
     const y0 = rowTop[i], y1 = rowBottom[i];
     const dateTop = (y0 + y1) / 2 - 0.8;
     overlays.push('<div class="entry centered" style="left:1.0%;top:' + n2(dateTop) + '%;width:11.9%;' +
@@ -226,7 +226,8 @@ function bouwFormulier() {
       overlays.push('<div class="entry centered" style="left:50.6%;top:' + n2(y0 + 7.2) + '%;width:16.5%;font-size:9pt;font-weight:bold">' + hours.toFixed(2) + '</div>');
     }
     if (i === 5) {
-      const zo = state.records[iso(addDays(weekStart, 6))] || {};
+      const zoK = iso(addDays(weekStart, 6));
+      const zo = (state.vrij && state.vrij[zoK]) ? {} : (state.records[zoK] || {});
       const zoStart = String(zo.start || "").trim();
       const zoEnd = String(zo.end || "").trim();
       const zoHours = dagUren(zo);
@@ -252,10 +253,14 @@ function bouwFormulier() {
   const dateText = pad(weekStart.getDate()) + "/" + pad(weekStart.getMonth() + 1) + "/" + weekStart.getFullYear() +
     " - " + pad(end.getDate()) + "/" + pad(end.getMonth() + 1) + "/" + end.getFullYear();
   overlays.push('<div class="entry" style="left:68%;top:2.55%;width:30%;font-size:11pt">' + dateText + '</div>');
-  let totalH = 0, materialTotal = 0;
+  let totalH = 0, materialTotal = 0, totalPay = 0;
+  const tarieven = {};
   for (let i = 0; i < 7; i++) {
-    const rec = state.records[iso(addDays(weekStart, i))] || {};
-    totalH += dagUren(rec);
+    const k = iso(addDays(weekStart, i));
+    const rec = (state.vrij && state.vrij[k]) ? {} : (state.records[k] || {});
+    const uren = dagUren(rec), tarief = uurloonOp(k);
+    totalH += uren; totalPay += uren * tarief;
+    if (uren) tarieven[tarief] = true;
     for (const p of aankopenVan(rec)) {
       if (p && typeof p === "object") {
         const amount = Number(p.amount);
@@ -263,10 +268,12 @@ function bouwFormulier() {
       }
     }
   }
-  const rate = state.rate;
-  const totalPay = totalH * rate;
+  // Het uurloon per dag: alleen één tarief op het formulier als alle dagen hetzelfde tarief hadden.
+  const tariefLijst = Object.keys(tarieven);
+  const rate = tariefLijst.length === 1 ? Number(tariefLijst[0]) : null;
   const amountDue = totalPay + materialTotal;
-  overlays.push('<div class="entry centered" style="left:50.6%;top:87.2%;width:16.5%;font-size:10pt">' + totalH.toFixed(2) + ' × ' + rate.toFixed(2) + ' €</div>');
+  overlays.push('<div class="entry centered" style="left:50.6%;top:87.2%;width:16.5%;font-size:10pt">' +
+    (rate !== null ? totalH.toFixed(2) + ' × ' + rate.toFixed(2) + ' €' : totalH.toFixed(2) + ' u') + '</div>');
   overlays.push('<div class="entry centered" style="left:50.6%;top:89.5%;width:16.5%;font-size:10pt">=</div>');
   overlays.push('<div class="entry centered" style="left:50.6%;top:91.5%;width:16.5%;font-size:10pt;font-weight:bold">UREN: ' + totalPay.toFixed(2) + ' €</div>');
   overlays.push('<div class="entry centered" style="left:70.8%;top:91.5%;width:25.8%;font-size:10pt;font-weight:bold">FACTUREN: ' + materialTotal.toFixed(2) + ' €</div>');
@@ -362,7 +369,7 @@ function bouwMaand(sheetEl, start) {
       '<div><span>Uren (' + totDagen + ' ' + (totDagen === 1 ? "dag" : "dagen") + ')</span><b>' + totH.toFixed(2).replace(".", ",") + ' u</b></div>' +
       '<div><span>Loon</span><b>' + eurTekst(totLoon) + '</b></div>' +
       (totAank ? '<div><span>Aankopen</span><b>' + eurTekst(totAank) + '</b></div>' : "") +
-      '<div class="due"><span>Te ontvangen</span><b>' + eurTekst(totLoon + totAank) + '</b></div>' +
+      '<div class="due"><span>Totaal</span><b>' + eurTekst(totLoon + totAank) + '</b></div>' +
       '</div>';
   }
   sheetEl.innerHTML = html;
