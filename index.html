@@ -1767,7 +1767,7 @@ function rapportKlanten(rec) {
   return String(rec.clients_text || "").split(/\r?\n/).map(r => r.split("|")[0].trim()).filter(Boolean);
 }
 function weekRapport() {
-  const regels = [];
+  const blokken = [];
   let totaal = 0, dagen = 0;
   for (let i = 0; i < 7; i++) {
     const d = addDays(weekStart, i), key = iso(d), h = dayHours(key), rec = recOf(key);
@@ -1775,17 +1775,18 @@ function weekRapport() {
     totaal += h; dagen++;
     const s = rec.start ? tijdMooi(rec.start) : "—", e = rec.end ? tijdMooi(rec.end) : "—";
     const kl = rapportKlanten(rec);
-    const kop = DAY_NAMES[i] + " " + fmt(d) + " · " + s + " – " + e;
-    regels.push(kop);
-    regels.push("-".repeat(kop.length));
-    regels.push("Klanten: " + (kl.length ? kl.join(", ") : "geen"));
-    regels.push("");
-    regels.push("Totaal: " + nl(h) + " u");
-    regels.push("");
+    const kop = DAY_NAMES[i] + " " + fmt(d);
+    blokken.push([
+      kop,
+      "-".repeat(kop.length),
+      "Klanten: " + (kl.length ? kl.join(", ") : "geen"),
+      s + " – " + e + " · Totaal: " + nl(h) + " u"
+    ]);
   }
   if (!dagen) return "";
   return "Astyle uren – week " + fmt(weekStart) + " t/m " + fmt(addDays(weekStart, 6)) + "\n\n" +
-    regels.join("\n").replace(/\n+$/, "") + "\n\nTotaal week: " + nl(totaal) + " u";
+    blokken.map(b => b.join("\n")).join("\n\n" + "-".repeat(28) + "\n\n") +
+    "\n\n" + "=".repeat(28) + "\nTotaal deze week: " + nl(totaal) + " u";
 }
 $("deelWeek").addEventListener("click", async () => {
   flush();
@@ -2258,7 +2259,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v60";
+const APP_VER = "v61";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
