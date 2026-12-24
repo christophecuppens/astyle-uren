@@ -127,6 +127,7 @@
   .klantlabel { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line);
     font-size: 13px; line-height: 1.5; max-width: 100%; overflow-wrap: anywhere; }
   .day-head .line .bedrag { margin-left: auto; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .klantlabel.meer { color: var(--muted); }
   /* Dunne urenbalk onder de dag: loopt tot 12 uur met een streepje op 8 uur. */
   .day-head .balk { position: relative; height: 5px; border-radius: 999px; background: var(--bg); margin-top: 10px; }
   .day-head .balk::before { content: ""; position: absolute; left: 66.666%; top: -2px; bottom: -2px; width: 1.5px; border-radius: 1px;
@@ -156,6 +157,7 @@
   @keyframes dicht { from { grid-template-rows: 1fr; opacity: 1; } to { grid-template-rows: 0fr; opacity: 0; } }
   .editor { padding: 0 14px 14px; border-top: 1px solid var(--line); }
   .editor label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
+  .editor .klaar { width: 100%; margin-top: 12px; }
   .row2 { display: flex; gap: 10px; align-items: flex-end; }
   .row2 > div { flex: 1; }
   .row2 .tdash { flex: none; height: 44px; display: flex; align-items: center; font-size: 20px; line-height: 1; color: var(--muted); }
@@ -206,6 +208,12 @@
   .weeksum .wextra { font-size: 12px; font-weight: 600; color: var(--danger); line-height: 1.2; }
   .weeksum .wextra:empty { display: none; }
   .weeksum .wsep { width: 1px; background: var(--line); flex: none; }
+  /* Dunne weekbalk: loopt tot 50 uur met een streepje op 40 uur; daarboven oranje. */
+  .weeksum .wbalk { position: relative; height: 5px; border-radius: 999px; background: var(--bg); margin-top: 12px; }
+  .weeksum .wbalk::before { content: ""; position: absolute; left: 80%; top: -2px; bottom: -2px; width: 1.5px; border-radius: 1px;
+    background: var(--muted); opacity: .55; z-index: 1; pointer-events: none; }
+  .weeksum .wbalk i { display: block; height: 100%; width: var(--w, 0%); border-radius: 999px; overflow: hidden;
+    background: linear-gradient(to right, var(--green) 0, var(--green) var(--stop, 100%), #f59e0b var(--stop, 100%), #f59e0b 100%); }
   .rate-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
     font-size: 13px; color: var(--muted); }
   .rate-row input { width: 84px; font-size: 16px; text-align: right; padding: 6px 10px; }
@@ -258,7 +266,9 @@
   @media (prefers-color-scheme: dark) { .chips button.fx { background: #2c5a94; border-color: #2c5a94; } }
   #totMonth { background: var(--bg); border-radius: var(--r-sm); padding: 12px 14px; margin-top: 12px; font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; }
   #totMonth .mweeks { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 500; }
-  #totMonth .mwrow { display: grid; grid-template-columns: minmax(0, 1fr) 56px 54px; align-items: center; gap: 8px; padding: 3px 0; }
+  #totMonth .mwrow { display: grid; grid-template-columns: minmax(0, 1fr) 56px 54px; align-items: center; gap: 8px; padding: 3px 0;
+    width: 100%; border: 0; background: none; color: inherit; text-align: left; border-radius: 8px; min-height: 34px; }
+  #totMonth .mwrow:active { transform: none; background: var(--line); }
   #totMonth .mwrow .mwl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* De week die je bovenaan bekijkt, lichten we op met een stip en vette tekst. */
   #totMonth .mwrow.nu .mwl { font-weight: 700; color: var(--text); }
@@ -286,8 +296,7 @@
 .scount{font-size:13px;color:var(--muted);margin:0 2px 6px}
 .slist button{display:flex;align-items:center;width:100%;text-align:left;margin-bottom:6px;min-height:44px}
   .slist button .av{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--navy-2);color:var(--navy);font-size:12px;font-weight:700;margin-right:8px}
-  .slist button .dn{min-width:0;overflow-wrap:anywhere}
-  .slist button .dl{min-width:0;overflow-wrap:anywhere}
+  .slist button .dn,.slist button .dl{min-width:0;overflow-wrap:anywhere}
   .slist button .nm{color:var(--muted);font-size:13px;margin-left:auto;padding-left:8px;text-align:right}
   @media (prefers-color-scheme: dark){.slist button .av{background:#22364d;color:#dbeafe}}
   .heat summary{font-size:15px;font-weight:700;cursor:pointer}
@@ -359,6 +368,7 @@
         <span class="wextra" id="totPayOver"></span>
       </div>
     </div>
+    <div class="wbalk" id="totBalk" aria-hidden="true"><i></i></div>
   </div>
 
   <div class="card">
@@ -417,7 +427,7 @@
     <div class="slist" id="searchList"></div>
   </div>
 
-  <details class="card acc" id="syncCard">
+  <details class="card acc">
     <summary>Sync en back-up</summary>
     <div class="sync blk">
       <h2>Delen</h2>
@@ -1015,9 +1025,10 @@ function headHTML(i, d, rec) {
       (over ? '<span class="extra">+' + eur(over * tarief) + '</span>' : "") + '</div>' +
     '</div>' +
     (t ? '<div class="line">' + ICO.klok + '<span>' + esc(t) + '</span></div>' : "") +
-    (clNamen.length ? '<div class="line">' + ICO.klant + '<span class="labels">' + clNamen.map(n => '<span class="klantlabel">' + esc(n) + '</span>').join("") + '</span></div>' : "") +
-    kopers.map(p => '<div class="line">' + ICO.aankoop + '<span class="kstore">' + esc(p.store) + '</span><span class="bedrag">' + eur(p.amount) + '</span></div>').join("") +
-    '<div class="balk' + (over ? " over" : "") + '" aria-hidden="true"><i style="--w:' + balkPct + '%;--stop:' + balkStop + '%"></i></div>';
+    (clNamen.length ? '<div class="line">' + ICO.klant + '<span class="labels">' + clNamen.slice(0, 3).map(n => '<span class="klantlabel">' + esc(n) + '</span>').join("") +
+      (clNamen.length > 3 ? '<span class="klantlabel meer">+' + (clNamen.length - 3) + '</span>' : "") + '</span></div>' : "") +
+    kopers.map(p => '<div class="line">' + ICO.aankoop + '<span>' + esc(p.store) + '</span><span class="bedrag">' + eur(p.amount) + '</span></div>').join("") +
+    '<div class="balk" aria-hidden="true"><i style="--w:' + balkPct + '%;--stop:' + balkStop + '%"></i></div>';
 }
 /* Badge op het appicoon: hele uren van de lopende week, afgerond.
    iOS 16.4+ staat dit alleen toe voor een web-app op het startscherm en
@@ -1079,6 +1090,13 @@ function updateTotals() {
   $("totHoursOver").textContent = over ? "+" + nlKort(over) + " u over" : "";
   $("totPayOver").textContent = over ? "+" + eur(overPay) : "";
   $("totBuy").textContent = p ? "Aankopen deze week: " + eur(p) : "";
+  const wbalk = $("totBalk");
+  if (wbalk) {
+    // Schaal tot 50 uur; het streepje staat op 40 uur (80%).
+    const pct = h > 0 ? Math.min(100, Math.round(h / 50 * 1000) / 10) : 0;
+    wbalk.firstElementChild.style.setProperty("--w", pct + "%");
+    wbalk.firstElementChild.style.setProperty("--stop", h > 40 ? "80%" : "100%");
+  }
   const we = addDays(weekStart, 6), vandaag = new Date();
   // Zelfde grens als het maandvak: toekomstige datums tellen niet mee.
   const cashTot = we > vandaag ? vandaag : we;
@@ -1117,14 +1135,14 @@ function updateTotals() {
     if (wh <= 0) continue;
     const ws = ma < mBegin ? mBegin : ma, we = addDays(ma, 6) > mEind ? mEind : addDays(ma, 6);
     const wk = ws.getDate() === we.getDate() ? ws.getDate() + " " + maandKort[pm - 1] : ws.getDate() + "–" + we.getDate() + " " + maandKort[pm - 1];
-    weken.push({ wk: wk, wh: wh, nu: iso(ma) === iso(mondayOf(weekStart)) });
+    weken.push({ wk: wk, wh: wh, nu: iso(ma) === iso(weekStart), ma: iso(ma) });
   }
   // Klein staafje naast elke week: de langste week vult de balk helemaal.
   const maxW = weken.reduce((a, x) => Math.max(a, x.wh), 0);
   let mw = "";
   weken.forEach(x => {
     const pct = maxW > 0 ? Math.max(4, Math.round(x.wh / maxW * 100)) : 0;
-    mw += '<div class="mwrow' + (x.nu ? " nu" : "") + '"><span class="mwl">Week ' + x.wk + '</span><span class="mbar" aria-hidden="true"><i style="--w:' + pct + '%"></i></span><b>' + nl(x.wh) + ' u</b></div>';
+    mw += '<button type="button" class="mwrow' + (x.nu ? " nu" : "") + '" data-ma="' + x.ma + '"><span class="mwl">Week ' + x.wk + '</span><span class="mbar" aria-hidden="true"><i style="--w:' + pct + '%"></i></span><b>' + nl(x.wh) + ' u</b></button>';
   });
   if (mw) mw = '<div class="mweeks">' + mw + '<div class="mwsum"><span>Totaal ' + MONTHS_NL[pm - 1] + '</span><b>' + nl(mh) + ' u</b></div></div>';
   $("totMonth").innerHTML = "<b>" + mn + "</b><br>" + nl(mh) + " uur &middot; " + eur(mPay) + "<br>" + md + " dagen" +
@@ -1289,13 +1307,14 @@ function buildEditor(key, rec) {
     '<div class="duur" id="f-duur" aria-live="polite"></div>' +
     '<div class="err" id="f-err"></div>' +
     '<div class="warn" id="f-warn" hidden></div>' +
-    '<button type="button" id="f-vrij" class="vrijbtn" aria-pressed="false">Vandaag vrij</button>' +
+    '<button type="button" id="f-vrij" class="vrijbtn" aria-pressed="false">Deze dag vrij</button>' +
     '<label for="f-clients">Klanten</label>' +
     '<textarea id="f-clients" autocapitalize="words"></textarea><div class="chips" id="f-chips"></div>' +
     '<label for="f-purch">Aankopen</label>' +
     '<textarea id="f-purch"></textarea>' +
     '' +
-    '<div class="saved"><span id="f-saved">Automatisch bewaard</span><button class="link" id="f-agenda">Zet in agenda</button><button class="link" id="f-clear">Dag leegmaken</button></div>';
+    '<div class="saved"><span id="f-saved">Automatisch bewaard</span><button class="link" id="f-agenda">Zet in agenda</button><button class="link" id="f-clear">Dag leegmaken</button></div>' +
+    '<button type="button" class="klaar primary" id="f-klaar">Klaar</button>';
 
   const q = id => ed.querySelector(id);
   q("#f-start").value = rec.start || "";
@@ -1331,7 +1350,7 @@ function buildEditor(key, rec) {
     const aan = !!state.vrij[editorRefs.key];
     vrijKnop.classList.toggle("aan", aan);
     vrijKnop.setAttribute("aria-pressed", aan ? "true" : "false");
-    vrijKnop.textContent = aan ? "Vandaag vrij ✓" : "Vandaag vrij";
+    vrijKnop.textContent = aan ? "Deze dag vrij ✓" : "Deze dag vrij";
   };
   zetVrijKnop();
   vrijKnop.addEventListener("click", () => {
@@ -1367,6 +1386,12 @@ function buildEditor(key, rec) {
       else if (prevTomb) state.deleted[key] = prevTomb; else delete state.deleted[key];
       markDirty(); saveState(); render();
     }, 9000);
+  });
+  q("#f-klaar").addEventListener("click", () => {
+    flush();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    const box = ed.closest(".day");
+    if (box) sluitDag(box);
   });
   // Naar de iOS-agenda via Scriptable. Alleen lokale gegevens gaan mee;
   // niets naar het widget-topic, GitHub of de pc-koppeling.
@@ -1676,12 +1701,16 @@ function toonKlanten(box) {
     box.appendChild(b);
   });
 }
+function winkelNamen(rec) {
+  return listOf(rec.purchases).map(p => String((p && typeof p === "object" ? p.store : p) || "").trim()).filter(Boolean);
+}
 function searchClient() {
   const box = $("searchList"), q = schoonNaam($("clientSearch").value).toLowerCase();
   box.innerHTML = "";
   if (!q) { if (toonAlle) toonKlanten(box); return; }
   const hits = Object.keys(state.records).filter(k => validDayKey(k) &&
-    klantNamen(state.records[k]).some(n => n.toLowerCase().includes(q)))
+    (klantNamen(state.records[k]).some(n => n.toLowerCase().includes(q)) ||
+     winkelNamen(state.records[k]).some(n => n.toLowerCase().includes(q))))
     .sort().reverse();
   const head = document.createElement("div");
   head.className = "scount";
@@ -1690,14 +1719,21 @@ function searchClient() {
   hits.forEach(k => {
     const p = k.split("-").map(Number), d = new Date(p[0], p[1] - 1, p[2]);
     const namen = klantNamen(state.records[k]);
-    const treffer = namen.find(n => n.toLowerCase().includes(q)) || namen[0] || "?";
+    const treffer = namen.find(n => n.toLowerCase().includes(q));
+    const winkel = !treffer && winkelNamen(state.records[k]).find(n => n.toLowerCase().includes(q));
+    const naam = treffer || winkel || namen[0] || "?";
     const b = document.createElement("button");
     const av = document.createElement("span");
     av.className = "av"; av.setAttribute("aria-hidden", "true");
-    av.textContent = (treffer.trim()[0] || "?").toUpperCase();
+    av.textContent = (naam.trim()[0] || "?").toUpperCase();
     const dl = document.createElement("span");
     dl.className = "dl"; dl.textContent = DAY_NAMES[(d.getDay() + 6) % 7] + " " + fmt(d);
     b.appendChild(av); b.appendChild(dl);
+    if (winkel) {
+      const sp = document.createElement("span");
+      sp.className = "nm"; sp.textContent = winkel;
+      b.appendChild(sp);
+    }
     b.addEventListener("click", () => {
       flush();
       weekStart = mondayOf(d);
@@ -1921,6 +1957,18 @@ $("next").addEventListener("click", () => goWeek(7));
   }, { passive: true });
   wrap.addEventListener("touchcancel", () => { aktief = false; }, { passive: true });
 })();
+// Weekrij in het maandvak: tik om die week te openen.
+$("totMonth").addEventListener("click", e => {
+  const row = e.target.closest(".mwrow");
+  if (!row || !row.dataset.ma) return;
+  flush();
+  const ma = new Date(+row.dataset.ma.slice(0, 4), +row.dataset.ma.slice(5, 7) - 1, +row.dataset.ma.slice(8, 10));
+  slideRichting = ma < weekStart ? "vorige" : ma > weekStart ? "volgende" : "";
+  weekStart = ma;
+  selected = iso(ma);
+  scrollNaOpen = selected;
+  render();
+});
 $("thisWeek").addEventListener("click", () => {
   flush();
   weekStart = mondayOf(new Date());
@@ -2452,7 +2500,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v64";
+const APP_VER = "v65";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
