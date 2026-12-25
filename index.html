@@ -399,6 +399,11 @@
   @media (prefers-color-scheme: dark){.krow .kstel[aria-pressed="true"]{color:#fde68a;background:#3b2f12;border-color:#6b551f}}
   .kin{margin-top:8px}
   .kform textarea{min-height:64px}
+  .kimport{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+  .kimport[hidden]{display:none}
+  .kimport p{margin:0 0 8px;font-size:14px}
+  .kimport .row2{flex-direction:column;align-items:stretch;gap:8px}
+  .kimport .row2 button{flex:none}
   .kform .kcheck{display:flex;align-items:center;gap:8px;font-size:15px}
   .kform .kcheck input{flex:none;width:22px;height:22px;min-height:0;padding:0}
   .heat summary{font-size:15px;font-weight:700;cursor:pointer}
@@ -562,6 +567,15 @@
     </div>
     <div class="klist" id="klantLijst"></div>
     <button type="button" id="klantNieuw" class="today-btn">Klant toevoegen</button>
+    <button type="button" id="klantImport" class="today-btn">Contacten importeren&hellip;</button>
+    <input type="file" id="klantImportFile" accept=".vcf,text/vcard,text/x-vcard,text/directory" hidden>
+    <div class="kimport" id="klantImportBox" hidden>
+      <p id="klantImportTekst"></p>
+      <div class="row2">
+        <button type="button" id="klantImportJa" class="primary">Toevoegen</button>
+        <button type="button" id="klantImportNee">Annuleren</button>
+      </div>
+    </div>
     <div class="kform" id="klantForm" hidden>
       <input id="kfNaam" placeholder="Naam" autocomplete="off" autocapitalize="words" maxlength="80" aria-label="Naam">
       <input id="kfAdres" placeholder="Straat en nummer" autocomplete="off" autocapitalize="words" maxlength="200" aria-label="Straat en nummer">
@@ -2228,6 +2242,8 @@ $("klantZoekWis").addEventListener("click", () => { $("klantZoek").value = ""; r
 function toonKlantForm(open) {
   $("klantForm").hidden = !open;
   $("klantNieuw").hidden = !!open;
+  $("klantImport").hidden = !!open;
+  if (open) sluitImport();
   if (open && $("klantForm").scrollIntoView) $("klantForm").scrollIntoView({ block: "nearest" });
 }
 function sluitKlantForm() {
@@ -2294,6 +2310,181 @@ $("kfDel").addEventListener("click", () => {
   if ($("clientSearch").value || toonAlle) searchClient();
   toast("Klant verwijderd uit adresboek: " + naam + ".");
 });
+
+/* ---------- contacten van de iPhone importeren (vCard-bestand) ----------
+   Een vCard (.vcf) uit de Contacten-app bevat naam, adres, telefoon, e-mail en notitie.
+   Een sleutel en envelop staan er niet in; die vul je daarna zelf in.
+   Bestaande klanten met dezelfde naam blijven staan. Alleen nieuwe klanten komen erbij, na een vraag. */
+let importNieuwe = null;   // nieuwe klanten uit het gekozen bestand, wacht op bevestiging
+function vcardUnts(s) {
+  return String(s || "").replace(/\\([\\,;nN])/g, (m, c) => (c === "n" || c === "N") ? "\n" : c);
+}
+function qpDecode(s) {
+  const bytes = [];
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === "=" && /^[0-9A-Fa-f]{2}$/.test(s.slice(i + 1, i + 3))) { bytes.push(parseInt(s.slice(i + 1, i + 3), 16)); i += 2; }
+    else if (c === "=" && (s[i + 1] === "\n" || s[i + 1] === "\r" || i + 1 === s.length)) continue;
+    else bytes.push(s.charCodeAt(i) & 255);
+  }
+  try { return new TextDecoder("utf-8").decode(new Uint8Array(bytes)); }
+  catch (e) { return String.fromCharCode.apply(null, bytes); }
+}
+/* Eén regel per veld, zonder regeleinden. Geplooide regels (begin met spatie of tab) horen bij de vorige regel.
+   Bij quoted-printable loopt een regel die op "=" eindigt door op de volgende regel. */
+function vcardRegels(tekst) {
+  const ruw = String(tekst || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n");
+  const regels = [];
+  ruw.forEach(r => {
+    if ((r[0] === " " || r[0] === "\t") && regels.length) { regels[regels.length - 1] += r.slice(1); return; }
+    if (r.trim()) regels.push(r);
+  });
+  const uit = [];
+  for (let i = 0; i < regels.length; i++) {
+    let r = regels[i];
+    if (/ENCODING=QUOTED-PRINTABLE/i.test(r.slice(0, r.indexOf(":") + 1))) {
+      while (/=$/.test(r) && i + 1 < regels.length) r = r.slice(0, -1) + regels[++i];
+    }
+    uit.push(r);
+  }
+  return uit;
+}
+/* Geeft per contact (BEGIN:VCARD ... END:VCARD) de velden met hun naam, parameters en waarde. */
+function vcardVelden(tekst) {
+  const contacten = [];
+  let cur = null;
+  vcardRegels(tekst).forEach(r => {
+    const dp = r.indexOf(":");
+    if (dp < 0) return;
+    const delen = r.slice(0, dp).split(";");
+    const naam = delen[0].trim().toUpperCase().split(".").pop();
+    const params = { type: [] };
+    delen.slice(1).forEach(p => {
+      const ei = p.indexOf("=");
+      const pk = (ei >= 0 ? p.slice(0, ei) : p).trim().toUpperCase();
+      const pv = (ei >= 0 ? p.slice(ei + 1) : "").trim().toUpperCase();
+      if (!pk) return;
+      if (pk === "TYPE") params.type = params.type.concat(pv.split(",").map(s => s.trim()).filter(Boolean));
+      else { params[pk] = pv; if (ei < 0) params.type.push(pk); }
+    });
+    const waarde = r.slice(dp + 1);
+    if (naam === "BEGIN" && waarde.trim().toUpperCase() === "VCARD") { cur = []; contacten.push(cur); return; }
+    if (naam === "END" && waarde.trim().toUpperCase() === "VCARD") { cur = null; return; }
+    if (!cur) return;
+    const qp = params.ENCODING === "QUOTED-PRINTABLE" || params.type.indexOf("QUOTED-PRINTABLE") >= 0;
+    cur.push({ naam: naam, params: params, waarde: qp ? qpDecode(waarde) : waarde });
+  });
+  return contacten;
+}
+/* Zet de velden van één vCard om naar een klant. Zonder naam is het geen klant. */
+function vcardContact(velden) {
+  const kies = naam => velden.filter(x => x.naam === naam);
+  const waarde = x => vcardUnts(x.waarde).trim();
+  let naam = "";
+  const fn = kies("FN")[0];
+  if (fn) naam = waarde(fn);
+  if (!naam) {
+    const n = kies("N")[0];
+    if (n) naam = n.waarde.split(";").slice(0, 2).map(vcardUnts).reverse().join(" ").replace(/\s+/g, " ").trim();
+  }
+  naam = schoonTekst(naam, 80);
+  if (!naam) return null;
+  // ADR: postbus;extra;straat en nummer;gemeente;provincie;postcode;land
+  const adrs = kies("ADR").map(x => x.waarde.split(";").map(vcardUnts));
+  const adr = adrs.find(a => (a[2] || "").trim() || (a[3] || "").trim()) || [];
+  // Telefoon: eerst een mobiel nummer (CELL/iPhone), anders een voorkeursnummer, anders het eerste nummer.
+  const tels = kies("TEL").map(x => ({ w: waarde(x), types: x.params.type })).filter(x => x.w);
+  const mob = tels.find(x => x.types.some(t => /^(CELL|IPHONE|MOBILE)$/.test(t))) || tels.find(x => x.types.indexOf("PREF") >= 0) || tels[0];
+  const mail = kies("EMAIL").map(waarde).find(Boolean) || "";
+  const note = kies("NOTE").map(waarde).find(Boolean) || "";
+  return cleanKlant({
+    naam: naam, adres: schoonTekst(adr[2] || "", 200), postcode: schoonTekst(adr[5] || "", 20), plaats: schoonTekst(adr[3] || "", 80),
+    telefoon: schoonTekst(mob ? mob.w : "", 40), email: schoonTekst(mail, 120), envelop: "",
+    notitie: schoonNotitie(note), favoriet: false
+  });
+}
+/* Leest een vCard-bestand: lijst met klanten en het aantal contacten zonder naam. */
+function vcardLees(tekst) {
+  const uit = { contacten: [], zonderNaam: 0 };
+  vcardVelden(tekst).forEach(velden => {
+    const k = vcardContact(velden);
+    if (k) uit.contacten.push(k); else uit.zonderNaam++;
+  });
+  return uit;
+}
+/* Houdt alleen de nieuwe namen over: namen die al in het adresboek staan (of dubbel in het bestand) blijven staan. */
+function kiesNieuweKlanten(contacten) {
+  const bezet = {};
+  klantBoekLijst().forEach(k => { bezet[k.sleutel] = 1; });
+  const nieuw = [];
+  let bestaand = 0;
+  contacten.forEach(k => {
+    const sl = adresSleutel(k.naam);
+    if (!sl) return;
+    if (bezet[sl]) { bestaand++; return; }
+    bezet[sl] = 1;
+    nieuw.push(Object.assign(legeKlant(k.naam), k, { sleutel: sl }));
+  });
+  return { nieuw: nieuw, bestaand: bestaand };
+}
+function sluitImport() {
+  importNieuwe = null;
+  $("klantImportBox").hidden = true;
+  $("klantImportTekst").textContent = "";
+}
+function klantImportVraag(res, keuze) {
+  const nieuw = keuze.nieuw.length;
+  const delen = [String(res.contacten.length) + (res.contacten.length === 1 ? " contact gelezen." : " contacten gelezen."),
+    nieuw + (nieuw === 1 ? " is nieuw." : " zijn nieuw.")];
+  if (keuze.bestaand) delen.push(keuze.bestaand + (keuze.bestaand === 1 ? " bestaat al en blijft staan." : " bestaan al en blijven staan."));
+  if (res.zonderNaam) delen.push(res.zonderNaam + (res.zonderNaam === 1 ? " contact zonder naam overgeslagen." : " contacten zonder naam overgeslagen."));
+  $("klantImportTekst").textContent = delen.join(" ");
+  $("klantImportJa").textContent = nieuw === 1 ? "Voeg 1 nieuwe klant toe" : "Voeg " + nieuw + " nieuwe klanten toe";
+  $("klantImportBox").hidden = false;
+  $("klantenCard").open = true;
+  if ($("klantImportBox").scrollIntoView) $("klantImportBox").scrollIntoView({ block: "nearest" });
+}
+$("klantImport").addEventListener("click", () => { $("klantImportFile").click(); });
+$("klantImportFile").addEventListener("change", () => {
+  const file = $("klantImportFile").files && $("klantImportFile").files[0];
+  $("klantImportFile").value = "";
+  if (!file) return;
+  if (file.size > 50 * 1024 * 1024) { toast("Het bestand is te groot om te importeren."); return; }
+  const lezer = new FileReader();
+  lezer.onerror = () => toast("Kon het bestand niet lezen. Probeer het opnieuw.");
+  lezer.onload = () => {
+    let res = null;
+    try { res = vcardLees(String(lezer.result || "")); } catch (e) { res = null; }
+    if (!res) { toast("Dit is geen geldig vCard-bestand."); return; }
+    if (!res.contacten.length && !res.zonderNaam) { toast("Geen contacten gevonden in het bestand."); return; }
+    const keuze = kiesNieuweKlanten(res.contacten);
+    if (!keuze.nieuw.length) {
+      sluitImport();
+      let melding = res.contacten.length ? "Geen nieuwe klanten in het bestand." : "Geen contacten met een naam in het bestand.";
+      if (keuze.bestaand) melding += " " + keuze.bestaand + (keuze.bestaand === 1 ? " klant bestaat al en blijft staan." : " klanten bestaan al en blijven staan.");
+      if (res.zonderNaam) melding += " " + res.zonderNaam + (res.zonderNaam === 1 ? " contact zonder naam overgeslagen." : " contacten zonder naam overgeslagen.");
+      toast(melding);
+      return;
+    }
+    sluitKlantForm();
+    importNieuwe = { nieuw: keuze.nieuw, bestaand: keuze.bestaand, zonderNaam: res.zonderNaam, totaal: res.contacten.length };
+    klantImportVraag({ contacten: res.contacten, zonderNaam: res.zonderNaam }, keuze);
+  };
+  lezer.readAsText(file, "utf-8");
+});
+$("klantImportJa").addEventListener("click", () => {
+  if (!importNieuwe || !importNieuwe.nieuw.length) { sluitImport(); return; }
+  const nieuw = importNieuwe.nieuw, bestaand = importNieuwe.bestaand;
+  nieuw.forEach(k => { const kk = cleanKlant(k); if (kk) state.klanten[adresSleutel(kk.naam)] = kk; });
+  if (!saveState()) return;
+  markDirty();   // nieuwe klanten meteen naar de pc sturen
+  sluitImport();
+  renderKlantBoek();
+  if ($("clientSearch").value || toonAlle) searchClient();
+  toast(nieuw.length + (nieuw.length === 1 ? " nieuwe klant toegevoegd." : " nieuwe klanten toegevoegd.") +
+    (bestaand ? " " + bestaand + (bestaand === 1 ? " bestaande klant bleef staan." : " bestaande klanten bleven staan.") : ""));
+});
+$("klantImportNee").addEventListener("click", () => { sluitImport(); toast("Importeren geannuleerd."); });
 
 /* ---------- kalender hittekaart: één vakje per dag, zoals op de Mac ---------- */
 const HEAT_MAANDEN = ["Jan", "Feb", "Mrt", "Apr", "Mei", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dec"];
@@ -3432,7 +3623,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v79";
+const APP_VER = "v80";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
