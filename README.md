@@ -1,4 +1,10 @@
 # astyle-uren
 uren astyle invoeren op ios
 
-Release-controle: `sh controle.sh`. Het script kijkt of het versienummer gelijk is in `versie.json`, `sw.js`, `index.html`, de Mac-app en de zip, en of de live site dezelfde versie toont.
+Bronnen in deze repo:
+
+- `index.html` — de telefoon-app (PWA) op GitHub Pages.
+- `app.py` — de pc-app voor Windows en macOS. Dit is dezelfde bron die in `mac/astyle-main/` staat en meegaat in `astyle-main-fixed.zip`.
+- `sw.js`, `manifest.webmanifest`, `versie.json`, `verdiend-vandaag.js`, `verdiend-lockscreen.js`, `agenda.js`, `complicatie.py` — service worker, widgets, Watch-brug en versie.
+
+Release-controle: `sh controle.sh`. Het script kijkt of het versienummer gelijk is in `versie.json`, `sw.js`, `index.html`, de Mac-app en de zip, of `app.py` klopt, en of de live site dezelfde versie toont.
