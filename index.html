@@ -780,9 +780,12 @@ function herstelBackup() {
 }
 
 /* ---------- Uren doorgeven aan de Scriptable-widget ----------
-   Alleen datums, begin-/einduren, tarief en het jaartotaal gaan naar
-   het vaste ntfy-topic. Geen klanten, aankopen of koppelcode. */
-const WIDGET_TOPIC = "wu-widget-4e91c7a2b8d60f35";
+   Alleen datums, begin-/einduren, tarief en het jaartotaal gaan naar het
+   widget-kanaal. Dat kanaal hangt af van de koppelcode: het topic wordt
+   daaruit afgeleid en elk bericht is versleuteld en ondertekend (HMAC).
+   Zonder koppelcode gaat er niets naar buiten. Geen klanten, aankopen of
+   koppelcode in het bericht. */
+const WIDGET_SFX = "widget";
 const WIDGET_LAST_START_KEY = "werkuren-widget-last-start";
 const WIDGET_LAST_BODY_KEY = "werkuren-widget-last-body";
 let widgetTimer = null, widgetPending = false;
@@ -808,6 +811,7 @@ async function fetchMetTimeout(url, opties, ms) {
 
 async function publiceerWidgetNu(beacon) {
   if (!IS_PWA) { widgetPending = false; return; }   // geen oude Safari-kopie het topic laten overschrijven
+  if (!state.pair) { widgetPending = false; return; }   // widgetkanaal hangt af van de koppelcode
   try {
     const nu = new Date();
     const dag = iso(nu);
@@ -854,15 +858,18 @@ async function publiceerWidgetNu(beacon) {
     const vorige = widgetLastBody, vorigeStart = widgetLastStartInfo;
     widgetLastBody = handtekening;
     widgetLastStartInfo = { date: dag, start: startNu };
-    const body = JSON.stringify(Object.assign({ at: Date.now() }, payload));
     try {
+      // Zelfde versleuteling als de pc-sync, met een eigen afleiding voor de widget.
+      const sleutels = await derive(state.pair, WIDGET_SFX);
+      const body = b64(await seal(sleutels.kEnc, sleutels.kMac,
+        enc.encode(JSON.stringify(Object.assign({ at: Date.now() }, payload)))));
       if (beacon && navigator.sendBeacon) {
         // Bij sluiten/achtergronden mag iOS de fetch annuleren; beacon komt wél aan.
-        const ok = navigator.sendBeacon(NTFY + WIDGET_TOPIC,
+        const ok = navigator.sendBeacon(NTFY + sleutels.topic,
           new Blob([body], { type: "text/plain;charset=UTF-8" }));
         if (!ok) throw new Error("beacon geweigerd");   // wachtrij vol: niet als bezorgd markeren
       } else {
-        const antwoord = await fetchMetTimeout(NTFY + WIDGET_TOPIC, {
+        const antwoord = await fetchMetTimeout(NTFY + sleutels.topic, {
           method: "POST", body: body,
           headers: { "X-Title": "Werkuren widget" },
           keepalive: !!beacon
@@ -2784,6 +2791,7 @@ $("pairBtn").addEventListener("click", () => {
   if (c.length !== 24) { toast("Code heeft " + c.length + " tekens, het moeten er 24 zijn."); return; }
   if (!/^[A-HJKMNP-Z2-9]{24}$/.test(c)) { toast("De code bevat een ongeldig teken (geen 0, 1, O, I of L)."); return; }
   state.pair = c; state.fp = ""; state.dirty = true; saveState(); $("pairCode").value = "";
+  widgetLastBody = ""; publishStart();   // koppelcode veranderd: widget meteen naar het nieuwe kanaal
   derive(c).then(d => { state.fp = d.topic.slice(3, 9); saveState(); setPairStatus(); })
     .catch(() => { pullNote = "versleuteling niet beschikbaar (https nodig?)"; setPairStatus(); });
   setPairStatus(); trySend(true);
@@ -2881,7 +2889,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v68";
+const APP_VER = "v69";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
