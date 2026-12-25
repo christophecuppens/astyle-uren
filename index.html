@@ -2449,12 +2449,13 @@ function overzichtKolommen() {
     { label: "Aankopen", key: "aankopen", w: 280, links: true }
   ];
 }
+/* Collega-kaart: alleen uren en klanten. Geen aankopen en geen bedrag. */
 function weekPlaatje() {
   const o = weekOverzicht(), t = o.tot, we = addDays(weekStart, 6);
-  const som = [["Uren (" + t.dagen + " " + (t.dagen === 1 ? "dag" : "dagen") + ")", nl(t.h) + " u"], ["Loon", eur(t.loon)]];
-  if (t.aank) som.push(["Aankopen", eur(t.aank)]);
-  som.push(["Totaal", eur(t.loon + t.aank), true]);
-  return maakOverzichtPlaatje("Week " + weekNr(weekStart) + " · " + fmt(weekStart) + " t/m " + fmt(we), overzichtKolommen(), o.rijen, som);
+  const kol = overzichtKolommen().filter(k => k.key !== "aankopen");
+  kol[kol.length - 1].w = 600;   // klanten vullen de breedte die overblijft
+  const som = [["Totaal", nl(t.h) + " u", true]];
+  return maakOverzichtPlaatje("Week " + weekNr(weekStart) + " · " + fmt(weekStart) + " t/m " + fmt(we), kol, o.rijen, som);
 }
 function maandPlaatje(y, m) {
   const o = maandOverzicht(y, m), t = o.tot;
@@ -3027,7 +3028,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v70";
+const APP_VER = "v71";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
