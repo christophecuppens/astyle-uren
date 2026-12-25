@@ -1,4 +1,4 @@
-const CACHE = "werkuren-v80";
+const CACHE = "werkuren-v82";
 const FILES = ["./", "./index.html", "./afdruk.html", "./versie.json", "./formulier-afdruk.png", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png",
   "./splash/splash-1320x2868.png", "./splash/splash-1260x2736.png", "./splash/splash-1206x2622.png", "./splash/splash-1290x2796.png",
   "./splash/splash-1179x2556.png", "./splash/splash-1284x2778.png", "./splash/splash-1170x2532.png", "./splash/splash-1242x2688.png",
