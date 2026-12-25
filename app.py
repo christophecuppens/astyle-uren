@@ -305,8 +305,13 @@ def ntfy_open(blob_b64, k_enc, k_mac):
     return json.loads(out.decode("utf-8"))
 
 
+def _klant_tekst(k, veld, max_len):
+    return " ".join(str(k.get(veld, "") or "").split())[:max_len]
+
+
 def clean_klanten(raw):
-    """Adresboek van de telefoon: {sleutel: {"naam", "adres", "telefoon"}}.
+    """Adresboek van de telefoon: per klant naam, adres, postcode, plaats, telefoon,
+    e-mail, envelopnummer van de sleutel, notitie en favoriet.
 
     Ongeldige invoer wordt weggegooid; de telefoon is de baas over deze lijst.
     """
@@ -319,10 +324,19 @@ def clean_klanten(raw):
         sl = " ".join(str(sleutel or "").split()).lower()[:80]
         if not sl:
             continue
-        naam = " ".join(str(k.get("naam", "") or "").split())[:80]
-        adres = " ".join(str(k.get("adres", "") or "").split())[:200]
-        telefoon = " ".join(str(k.get("telefoon", "") or "").split())[:40]
-        uit[sl] = {"naam": naam or sl, "adres": adres, "telefoon": telefoon}
+        naam = _klant_tekst(k, "naam", 80)
+        notitie = str(k.get("notitie", "") or "").replace("\r\n", "\n").replace("\r", "\n").strip()[:500]
+        uit[sl] = {
+            "naam": naam or sl,
+            "adres": _klant_tekst(k, "adres", 200),
+            "postcode": _klant_tekst(k, "postcode", 20),
+            "plaats": _klant_tekst(k, "plaats", 80),
+            "telefoon": _klant_tekst(k, "telefoon", 40),
+            "email": _klant_tekst(k, "email", 120),
+            "envelop": _klant_tekst(k, "envelop", 20),
+            "notitie": notitie,
+            "favoriet": k.get("favoriet") is True,
+        }
     return uit
 
 
@@ -353,7 +367,7 @@ class WorkHoursApp:
                     pass
         self.root.configure(bg="#eef2f7")
         self.records = {}
-        self.klanten = {}          # adresboek van de telefoon: sleutel -> naam, adres, telefoon
+        self.klanten = {}          # adresboek van de telefoon: sleutel -> naam, adres, contact, sleutel en notitie
         self.vrij = {}             # datum (iso) -> soort vrije dag; alleen lokaal op de pc
         self.deleted = {}          # verwijdermarkeringen, ook naar de telefoon
         self.meta = {}             # dag -> eigen 'updated'-tijdstempel (tegen terugzetten van oude data)
@@ -1030,20 +1044,29 @@ class WorkHoursApp:
     # ------------------------------------------------------------------
     # Adresboek: namen, adressen en telefoonnummers van de telefoon
     # ------------------------------------------------------------------
+    @staticmethod
+    def _adres_volledig(k):
+        """Volledig adres: straat en nummer, postcode en gemeente."""
+        rest = " ".join(x for x in (k.get("postcode", ""), k.get("plaats", "")) if x)
+        return ", ".join(x for x in (k.get("adres", ""), rest) if x)
+
     def _adres_lijst(self):
-        """Alle klanten alfabetisch: het adresboek van de telefoon plus namen uit de uren."""
+        """Alle klanten alfabetisch, favorieten eerst: het adresboek van de telefoon plus namen uit de uren."""
         per = {}
         for naam in self._all_client_names():
             sleutel = self._schoon_naam(naam).lower()
             if sleutel:
-                per[sleutel] = {"sleutel": sleutel, "naam": naam, "adres": "", "telefoon": ""}
+                per[sleutel] = {"sleutel": sleutel, "naam": naam, "favoriet": False, "adres": "", "postcode": "",
+                                "plaats": "", "telefoon": "", "email": "", "envelop": "", "notitie": ""}
         for sleutel, k in getattr(self, "klanten", {}).items():
             e = per.get(sleutel)
             if e is None:
-                e = per[sleutel] = {"sleutel": sleutel, "naam": k.get("naam") or sleutel, "adres": "", "telefoon": ""}
-            e["adres"] = k.get("adres", "")
-            e["telefoon"] = k.get("telefoon", "")
-        return sorted(per.values(), key=lambda x: x["naam"].lower())
+                e = per[sleutel] = {"sleutel": sleutel, "naam": k.get("naam") or sleutel, "favoriet": False, "adres": "",
+                                    "postcode": "", "plaats": "", "telefoon": "", "email": "", "envelop": "", "notitie": ""}
+            for veld in ("adres", "postcode", "plaats", "telefoon", "email", "envelop", "notitie"):
+                e[veld] = k.get(veld, "")
+            e["favoriet"] = bool(k.get("favoriet"))
+        return sorted(per.values(), key=lambda x: (not x["favoriet"], x["naam"].lower()))
 
     def _open_address_book(self):
         venster = getattr(self, "_adres_win", None)
@@ -1076,10 +1099,10 @@ class WorkHoursApp:
 
         wrap = ttk.Frame(win, padding=(12, 0, 12, 10))
         wrap.pack(fill="both", expand=True)
-        kolommen = ("naam", "adres", "telefoon")
+        kolommen = ("naam", "adres", "telefoon", "sleutel")
         self._adres_tree = ttk.Treeview(wrap, columns=kolommen, show="headings", selectmode="browse")
-        koppen = {"naam": "Klant", "adres": "Adres", "telefoon": "Telefoon"}
-        breedtes = {"naam": 200, "adres": 320, "telefoon": 150}
+        koppen = {"naam": "Klant", "adres": "Adres", "telefoon": "Telefoon", "sleutel": "Sleutel (envelop)"}
+        breedtes = {"naam": 180, "adres": 260, "telefoon": 130, "sleutel": 120}
         for k in kolommen:
             self._adres_tree.heading(k, text=koppen[k])
             self._adres_tree.column(k, width=breedtes[k], anchor="w", stretch=(k == "adres"))
@@ -1110,11 +1133,17 @@ class WorkHoursApp:
             return
         for item in tree.get_children():
             tree.delete(item)
-        rijen = [k for k in self._adres_lijst()
-                 if not zoek or zoek in k["naam"].lower() or zoek in k["adres"].lower() or zoek in k["telefoon"].lower()]
-        for i, k in enumerate(rijen):
-            tree.insert("", "end", iid=str(i), values=(k["naam"], k["adres"], k["telefoon"]))
-        self._adres_shown = rijen
+        rijen = []
+        for k in self._adres_lijst():
+            plek = self._adres_volledig(k)
+            zoek_tekst = " ".join([k["naam"], plek, k["telefoon"], k["email"], k["envelop"], k["notitie"]]).lower()
+            if not zoek or zoek in zoek_tekst:
+                rijen.append((k, plek))
+        for i, (k, plek) in enumerate(rijen):
+            envelop = k["envelop"]
+            tree.insert("", "end", iid=str(i),
+                        values=(k["naam"], plek, k["telefoon"], ("nr. " + envelop) if envelop else ""))
+        self._adres_shown = [k for k, _ in rijen]
         aantal = len(rijen)
         tekst = f"{aantal} klant" + ("" if aantal == 1 else "en")
         if getattr(self, "klanten", None):
@@ -1152,10 +1181,11 @@ class WorkHoursApp:
         if not k:
             messagebox.showinfo("Adresboek", "Kies eerst een klant.")
             return
-        if not k.get("adres"):
+        plek = self._adres_volledig(k)
+        if not plek:
             messagebox.showinfo("Adresboek", f"Voor {k['naam']} is nog geen adres bekend.")
             return
-        webbrowser.open("https://www.google.com/maps/search/?api=1&query=" + urllib.parse.quote(k["adres"]))
+        webbrowser.open("https://www.google.com/maps/search/?api=1&query=" + urllib.parse.quote(plek))
 
     # ------------------------------------------------------------------
     # Klantenoverzicht en namen opschonen
