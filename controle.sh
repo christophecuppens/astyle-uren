@@ -2,7 +2,7 @@
 # Release-controle voor Astyle uren.
 # Gebruik: sh controle.sh
 # Kijkt of het versienummer overal gelijk is (repo, service-worker, telefoon-app,
-# Mac-app, zip) en of de live site dezelfde versie toont.
+# Mac-app, zip), of de pc-bron app.py klopt en of de live site dezelfde versie toont.
 cd "$(dirname "$0")" || exit 2
 fout=0
 ok()  { printf 'OK    %s\n' "$1"; }
@@ -21,6 +21,21 @@ if [ "$SW" = "$V" ]; then ok "sw.js cache: werkuren-$SW"; else mis "sw.js cache 
 
 APP=$(sed -n 's/^const APP_VER = "\(v[0-9][0-9]*\)";.*/\1/p' index.html | head -n 1)
 if [ "$APP" = "$V" ]; then ok "index.html APP_VER: $APP"; else mis "index.html APP_VER is $APP, verwacht $V"; fi
+
+if [ -f app.py ]; then
+  if python3 -c 'import ast; ast.parse(open("app.py", encoding="utf-8").read())' 2>/dev/null; then
+    ok "app.py: syntax in orde"
+  else
+    mis "app.py: syntaxfout"
+  fi
+  if [ -f mac/astyle-main/app.py ]; then
+    if cmp -s app.py mac/astyle-main/app.py; then ok "mac/astyle-main/app.py: gelijk aan app.py"; else mis "mac/astyle-main/app.py wijkt af van app.py"; fi
+  else
+    let_op "mac/astyle-main/app.py niet aanwezig; kopie in de zip niet gecontroleerd."
+  fi
+else
+  mis "app.py ontbreekt"
+fi
 
 ONTBREEKT=""
 for f in $(sed -n '/^const FILES = \[/,/^\];/p' sw.js | grep -o '"\./[^"]*"' | tr -d '"' | sed 's|^\./||'); do
