@@ -537,8 +537,9 @@
       <p id="backupInfo" style="margin:4px 0 10px">Nog geen automatische back-up.</p>
       <div class="btns">
         <button class="primary" id="backupRestore" disabled>Nieuwste back-up herstellen</button>
+        <button id="backupFile" disabled>Bewaar back-up als bestand</button>
       </div>
-      <p class="hint" style="margin-top:8px">De app bewaart elke week een kopie van je uren in de app. De nieuwste 6 kopieën blijven staan. Wil je ook een bestand buiten de telefoon, gebruik dan &ldquo;Naar pc sturen&rdquo;.</p>
+      <p class="hint" style="margin-top:8px">De app bewaart elke week een kopie van je uren in de app. De nieuwste 6 kopieën blijven staan. Tik op &ldquo;Bewaar back-up als bestand&rdquo; om de nieuwste kopie ook als bestand op je telefoon te zetten. Dat bestand kun je later terugzetten met &ldquo;Herstelbestand kiezen&hellip;&rdquo;.</p>
     </div>
     <div class="sync blk">
       <h2>Koppelen met de pc</h2>
@@ -784,7 +785,7 @@ function maakAutoBackup() {
   } catch (e) {}
 }
 function toonBackupInfo() {
-  const el = $("backupInfo"), knop = $("backupRestore");
+  const el = $("backupInfo"), knop = $("backupRestore"), bestand = $("backupFile");
   if (!el) return;
   const b = leesBackups();
   const laatste = b.items.length ? b.items[b.items.length - 1].at : "";
@@ -792,6 +793,43 @@ function toonBackupInfo() {
     ? "Laatste automatische back-up: " + new Date(laatste).toLocaleString("nl-BE") + " (" + b.items.length + " bewaard)."
     : "Nog geen automatische back-up.";
   if (knop) knop.disabled = !b.items.length;
+  if (bestand) bestand.disabled = !b.items.length;
+}
+function backupData() {
+  return { records: state.records, deleted: state.deleted, vrij: state.vrij, rate: state.rate,
+    rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections };
+}
+function pasBackupToe(d) {
+  state.records = cleanRecords(d.records); state.deleted = cleanDeleted(d.deleted); state.vrij = cleanVrij(d.vrij);
+  state.deposits = cleanDeposits(d.deposits); state.corrections = cleanCorrections(d.corrections);
+  if (Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000) state.rate = d.rate;
+  state.rateHistory = cleanRateHistory(d.rateHistory);
+}
+/* Nieuwste automatische back-up als bestand op de telefoon zetten. iOS laat een
+   download alleen toe na een tik; daarom een knop en geen stille download. */
+async function bewaarBackupBestand() {
+  const b = leesBackups();
+  if (!b.items.length) { toast("Er is nog geen back-up."); return; }
+  const snap = b.items[b.items.length - 1];
+  let d;
+  try { d = JSON.parse(snap.data); } catch (e) { toast("De back-up is beschadigd."); return; }
+  const json = JSON.stringify({ format: "werkuren-telefoon-backup", version: 1, exported: snap.at, ...d }, null, 2);
+  const naam = "werkuren-backup-" + iso(new Date(snap.at)) + ".json";
+  const file = new File([json], naam, { type: "application/json" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: naam });
+      toast("Back-up bewaard: " + naam);
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") return;
+  }
+  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = naam; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast("Back-up bewaard: " + naam);
 }
 function herstelBackup() {
   const b = leesBackups();
@@ -802,12 +840,8 @@ function herstelBackup() {
   let d;
   try { d = JSON.parse(snap.data); } catch (e) { toast("De back-up is beschadigd."); return; }
   flush();
-  const vorige = JSON.stringify({ records: state.records, deleted: state.deleted, vrij: state.vrij, rate: state.rate,
-    rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections });
-  state.records = cleanRecords(d.records); state.deleted = cleanDeleted(d.deleted); state.vrij = cleanVrij(d.vrij);
-  state.deposits = cleanDeposits(d.deposits); state.corrections = cleanCorrections(d.corrections);
-  if (Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000) state.rate = d.rate;
-  state.rateHistory = cleanRateHistory(d.rateHistory);
+  const vorige = JSON.stringify(backupData());
+  pasBackupToe(d);
   markDirty(); saveState(); render();
   toast("Back-up van " + wanneer + " hersteld.", "Ongedaan maken", () => {
     try { Object.assign(state, JSON.parse(vorige)); } catch (e) {}
@@ -2599,6 +2633,19 @@ $("restoreFile").addEventListener("change", async e => {
   try {
     flush();
     const d = JSON.parse(await f.text());
+    if (d && d.format === "werkuren-telefoon-backup") {
+      if (!d.records || typeof d.records !== "object" || Array.isArray(d.records)) throw 0;
+      const wanneer = d.exported ? new Date(d.exported).toLocaleString("nl-BE") : "onbekend";
+      if (!confirm("Back-up van " + wanneer + " herstellen? De huidige gegevens worden vervangen.")) return;
+      const vorige = JSON.stringify(backupData());
+      pasBackupToe(d);
+      markDirty(); saveState(); render();
+      toast("Back-up van " + wanneer + " hersteld.", "Ongedaan maken", () => {
+        try { Object.assign(state, JSON.parse(vorige)); } catch (e) {}
+        markDirty(); saveState(); render();
+      }, 9000);
+      return;
+    }
     if (d.format !== "werkuren-pc" || !d.records || typeof d.records !== "object" || Array.isArray(d.records)) throw 0;
     // Eerst alles valideren in een tijdelijk object; pas daarna de state aan.
     // cleanRecords() gooit ongeldige datums en vreemde clients/purchases eruit.
@@ -3028,7 +3075,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v71";
+const APP_VER = "v72";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
@@ -3092,6 +3139,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && !nieuwsteVersie) controleerUpdate(false);
 });
 $("backupRestore").addEventListener("click", herstelBackup);
+$("backupFile").addEventListener("click", bewaarBackupBestand);
 $("syncNow").addEventListener("click", syncNu);
 $("appVer").textContent = APP_VER;
 $("verNow").textContent = APP_VER;
