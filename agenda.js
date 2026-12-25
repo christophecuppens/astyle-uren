@@ -1,11 +1,12 @@
-var ASTYLE_AGENDA_VERSION = 4;
-var ASTYLE_AGENDA_DATUM = "29 nov 2026";
+var ASTYLE_AGENDA_VERSION = 5;
+var ASTYLE_AGENDA_DATUM = "25 dec 2026";
 
 var p = args.queryParameters || {};
 var datum = String(p.date || "");
 var startTekst = String(p.start || "");
 var eindTekst = String(p.end || "");
 var klantenString = String(p.clients || "");
+var plaatsenString = String(p.places || "");
 
 function trim(s) {
   s = String(s || "");
@@ -77,18 +78,25 @@ async function main() {
   }
 
   var klanten = [];
+  var plaatsen = [];
+  var plaatsDelen = plaatsenString.length ? plaatsenString.split("|") : [];
   if (klantenString.length) {
     var delen = klantenString.split("|");
     for (var i = 0; i < delen.length; i++) {
       var naam = trim(delen[i]);
-      if (naam.length) { klanten.push(naam); }
+      if (naam.length) { klanten.push(naam); plaatsen.push(trim(plaatsDelen[i] || "")); }
     }
   }
+  // Het eerste bekende adres wordt de locatie van de afspraak; alle adressen staan ook in de notities.
+  var locatie = "";
+  for (var a = 0; a < plaatsen.length; a++) { if (plaatsen[a].length) { locatie = plaatsen[a]; break; } }
 
   var marker = "[astyle " + datum + "]";
   var regels = [marker, "Begin: " + startTekst, "Eind: " + eindTekst, "Klanten:"];
   if (klanten.length) {
-    for (var n = 0; n < klanten.length; n++) { regels.push("- " + klanten[n]); }
+    for (var n = 0; n < klanten.length; n++) {
+      regels.push("- " + klanten[n] + (plaatsen[n] ? " \u2014 " + plaatsen[n] : ""));
+    }
   } else {
     regels.push("- (geen)");
   }
@@ -108,6 +116,7 @@ async function main() {
   ev.startDate = begin;
   ev.endDate = einde;
   ev.notes = notities;
+  ev.location = locatie;
   try { if (kal.supportsAvailability("busy")) { ev.availability = "busy"; } } catch (e2) { }
   ev.save();
 

@@ -359,6 +359,16 @@
   .slist button .av{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--navy-2);color:var(--navy);font-size:12px;font-weight:700;margin-right:8px}
   .slist button .dn,.slist button .dl{min-width:0;overflow-wrap:anywhere}
   .slist button .nm{color:var(--muted);font-size:13px;margin-left:auto;padding-left:8px;text-align:right}
+  .slist .crow{display:flex;gap:6px;align-items:stretch;margin-bottom:6px}
+  .slist .crow>button:first-child{flex:1;min-width:0;margin-bottom:0}
+  .slist .crow .adrbtn{flex:none;width:44px;padding:0;font-size:17px;margin-bottom:0}
+  .slist button .txt{min-width:0;display:flex;flex-direction:column}
+  .slist button .adr{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+  .slist .crow{display:flex;gap:6px;align-items:stretch;margin-bottom:6px}
+  .slist .crow>button:first-child{flex:1;min-width:0;margin-bottom:0}
+  .slist .crow .adrbtn{flex:none;width:44px;padding:0;font-size:17px;margin-bottom:0}
+  .slist button .txt{min-width:0;display:flex;flex-direction:column}
+  .slist button .adr{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
   @media (prefers-color-scheme: dark){.slist button .av{background:#22364d;color:#dbeafe}}
   .heat summary{font-size:15px;font-weight:700;cursor:pointer}
   .heatwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:10px;padding-bottom:6px}
@@ -623,7 +633,7 @@ const WEBAPP_OPEN_URL = "webapp://christophecuppens.github.io/astyle-uren/";
 const FROM_WIDGET = new URLSearchParams(location.search).get("fromWidget") === "1";
 
 /* ---------- opslag ---------- */
-let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, pcVer: "", pcWeek: null };
+let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, adressen: {}, pcVer: "", pcWeek: null };
 
 /* ---------- opslag valideren: geen enkele consument mag op vuile data crashen ---------- */
 function validDayKey(k) {
@@ -720,6 +730,18 @@ function cleanVrij(raw) {
   if (raw && typeof raw === "object" && !Array.isArray(raw)) Object.keys(raw).forEach(k => { if (validDayKey(k) && raw[k]) out[k] = true; });
   return out;
 }
+/* Adres per klant (alleen op de telefoon, voor de agenda-afspraak). Sleutel is de
+   klantnaam in kleine letters, zodat "Jan" en "jan " hetzelfde adres delen. */
+function adresSleutel(naam) { return schoonNaam(naam).toLowerCase().replace(/\s+/g, " ").trim(); }
+function cleanAdressen(raw) {
+  const out = {};
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) Object.keys(raw).forEach(k => {
+    const sleutel = adresSleutel(k), adres = typeof raw[k] === "string" ? raw[k].replace(/\s+/g, " ").trim().slice(0, 200) : "";
+    if (sleutel && adres) out[sleutel] = adres;
+  });
+  return out;
+}
+function adresVoor(naam) { return state.adressen[adresSleutel(naam)] || ""; }
 /* Weekminuten van de pc (per dag, uit de laatste pc-snapshot) voor de vergelijking
    in de weekcontrole. Alleen geldige datums en minuten tussen 0 en 24 uur. */
 function cleanPcWeek(raw) {
@@ -746,6 +768,7 @@ function loadState() {
       state.pcVer = typeof p.pcVer === "string" ? p.pcVer : ""; state.pcWeek = cleanPcWeek(p.pcWeek);
       state.rate = Number.isFinite(p.rate) && p.rate >= 0 && p.rate <= 100000 ? p.rate : 13;
       state.rateHistory = cleanRateHistory(p.rateHistory);
+      state.adressen = cleanAdressen(p.adressen);
       state.lastExport = p.lastExport || null;
     }
   } catch (e) {
@@ -776,7 +799,7 @@ function maakAutoBackup() {
     const b = leesBackups(), nu = Date.now(), vorige = Date.parse(b.last || "") || 0;
     if (b.items.length && nu - vorige < BACKUP_WEEK_MS) return;
     const data = JSON.stringify({ records: state.records, deleted: state.deleted, vrij: state.vrij, rate: state.rate,
-      rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections });
+      rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen });
     if (!data || data.length > 1000000) return;          // niet meer dan de opslag aankan (tekens kosten 2 bytes)
     b.items.push({ at: new Date(nu).toISOString(), data: data });
     while (b.items.length > BACKUP_MAX) b.items.shift();
@@ -797,13 +820,14 @@ function toonBackupInfo() {
 }
 function backupData() {
   return { records: state.records, deleted: state.deleted, vrij: state.vrij, rate: state.rate,
-    rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections };
+    rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen };
 }
 function pasBackupToe(d) {
   state.records = cleanRecords(d.records); state.deleted = cleanDeleted(d.deleted); state.vrij = cleanVrij(d.vrij);
   state.deposits = cleanDeposits(d.deposits); state.corrections = cleanCorrections(d.corrections);
   if (Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000) state.rate = d.rate;
   state.rateHistory = cleanRateHistory(d.rateHistory);
+  if (d.adressen) state.adressen = cleanAdressen(d.adressen);   // oude back-ups hebben nog geen adressen
 }
 /* Nieuwste automatische back-up als bestand op de telefoon zetten. iOS laat een
    download alleen toe na een tik; daarom een knop en geen stille download. */
@@ -1594,7 +1618,8 @@ function buildEditor(key, rec) {
     // Vanuit de home-screen-app werkt de universal link niet betrouwbaar:
     // die eindigde op de Scriptable-website. Het eigen scriptable://-scheme
     // start het script wél direct (bevestigd door Scriptable-documentatie).
-    const args = new URLSearchParams({ scriptName: "agenda", date: r.key, start: start, end: end, clients: klanten.join("|") });
+    const adressen = klanten.map(n => adresVoor(n));
+    const args = new URLSearchParams({ scriptName: "agenda", date: r.key, start: start, end: end, clients: klanten.join("|"), places: adressen.join("|") });
     const link = document.createElement("a");
     link.href = "scriptable:///run?" + args.toString();
     link.style.display = "none";
@@ -1886,7 +1911,24 @@ function toonKlanten(box) {
     sp.textContent = r.dagen + (r.dagen === 1 ? " dag" : " dagen") + " · laatst " + fmt(d);
     b.appendChild(sp);
     b.addEventListener("click", () => { $("clientSearch").value = r.naam; toonWisKnop(); searchClient(); });
-    box.appendChild(b);
+    // Adres per klant: potloodknop naast de rij. Het adres gaat alleen mee in de agenda-afspraak.
+    const tekst = document.createElement("span"); tekst.className = "txt";
+    tekst.appendChild(dn);
+    const adres = adresVoor(r.naam);
+    if (adres) { const al = document.createElement("span"); al.className = "adr"; al.textContent = adres; tekst.appendChild(al); }
+    b.insertBefore(tekst, sp);
+    const pen = document.createElement("button"); pen.type = "button"; pen.className = "adrbtn"; pen.textContent = "\u270E";
+    pen.title = "Adres instellen"; pen.setAttribute("aria-label", "Adres instellen voor " + r.naam);
+    pen.addEventListener("click", () => {
+      const nieuw = prompt("Adres voor " + r.naam + " (leeg = wissen):", adresVoor(r.naam));
+      if (nieuw === null) return;
+      const a = nieuw.replace(/\s+/g, " ").trim().slice(0, 200), sl = adresSleutel(r.naam);
+      if (a) state.adressen[sl] = a; else delete state.adressen[sl];
+      saveState(); searchClient();
+      toast(a ? "Adres bewaard voor " + r.naam + "." : "Adres gewist voor " + r.naam + ".");
+    });
+    const rij = document.createElement("div"); rij.className = "crow"; rij.appendChild(b); rij.appendChild(pen);
+    box.appendChild(rij);
   });
 }
 function winkelNamen(rec) {
@@ -3075,7 +3117,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v73";
+const APP_VER = "v74";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
