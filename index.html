@@ -402,6 +402,8 @@
   .kimport{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
   .kimport[hidden]{display:none}
   .kimport p{margin:0 0 8px;font-size:14px}
+  .kimport ol{margin:0 0 8px;padding-left:20px;font-size:14px}
+  .kimport li{margin:2px 0}
   .kimport .row2{flex-direction:column;align-items:stretch;gap:8px}
   .kimport .row2 button{flex:none}
   .kform .kcheck{display:flex;align-items:center;gap:8px;font-size:15px}
@@ -569,6 +571,18 @@
     <button type="button" id="klantNieuw" class="today-btn">Klant toevoegen</button>
     <button type="button" id="klantImport" class="today-btn">Contacten importeren&hellip;</button>
     <input type="file" id="klantImportFile" accept=".vcf,text/vcard,text/x-vcard,text/directory" hidden>
+    <div class="kimport" id="klantImportUitleg" hidden>
+      <p>De app kan je iPhone-contacten niet zelf openen. Maak eerst een contactenbestand (.vcf):</p>
+      <ol>
+        <li>Open <b>Contacten</b> en kies de contacten (of alle contacten).</li>
+        <li>Tik op <b>Delen</b> en kies <b>Bewaar in Bestanden</b>.</li>
+        <li>Tik hieronder op <b>Kies bestand</b> en kies dat bestand.</li>
+      </ol>
+      <div class="row2">
+        <button type="button" id="klantImportKies" class="primary">Kies bestand</button>
+        <button type="button" id="klantImportStop">Annuleren</button>
+      </div>
+    </div>
     <div class="kimport" id="klantImportBox" hidden>
       <p id="klantImportTekst"></p>
       <div class="row2">
@@ -2431,6 +2445,7 @@ function sluitImport() {
   importNieuwe = null;
   $("klantImportBox").hidden = true;
   $("klantImportTekst").textContent = "";
+  $("klantImportUitleg").hidden = true;
 }
 function klantImportVraag(res, keuze) {
   const nieuw = keuze.nieuw.length;
@@ -2440,11 +2455,21 @@ function klantImportVraag(res, keuze) {
   if (res.zonderNaam) delen.push(res.zonderNaam + (res.zonderNaam === 1 ? " contact zonder naam overgeslagen." : " contacten zonder naam overgeslagen."));
   $("klantImportTekst").textContent = delen.join(" ");
   $("klantImportJa").textContent = nieuw === 1 ? "Voeg 1 nieuwe klant toe" : "Voeg " + nieuw + " nieuwe klanten toe";
+  $("klantImportUitleg").hidden = true;
   $("klantImportBox").hidden = false;
   $("klantenCard").open = true;
   if ($("klantImportBox").scrollIntoView) $("klantImportBox").scrollIntoView({ block: "nearest" });
 }
-$("klantImport").addEventListener("click", () => { $("klantImportFile").click(); });
+/* Eerst uitleg hoe je het bestand op de iPhone maakt; de knop Kies bestand opent dan de bestandskiezer. */
+$("klantImport").addEventListener("click", () => {
+  if (!$("klantImportUitleg").hidden) { $("klantImportFile").click(); return; }
+  sluitKlantForm();
+  sluitImport();
+  $("klantImportUitleg").hidden = false;
+  if ($("klantImportUitleg").scrollIntoView) $("klantImportUitleg").scrollIntoView({ block: "nearest" });
+});
+$("klantImportKies").addEventListener("click", () => { $("klantImportFile").click(); });
+$("klantImportStop").addEventListener("click", () => { $("klantImportUitleg").hidden = true; });
 $("klantImportFile").addEventListener("change", () => {
   const file = $("klantImportFile").files && $("klantImportFile").files[0];
   $("klantImportFile").value = "";
@@ -3623,7 +3648,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v80";
+const APP_VER = "v81";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
