@@ -370,44 +370,6 @@
   .slist button .txt{min-width:0;display:flex;flex-direction:column}
   .slist button .adr{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
   @media (prefers-color-scheme: dark){.slist button .av{background:#22364d;color:#dbeafe}}
-  /* Adresboek: klantkaarten met adres, telefoon en een kaartknop. */
-  .klist{margin-top:4px}
-  .krow{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--card)}
-  .krow .khead{display:flex;gap:8px;align-items:flex-start}
-  .krow .av{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--navy-2);color:var(--navy);font-size:12px;font-weight:700;margin-top:1px}
-  @media (prefers-color-scheme: dark){.krow .av{background:#22364d;color:#dbeafe}}
-  .krow .ktxt{min-width:0;display:flex;flex-direction:column;gap:2px}
-  .krow .knaam{font-weight:700;overflow-wrap:anywhere}
-  .krow .kadres{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
-  .krow .ktel{font-size:13px;color:var(--navy);text-decoration:none;overflow-wrap:anywhere}
-  @media (prefers-color-scheme: dark){.krow .ktel{color:#9cc3f5}}
-  .krow .kbtns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-  .krow .kbtn{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:6px 12px;font-size:13px;text-decoration:none;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
-  .krow a.kbtn.primary{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}
-  @media (prefers-color-scheme: dark){.krow a.kbtn.primary{background:#2c5a94;border-color:#2c5a94}}
-  .kform{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-  .kform[hidden]{display:none}
-  .krow .kmail{font-size:13px;color:var(--navy);text-decoration:none;overflow-wrap:anywhere}
-  @media (prefers-color-scheme: dark){.krow .kmail{color:#9cc3f5}}
-  .krow .kkey{display:inline-block;align-self:flex-start;margin-top:3px;padding:1px 7px;border-radius:8px;font-size:12px;font-weight:700;
-    color:#17365d;background:#fef3c7;border:1px solid #fcd34d}
-  @media (prefers-color-scheme: dark){.krow .kkey{color:#fde68a;background:#3b2f12;border-color:#6b551f}}
-  .krow .knote{font-size:13px;color:var(--muted);font-style:italic;overflow-wrap:anywhere;white-space:pre-wrap}
-  .krow .kstel{flex:none;margin-left:auto;width:36px;height:36px;min-height:0;padding:0;border:1px solid var(--line);border-radius:10px;
-    background:var(--bg);color:var(--muted);font-size:18px;line-height:1}
-  .krow .kstel[aria-pressed="true"]{color:#b45309;background:#fef3c7;border-color:#fcd34d}
-  @media (prefers-color-scheme: dark){.krow .kstel[aria-pressed="true"]{color:#fde68a;background:#3b2f12;border-color:#6b551f}}
-  .kin{margin-top:8px}
-  .kform textarea{min-height:64px}
-  .kimport{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
-  .kimport[hidden]{display:none}
-  .kimport p{margin:0 0 8px;font-size:14px}
-  .kimport ol{margin:0 0 8px;padding-left:20px;font-size:14px}
-  .kimport li{margin:2px 0}
-  .kimport .row2{flex-direction:column;align-items:stretch;gap:8px}
-  .kimport .row2 button{flex:none}
-  .kform .kcheck{display:flex;align-items:center;gap:8px;font-size:15px}
-  .kform .kcheck input{flex:none;width:22px;height:22px;min-height:0;padding:0}
   .heat summary{font-size:15px;font-weight:700;cursor:pointer}
   .heatwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:10px;padding-bottom:6px}
   .heatbtn{width:100%;margin-top:8px}
@@ -561,55 +523,6 @@
     <div class="slist" id="searchList"></div>
   </div>
 
-  <details class="card acc" id="klantenCard">
-    <summary>Adresboek</summary>
-    <div class="sbox kin">
-      <input id="klantZoek" type="search" placeholder="Zoek op naam, adres, telefoon of sleutel" autocomplete="off" autocapitalize="none" enterkeyhint="search" aria-label="Zoeken in het adresboek">
-      <button type="button" id="klantZoekWis" aria-label="Zoeken wissen" hidden>&#10005;</button>
-    </div>
-    <div class="klist" id="klantLijst"></div>
-    <button type="button" id="klantNieuw" class="today-btn">Klant toevoegen</button>
-    <button type="button" id="klantImport" class="today-btn">Contacten importeren&hellip;</button>
-    <input type="file" id="klantImportFile" accept=".vcf,text/vcard,text/x-vcard,text/directory" hidden>
-    <div class="kimport" id="klantImportUitleg" hidden>
-      <p>De app kan je iPhone-contacten niet zelf openen. Maak eerst een contactenbestand (.vcf):</p>
-      <ol>
-        <li>Open <b>Contacten</b> en kies de contacten (of alle contacten).</li>
-        <li>Tik op <b>Delen</b> en kies <b>Bewaar in Bestanden</b>.</li>
-        <li>Tik hieronder op <b>Kies bestand</b> en kies dat bestand.</li>
-      </ol>
-      <div class="row2">
-        <button type="button" id="klantImportKies" class="primary">Kies bestand</button>
-        <button type="button" id="klantImportStop">Annuleren</button>
-      </div>
-    </div>
-    <div class="kimport" id="klantImportBox" hidden>
-      <p id="klantImportTekst"></p>
-      <div class="row2">
-        <button type="button" id="klantImportJa" class="primary">Toevoegen</button>
-        <button type="button" id="klantImportNee">Annuleren</button>
-      </div>
-    </div>
-    <div class="kform" id="klantForm" hidden>
-      <input id="kfNaam" placeholder="Naam" autocomplete="off" autocapitalize="words" maxlength="80" aria-label="Naam">
-      <input id="kfAdres" placeholder="Straat en nummer" autocomplete="off" autocapitalize="words" maxlength="200" aria-label="Straat en nummer">
-      <div class="row2">
-        <input id="kfPostcode" placeholder="Postcode" autocomplete="off" autocapitalize="characters" maxlength="20" aria-label="Postcode">
-        <input id="kfPlaats" placeholder="Gemeente" autocomplete="off" autocapitalize="words" maxlength="80" aria-label="Gemeente">
-      </div>
-      <input id="kfTel" type="tel" inputmode="tel" placeholder="Telefoon (bv. 0470 12 34 56)" autocomplete="off" maxlength="40" aria-label="Telefoonnummer">
-      <input id="kfEmail" type="email" inputmode="email" placeholder="E-mail" autocomplete="off" autocapitalize="none" maxlength="120" aria-label="E-mailadres">
-      <input id="kfEnv" placeholder="Sleutel: nr. van de envelop (bv. 12)" autocomplete="off" autocapitalize="characters" maxlength="20" aria-label="Nummer van de envelop met de sleutel">
-      <textarea id="kfNotitie" placeholder="Notitie (bv. waar de sleutel ligt)" maxlength="500" aria-label="Notitie"></textarea>
-      <label class="kcheck" for="kfFav"><input type="checkbox" id="kfFav"> Favoriet (bovenaan)</label>
-      <div class="row2">
-        <button type="button" id="kfSave" class="primary">Bewaren</button>
-        <button type="button" id="kfCancel">Annuleren</button>
-      </div>
-      <button type="button" id="kfDel" class="link" hidden>Klant verwijderen</button>
-    </div>
-  </details>
-
   <details class="card acc">
     <summary>Sync en back-up</summary>
     <div class="sync blk">
@@ -720,7 +633,7 @@ const WEBAPP_OPEN_URL = "webapp://christophecuppens.github.io/astyle-uren/";
 const FROM_WIDGET = new URLSearchParams(location.search).get("fromWidget") === "1";
 
 /* ---------- opslag ---------- */
-let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, klanten: {}, pcVer: "", pcWeek: null };
+let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, adressen: {}, pcVer: "", pcWeek: null };
 
 /* ---------- opslag valideren: geen enkele consument mag op vuile data crashen ---------- */
 function validDayKey(k) {
@@ -817,70 +730,18 @@ function cleanVrij(raw) {
   if (raw && typeof raw === "object" && !Array.isArray(raw)) Object.keys(raw).forEach(k => { if (validDayKey(k) && raw[k]) out[k] = true; });
   return out;
 }
-/* Klantenboek (alleen op de telefoon): naam, adres, contact, sleutel en notitie per klant.
-   Sleutel van de lijst is de klantnaam in kleine letters, zodat "Jan" en "jan " dezelfde klant zijn.
-   "envelop" is het nummer van de envelop met de huissleutel; elke klant heeft zijn eigen nummer. */
+/* Adres per klant (alleen op de telefoon, voor de agenda-afspraak). Sleutel is de
+   klantnaam in kleine letters, zodat "Jan" en "jan " hetzelfde adres delen. */
 function adresSleutel(naam) { return schoonNaam(naam).toLowerCase().replace(/\s+/g, " ").trim(); }
-function schoonTekst(v, max) { return typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : ""; }
-function schoonNotitie(v) { return typeof v === "string" ? v.replace(/\r\n?/g, "\n").trim().slice(0, 500) : ""; }
-function legeKlant(naam) {
-  return { naam: naam || "", adres: "", postcode: "", plaats: "", telefoon: "", email: "", envelop: "", notitie: "", favoriet: false };
-}
-function cleanKlant(v, naamTerugval) {
-  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
-  const naam = schoonTekst(v.naam, 80) || schoonTekst(naamTerugval, 80);
-  if (!naam) return null;
-  return {
-    naam: naam, adres: schoonTekst(v.adres, 200), postcode: schoonTekst(v.postcode, 20), plaats: schoonTekst(v.plaats, 80),
-    telefoon: schoonTekst(v.telefoon, 40), email: schoonTekst(v.email, 120), envelop: schoonTekst(v.envelop, 20),
-    notitie: schoonNotitie(v.notitie), favoriet: v.favoriet === true
-  };
-}
-function cleanKlanten(raw) {
+function cleanAdressen(raw) {
   const out = {};
   if (raw && typeof raw === "object" && !Array.isArray(raw)) Object.keys(raw).forEach(k => {
-    const kk = cleanKlant(raw[k], k);
-    if (!kk) return;
-    const sleutel = adresSleutel(kk.naam);
-    if (sleutel) out[sleutel] = kk;
+    const sleutel = adresSleutel(k), adres = typeof raw[k] === "string" ? raw[k].replace(/\s+/g, " ").trim().slice(0, 200) : "";
+    if (sleutel && adres) out[sleutel] = adres;
   });
   return out;
 }
-/* Oude opslag en back-ups hadden alleen een adres per klant. Zet dat om naar het klantenboek. */
-function klantenUitAdressen(raw) {
-  const out = {};
-  if (raw && typeof raw === "object" && !Array.isArray(raw)) Object.keys(raw).forEach(k => {
-    const sleutel = adresSleutel(k), adres = schoonTekst(raw[k], 200);
-    if (sleutel && adres) out[sleutel] = cleanKlant({ naam: String(k).trim().slice(0, 80) || sleutel, adres: adres });
-  });
-  return out;
-}
-function laadKlanten(klantenRaw, adressenRaw) {
-  const out = cleanKlanten(klantenRaw);
-  const oud = klantenUitAdressen(adressenRaw);
-  Object.keys(oud).forEach(sl => {
-    if (out[sl]) { if (!out[sl].adres) out[sl].adres = oud[sl].adres; }
-    else out[sl] = oud[sl];
-  });
-  return out;
-}
-function klantVoor(naam) { return state.klanten[adresSleutel(naam)] || null; }
-/* Volledig adres: straat en nummer, postcode en gemeente. */
-function klantAdres(k) {
-  if (!k) return "";
-  const rest = [k.postcode, k.plaats].filter(Boolean).join(" ");
-  return [k.adres, rest].filter(Boolean).join(", ");
-}
-function adresVoor(naam) { return klantAdres(klantVoor(naam)); }
-/* Adresboek van de pc overnemen als de telefoon er zelf geen heeft (bv. na herinstallatie). */
-function herstelKlantenVanPc(raw) {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
-  if (Object.keys(state.klanten).length) return false;
-  const nk = cleanKlanten(raw);
-  if (!Object.keys(nk).length) return false;
-  state.klanten = nk;
-  return true;
-}
+function adresVoor(naam) { return state.adressen[adresSleutel(naam)] || ""; }
 /* Weekminuten van de pc (per dag, uit de laatste pc-snapshot) voor de vergelijking
    in de weekcontrole. Alleen geldige datums en minuten tussen 0 en 24 uur. */
 function cleanPcWeek(raw) {
@@ -907,7 +768,7 @@ function loadState() {
       state.pcVer = typeof p.pcVer === "string" ? p.pcVer : ""; state.pcWeek = cleanPcWeek(p.pcWeek);
       state.rate = Number.isFinite(p.rate) && p.rate >= 0 && p.rate <= 100000 ? p.rate : 13;
       state.rateHistory = cleanRateHistory(p.rateHistory);
-      state.klanten = laadKlanten(p.klanten, p.adressen);
+      state.adressen = cleanAdressen(p.adressen);
       state.lastExport = p.lastExport || null;
     }
   } catch (e) {
@@ -918,6 +779,27 @@ function loadState() {
 function saveState() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); maakAutoBackup(); publishStart(); return true; }
   catch (e) { toast("Opslaan mislukt. Is de opslag vol of geblokkeerd?"); return false; }
+}
+/* Het adresboek (v76 t/m v81) is weer weg. Wis de klanten die nog in de opslag en in oude back-ups staan. */
+function wisAdresboekUitOpslag() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && typeof p === "object" && "klanten" in p) { delete p.klanten; localStorage.setItem(STORE_KEY, JSON.stringify(p)); }
+    }
+  } catch (e) {}
+  try {
+    const b = leesBackups();
+    let veranderd = false;
+    b.items.forEach(item => {
+      try {
+        const d = JSON.parse(item.data);
+        if (d && typeof d === "object" && "klanten" in d) { delete d.klanten; item.data = JSON.stringify(d); veranderd = true; }
+      } catch (e) {}
+    });
+    if (veranderd) bewaarBackups(b);
+  } catch (e) {}
 }
 
 /* ---------- automatische back-up: elke week een kopie in de app ---------- */
@@ -938,7 +820,7 @@ function maakAutoBackup() {
     const b = leesBackups(), nu = Date.now(), vorige = Date.parse(b.last || "") || 0;
     if (b.items.length && nu - vorige < BACKUP_WEEK_MS) return;
     const data = JSON.stringify({ records: state.records, deleted: state.deleted, vrij: state.vrij, rate: state.rate,
-      rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, klanten: state.klanten });
+      rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen });
     if (!data || data.length > 1000000) return;          // niet meer dan de opslag aankan (tekens kosten 2 bytes)
     b.items.push({ at: new Date(nu).toISOString(), data: data });
     while (b.items.length > BACKUP_MAX) b.items.shift();
@@ -959,14 +841,14 @@ function toonBackupInfo() {
 }
 function backupData() {
   return { records: state.records, deleted: state.deleted, vrij: state.vrij, rate: state.rate,
-    rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, klanten: state.klanten };
+    rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen };
 }
 function pasBackupToe(d) {
   state.records = cleanRecords(d.records); state.deleted = cleanDeleted(d.deleted); state.vrij = cleanVrij(d.vrij);
   state.deposits = cleanDeposits(d.deposits); state.corrections = cleanCorrections(d.corrections);
   if (Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000) state.rate = d.rate;
   state.rateHistory = cleanRateHistory(d.rateHistory);
-  if (d.klanten || d.adressen) state.klanten = laadKlanten(d.klanten, d.adressen);   // oude back-ups hebben alleen adressen
+  if (d.adressen) state.adressen = cleanAdressen(d.adressen);   // oude back-ups hebben nog geen adressen
 }
 /* Nieuwste automatische back-up als bestand op de telefoon zetten. iOS laat een
    download alleen toe na een tik; daarom een knop en geen stille download. */
@@ -1628,7 +1510,6 @@ function render() {
   $("rate").value = nl(state.rate);
   $("lastExport").textContent = state.lastExport ? "Laatst gedeeld: " + new Date(state.lastExport).toLocaleString("nl-BE") : "";
   toonBackupInfo();
-  renderKlantBoek();
   if ($("clientSearch") && $("clientSearch").value) searchClient();
 }
 
@@ -2058,8 +1939,15 @@ function toonKlanten(box) {
     if (adres) { const al = document.createElement("span"); al.className = "adr"; al.textContent = adres; tekst.appendChild(al); }
     b.insertBefore(tekst, sp);
     const pen = document.createElement("button"); pen.type = "button"; pen.className = "adrbtn"; pen.textContent = "\u270E";
-    pen.title = "Adres en telefoon instellen"; pen.setAttribute("aria-label", "Adres en telefoon instellen voor " + r.naam);
-    pen.addEventListener("click", () => openKlantBewerk(r.naam));
+    pen.title = "Adres instellen"; pen.setAttribute("aria-label", "Adres instellen voor " + r.naam);
+    pen.addEventListener("click", () => {
+      const nieuw = prompt("Adres voor " + r.naam + " (leeg = wissen):", adresVoor(r.naam));
+      if (nieuw === null) return;
+      const a = nieuw.replace(/\s+/g, " ").trim().slice(0, 200), sl = adresSleutel(r.naam);
+      if (a) state.adressen[sl] = a; else delete state.adressen[sl];
+      saveState(); searchClient();
+      toast(a ? "Adres bewaard voor " + r.naam + "." : "Adres gewist voor " + r.naam + ".");
+    });
     const rij = document.createElement("div"); rij.className = "crow"; rij.appendChild(b); rij.appendChild(pen);
     box.appendChild(rij);
   });
@@ -2122,394 +2010,6 @@ $("clientSearchClear").addEventListener("click", () => {
   searchClient();
   $("clientSearch").blur();
 });
-
-/* ---------- adresboek: naam, adres en telefoon per klant ---------- */
-let bewerkKlant = null;   // sleutel van de klant in het formulier; null = nieuwe klant
-function kaartLink(adres) { return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(adres); }
-function telLink(tel) { return "tel:" + String(tel || "").replace(/[^\d+]/g, ""); }
-function mailLink(email) { return "mailto:" + String(email || "").trim(); }
-/* WhatsApp werkt met een internationaal nummer. Begint het nummer met 0 (België), dan wordt het +32. */
-function waLink(tel) {
-  let d = String(tel || "").replace(/[^\d+]/g, "");
-  if (d.startsWith("+")) d = d.slice(1);
-  else if (d.startsWith("00")) d = d.slice(2);
-  else if (d.startsWith("0")) d = "32" + d.slice(1);
-  return d.length >= 8 ? "https://wa.me/" + d : "";
-}
-function klantBoekLijst() {
-  const per = {};
-  topKlanten(9999).forEach(c => {
-    const sl = adresSleutel(c.naam);
-    if (sl) per[sl] = Object.assign(legeKlant(c.naam), { sleutel: sl });
-  });
-  Object.keys(state.klanten).forEach(sl => {
-    const k = state.klanten[sl] || {};
-    const e = per[sl] || (per[sl] = Object.assign(legeKlant(k.naam || sl), { sleutel: sl }));
-    e.naam = k.naam || e.naam;
-    e.adres = k.adres || ""; e.postcode = k.postcode || ""; e.plaats = k.plaats || "";
-    e.telefoon = k.telefoon || ""; e.email = k.email || ""; e.envelop = k.envelop || "";
-    e.notitie = k.notitie || ""; e.favoriet = !!k.favoriet;
-  });
-  return Object.keys(per).map(sl => per[sl]);
-}
-function klantZoekTekst(k) {
-  return [k.naam, k.adres, k.postcode, k.plaats, k.telefoon, k.email, k.envelop, k.notitie]
-    .filter(Boolean).join(" ").toLowerCase();
-}
-function klantSorteer(a, b) {
-  return (b.favoriet ? 1 : 0) - (a.favoriet ? 1 : 0) || a.naam.localeCompare(b.naam, "nl", { sensitivity: "base" });
-}
-function zetFavoriet(sl, aan) {
-  if (!state.klanten[sl]) {
-    const e = klantBoekLijst().find(x => x.sleutel === sl);
-    const kk = e ? cleanKlant(e) : null;
-    if (!kk) return;
-    state.klanten[sl] = kk;
-  }
-  state.klanten[sl].favoriet = !!aan;
-  if (!saveState()) return;
-  markDirty();
-  renderKlantBoek();
-  toast((aan ? "Favoriet: " : "Geen favoriet meer: ") + state.klanten[sl].naam + ".");
-}
-function renderKlantBoek() {
-  const box = $("klantLijst");
-  if (!box) return;
-  const alle = klantBoekLijst().sort(klantSorteer);
-  const zoekVeld = $("klantZoek");
-  const q = schoonTekst(zoekVeld ? zoekVeld.value : "", 200).toLowerCase();
-  const lijst = q ? alle.filter(k => klantZoekTekst(k).includes(q)) : alle;
-  if ($("klantZoekWis")) $("klantZoekWis").hidden = !(zoekVeld && zoekVeld.value);
-  box.innerHTML = "";
-  const head = document.createElement("div");
-  head.className = "scount";
-  head.textContent = (lijst.length === 1 ? "1 klant" : lijst.length + " klanten") + (q ? " van " + alle.length : "");
-  box.appendChild(head);
-  if (!lijst.length) {
-    const leeg = document.createElement("p");
-    leeg.className = "hint";
-    leeg.textContent = alle.length
-      ? "Geen klant gevonden voor \u201c" + schoonTekst(zoekVeld.value, 60) + "\u201d."
-      : "Nog geen klanten. Tik op \u201cKlant toevoegen\u201d.";
-    box.appendChild(leeg);
-    return;
-  }
-  lijst.forEach(k => {
-    const rij = document.createElement("div"); rij.className = "krow";
-    const kop = document.createElement("div"); kop.className = "khead";
-    const av = document.createElement("span"); av.className = "av"; av.setAttribute("aria-hidden", "true");
-    av.textContent = (k.naam.trim()[0] || "?").toUpperCase();
-    const txt = document.createElement("div"); txt.className = "ktxt";
-    const nm = document.createElement("span"); nm.className = "knaam"; nm.textContent = k.naam;
-    txt.appendChild(nm);
-    const adres = klantAdres(k);
-    if (adres) { const a = document.createElement("span"); a.className = "kadres"; a.textContent = adres; txt.appendChild(a); }
-    if (k.telefoon) { const t = document.createElement("a"); t.className = "ktel"; t.href = telLink(k.telefoon); t.textContent = k.telefoon; txt.appendChild(t); }
-    if (k.email) { const m = document.createElement("a"); m.className = "kmail"; m.href = mailLink(k.email); m.textContent = k.email; txt.appendChild(m); }
-    if (k.envelop) {
-      const s = document.createElement("span"); s.className = "kkey";
-      s.textContent = "Sleutel: envelop " + k.envelop; txt.appendChild(s);
-    }
-    if (k.notitie) { const n = document.createElement("span"); n.className = "knote"; n.textContent = k.notitie; txt.appendChild(n); }
-    kop.appendChild(av); kop.appendChild(txt);
-    const ster = document.createElement("button"); ster.type = "button"; ster.className = "kstel";
-    ster.textContent = k.favoriet ? "\u2605" : "\u2606";
-    ster.setAttribute("aria-pressed", k.favoriet ? "true" : "false");
-    ster.setAttribute("aria-label", (k.favoriet ? "Favoriet uitzetten: " : "Favoriet maken: ") + k.naam);
-    ster.title = k.favoriet ? "Favoriet" : "Favoriet maken";
-    ster.addEventListener("click", () => zetFavoriet(k.sleutel, !k.favoriet));
-    kop.appendChild(ster);
-    rij.appendChild(kop);
-    const btns = document.createElement("div"); btns.className = "kbtns";
-    const wa = waLink(k.telefoon);
-    const knop = (href, tekst, extra) => {
-      const a = document.createElement("a"); a.className = "kbtn" + (extra ? " " + extra : ""); a.href = href; a.textContent = tekst; return a;
-    };
-    if (k.telefoon) {
-      const b = knop(telLink(k.telefoon), "Bellen", wa ? "primary" : "");
-      b.setAttribute("aria-label", "Bel " + k.naam); btns.appendChild(b);
-    }
-    if (wa) {
-      const b = knop(wa, "WhatsApp"); b.target = "_blank"; b.rel = "noopener";
-      b.setAttribute("aria-label", "Stuur een WhatsApp-bericht naar " + k.naam); btns.appendChild(b);
-    }
-    if (k.email) {
-      const b = knop(mailLink(k.email), "E-mail");
-      b.setAttribute("aria-label", "Stuur een e-mail naar " + k.naam); btns.appendChild(b);
-    }
-    if (adres) {
-      const b = knop(kaartLink(adres), "Open in Google Maps", k.telefoon ? "" : "primary");
-      b.target = "_blank"; b.rel = "noopener";
-      b.setAttribute("aria-label", "Open het adres van " + k.naam + " in Google Maps"); btns.appendChild(b);
-    }
-    const pen = document.createElement("button"); pen.type = "button"; pen.className = "kbtn";
-    pen.textContent = "\u270E"; pen.title = "Bewerken";
-    pen.setAttribute("aria-label", "Klant bewerken: " + k.naam);
-    pen.addEventListener("click", () => openKlantBewerk(k.sleutel));
-    btns.appendChild(pen);
-    rij.appendChild(btns);
-    box.appendChild(rij);
-  });
-}
-$("klantZoek").addEventListener("input", renderKlantBoek);
-$("klantZoekWis").addEventListener("click", () => { $("klantZoek").value = ""; renderKlantBoek(); $("klantZoek").blur(); });
-function toonKlantForm(open) {
-  $("klantForm").hidden = !open;
-  $("klantNieuw").hidden = !!open;
-  $("klantImport").hidden = !!open;
-  if (open) sluitImport();
-  if (open && $("klantForm").scrollIntoView) $("klantForm").scrollIntoView({ block: "nearest" });
-}
-function sluitKlantForm() {
-  bewerkKlant = null;
-  $("kfDel").hidden = true;
-  toonKlantForm(false);
-}
-const KLANT_FORM_VELDEN = ["kfNaam", "kfAdres", "kfPostcode", "kfPlaats", "kfTel", "kfEmail", "kfEnv", "kfNotitie"];
-function openKlantBewerk(naamOfSleutel) {
-  const sl = adresSleutel(naamOfSleutel);
-  const k = state.klanten[sl] || null;
-  const inLijst = klantBoekLijst().find(x => x.sleutel === sl);
-  const d = k || inLijst || legeKlant(String(naamOfSleutel || "").trim());
-  bewerkKlant = k ? sl : null;
-  $("kfNaam").value = d.naam || "";
-  $("kfAdres").value = d.adres || "";
-  $("kfPostcode").value = d.postcode || "";
-  $("kfPlaats").value = d.plaats || "";
-  $("kfTel").value = d.telefoon || "";
-  $("kfEmail").value = d.email || "";
-  $("kfEnv").value = d.envelop || "";
-  $("kfNotitie").value = d.notitie || "";
-  $("kfFav").checked = !!d.favoriet;
-  $("kfDel").hidden = !k;
-  $("klantenCard").open = true;
-  toonKlantForm(true);
-  $("kfNaam").focus();
-}
-$("klantNieuw").addEventListener("click", () => {
-  bewerkKlant = null;
-  KLANT_FORM_VELDEN.forEach(id => { $(id).value = ""; });
-  $("kfFav").checked = false;
-  $("kfDel").hidden = true;
-  toonKlantForm(true);
-  $("kfNaam").focus();
-});
-$("kfCancel").addEventListener("click", () => { sluitKlantForm(); $("kfNaam").blur(); });
-$("kfSave").addEventListener("click", () => {
-  const klant = cleanKlant({
-    naam: $("kfNaam").value, adres: $("kfAdres").value, postcode: $("kfPostcode").value, plaats: $("kfPlaats").value,
-    telefoon: $("kfTel").value, email: $("kfEmail").value, envelop: $("kfEnv").value, notitie: $("kfNotitie").value,
-    favoriet: $("kfFav").checked
-  });
-  if (!klant) { toast("Vul eerst een klantnaam in."); $("kfNaam").focus(); return; }
-  const sl = adresSleutel(klant.naam);
-  if (bewerkKlant && bewerkKlant !== sl) delete state.klanten[bewerkKlant];
-  state.klanten[sl] = klant;
-  if (!saveState()) return;
-  markDirty();   // adresboek meteen naar de pc sturen
-  sluitKlantForm();
-  renderKlantBoek();
-  if ($("clientSearch").value || toonAlle) searchClient();
-  toast("Klant bewaard: " + klant.naam + ".");
-});
-$("kfDel").addEventListener("click", () => {
-  if (!bewerkKlant) { sluitKlantForm(); return; }
-  const k = state.klanten[bewerkKlant];
-  const naam = (k && k.naam) || bewerkKlant;
-  delete state.klanten[bewerkKlant];
-  if (!saveState()) return;
-  markDirty();   // verwijdering meteen naar de pc sturen
-  sluitKlantForm();
-  renderKlantBoek();
-  if ($("clientSearch").value || toonAlle) searchClient();
-  toast("Klant verwijderd uit adresboek: " + naam + ".");
-});
-
-/* ---------- contacten van de iPhone importeren (vCard-bestand) ----------
-   Een vCard (.vcf) uit de Contacten-app bevat naam, adres, telefoon, e-mail en notitie.
-   Een sleutel en envelop staan er niet in; die vul je daarna zelf in.
-   Bestaande klanten met dezelfde naam blijven staan. Alleen nieuwe klanten komen erbij, na een vraag. */
-let importNieuwe = null;   // nieuwe klanten uit het gekozen bestand, wacht op bevestiging
-function vcardUnts(s) {
-  return String(s || "").replace(/\\([\\,;nN])/g, (m, c) => (c === "n" || c === "N") ? "\n" : c);
-}
-function qpDecode(s) {
-  const bytes = [];
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (c === "=" && /^[0-9A-Fa-f]{2}$/.test(s.slice(i + 1, i + 3))) { bytes.push(parseInt(s.slice(i + 1, i + 3), 16)); i += 2; }
-    else if (c === "=" && (s[i + 1] === "\n" || s[i + 1] === "\r" || i + 1 === s.length)) continue;
-    else bytes.push(s.charCodeAt(i) & 255);
-  }
-  try { return new TextDecoder("utf-8").decode(new Uint8Array(bytes)); }
-  catch (e) { return String.fromCharCode.apply(null, bytes); }
-}
-/* Eén regel per veld, zonder regeleinden. Geplooide regels (begin met spatie of tab) horen bij de vorige regel.
-   Bij quoted-printable loopt een regel die op "=" eindigt door op de volgende regel. */
-function vcardRegels(tekst) {
-  const ruw = String(tekst || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n");
-  const regels = [];
-  ruw.forEach(r => {
-    if ((r[0] === " " || r[0] === "\t") && regels.length) { regels[regels.length - 1] += r.slice(1); return; }
-    if (r.trim()) regels.push(r);
-  });
-  const uit = [];
-  for (let i = 0; i < regels.length; i++) {
-    let r = regels[i];
-    if (/ENCODING=QUOTED-PRINTABLE/i.test(r.slice(0, r.indexOf(":") + 1))) {
-      while (/=$/.test(r) && i + 1 < regels.length) r = r.slice(0, -1) + regels[++i];
-    }
-    uit.push(r);
-  }
-  return uit;
-}
-/* Geeft per contact (BEGIN:VCARD ... END:VCARD) de velden met hun naam, parameters en waarde. */
-function vcardVelden(tekst) {
-  const contacten = [];
-  let cur = null;
-  vcardRegels(tekst).forEach(r => {
-    const dp = r.indexOf(":");
-    if (dp < 0) return;
-    const delen = r.slice(0, dp).split(";");
-    const naam = delen[0].trim().toUpperCase().split(".").pop();
-    const params = { type: [] };
-    delen.slice(1).forEach(p => {
-      const ei = p.indexOf("=");
-      const pk = (ei >= 0 ? p.slice(0, ei) : p).trim().toUpperCase();
-      const pv = (ei >= 0 ? p.slice(ei + 1) : "").trim().toUpperCase();
-      if (!pk) return;
-      if (pk === "TYPE") params.type = params.type.concat(pv.split(",").map(s => s.trim()).filter(Boolean));
-      else { params[pk] = pv; if (ei < 0) params.type.push(pk); }
-    });
-    const waarde = r.slice(dp + 1);
-    if (naam === "BEGIN" && waarde.trim().toUpperCase() === "VCARD") { cur = []; contacten.push(cur); return; }
-    if (naam === "END" && waarde.trim().toUpperCase() === "VCARD") { cur = null; return; }
-    if (!cur) return;
-    const qp = params.ENCODING === "QUOTED-PRINTABLE" || params.type.indexOf("QUOTED-PRINTABLE") >= 0;
-    cur.push({ naam: naam, params: params, waarde: qp ? qpDecode(waarde) : waarde });
-  });
-  return contacten;
-}
-/* Zet de velden van één vCard om naar een klant. Zonder naam is het geen klant. */
-function vcardContact(velden) {
-  const kies = naam => velden.filter(x => x.naam === naam);
-  const waarde = x => vcardUnts(x.waarde).trim();
-  let naam = "";
-  const fn = kies("FN")[0];
-  if (fn) naam = waarde(fn);
-  if (!naam) {
-    const n = kies("N")[0];
-    if (n) naam = n.waarde.split(";").slice(0, 2).map(vcardUnts).reverse().join(" ").replace(/\s+/g, " ").trim();
-  }
-  naam = schoonTekst(naam, 80);
-  if (!naam) return null;
-  // ADR: postbus;extra;straat en nummer;gemeente;provincie;postcode;land
-  const adrs = kies("ADR").map(x => x.waarde.split(";").map(vcardUnts));
-  const adr = adrs.find(a => (a[2] || "").trim() || (a[3] || "").trim()) || [];
-  // Telefoon: eerst een mobiel nummer (CELL/iPhone), anders een voorkeursnummer, anders het eerste nummer.
-  const tels = kies("TEL").map(x => ({ w: waarde(x), types: x.params.type })).filter(x => x.w);
-  const mob = tels.find(x => x.types.some(t => /^(CELL|IPHONE|MOBILE)$/.test(t))) || tels.find(x => x.types.indexOf("PREF") >= 0) || tels[0];
-  const mail = kies("EMAIL").map(waarde).find(Boolean) || "";
-  const note = kies("NOTE").map(waarde).find(Boolean) || "";
-  return cleanKlant({
-    naam: naam, adres: schoonTekst(adr[2] || "", 200), postcode: schoonTekst(adr[5] || "", 20), plaats: schoonTekst(adr[3] || "", 80),
-    telefoon: schoonTekst(mob ? mob.w : "", 40), email: schoonTekst(mail, 120), envelop: "",
-    notitie: schoonNotitie(note), favoriet: false
-  });
-}
-/* Leest een vCard-bestand: lijst met klanten en het aantal contacten zonder naam. */
-function vcardLees(tekst) {
-  const uit = { contacten: [], zonderNaam: 0 };
-  vcardVelden(tekst).forEach(velden => {
-    const k = vcardContact(velden);
-    if (k) uit.contacten.push(k); else uit.zonderNaam++;
-  });
-  return uit;
-}
-/* Houdt alleen de nieuwe namen over: namen die al in het adresboek staan (of dubbel in het bestand) blijven staan. */
-function kiesNieuweKlanten(contacten) {
-  const bezet = {};
-  klantBoekLijst().forEach(k => { bezet[k.sleutel] = 1; });
-  const nieuw = [];
-  let bestaand = 0;
-  contacten.forEach(k => {
-    const sl = adresSleutel(k.naam);
-    if (!sl) return;
-    if (bezet[sl]) { bestaand++; return; }
-    bezet[sl] = 1;
-    nieuw.push(Object.assign(legeKlant(k.naam), k, { sleutel: sl }));
-  });
-  return { nieuw: nieuw, bestaand: bestaand };
-}
-function sluitImport() {
-  importNieuwe = null;
-  $("klantImportBox").hidden = true;
-  $("klantImportTekst").textContent = "";
-  $("klantImportUitleg").hidden = true;
-}
-function klantImportVraag(res, keuze) {
-  const nieuw = keuze.nieuw.length;
-  const delen = [String(res.contacten.length) + (res.contacten.length === 1 ? " contact gelezen." : " contacten gelezen."),
-    nieuw + (nieuw === 1 ? " is nieuw." : " zijn nieuw.")];
-  if (keuze.bestaand) delen.push(keuze.bestaand + (keuze.bestaand === 1 ? " bestaat al en blijft staan." : " bestaan al en blijven staan."));
-  if (res.zonderNaam) delen.push(res.zonderNaam + (res.zonderNaam === 1 ? " contact zonder naam overgeslagen." : " contacten zonder naam overgeslagen."));
-  $("klantImportTekst").textContent = delen.join(" ");
-  $("klantImportJa").textContent = nieuw === 1 ? "Voeg 1 nieuwe klant toe" : "Voeg " + nieuw + " nieuwe klanten toe";
-  $("klantImportUitleg").hidden = true;
-  $("klantImportBox").hidden = false;
-  $("klantenCard").open = true;
-  if ($("klantImportBox").scrollIntoView) $("klantImportBox").scrollIntoView({ block: "nearest" });
-}
-/* Eerst uitleg hoe je het bestand op de iPhone maakt; de knop Kies bestand opent dan de bestandskiezer. */
-$("klantImport").addEventListener("click", () => {
-  if (!$("klantImportUitleg").hidden) { $("klantImportFile").click(); return; }
-  sluitKlantForm();
-  sluitImport();
-  $("klantImportUitleg").hidden = false;
-  if ($("klantImportUitleg").scrollIntoView) $("klantImportUitleg").scrollIntoView({ block: "nearest" });
-});
-$("klantImportKies").addEventListener("click", () => { $("klantImportFile").click(); });
-$("klantImportStop").addEventListener("click", () => { $("klantImportUitleg").hidden = true; });
-$("klantImportFile").addEventListener("change", () => {
-  const file = $("klantImportFile").files && $("klantImportFile").files[0];
-  $("klantImportFile").value = "";
-  if (!file) return;
-  if (file.size > 50 * 1024 * 1024) { toast("Het bestand is te groot om te importeren."); return; }
-  const lezer = new FileReader();
-  lezer.onerror = () => toast("Kon het bestand niet lezen. Probeer het opnieuw.");
-  lezer.onload = () => {
-    let res = null;
-    try { res = vcardLees(String(lezer.result || "")); } catch (e) { res = null; }
-    if (!res) { toast("Dit is geen geldig vCard-bestand."); return; }
-    if (!res.contacten.length && !res.zonderNaam) { toast("Geen contacten gevonden in het bestand."); return; }
-    const keuze = kiesNieuweKlanten(res.contacten);
-    if (!keuze.nieuw.length) {
-      sluitImport();
-      let melding = res.contacten.length ? "Geen nieuwe klanten in het bestand." : "Geen contacten met een naam in het bestand.";
-      if (keuze.bestaand) melding += " " + keuze.bestaand + (keuze.bestaand === 1 ? " klant bestaat al en blijft staan." : " klanten bestaan al en blijven staan.");
-      if (res.zonderNaam) melding += " " + res.zonderNaam + (res.zonderNaam === 1 ? " contact zonder naam overgeslagen." : " contacten zonder naam overgeslagen.");
-      toast(melding);
-      return;
-    }
-    sluitKlantForm();
-    importNieuwe = { nieuw: keuze.nieuw, bestaand: keuze.bestaand, zonderNaam: res.zonderNaam, totaal: res.contacten.length };
-    klantImportVraag({ contacten: res.contacten, zonderNaam: res.zonderNaam }, keuze);
-  };
-  lezer.readAsText(file, "utf-8");
-});
-$("klantImportJa").addEventListener("click", () => {
-  if (!importNieuwe || !importNieuwe.nieuw.length) { sluitImport(); return; }
-  const nieuw = importNieuwe.nieuw, bestaand = importNieuwe.bestaand;
-  nieuw.forEach(k => { const kk = cleanKlant(k); if (kk) state.klanten[adresSleutel(kk.naam)] = kk; });
-  if (!saveState()) return;
-  markDirty();   // nieuwe klanten meteen naar de pc sturen
-  sluitImport();
-  renderKlantBoek();
-  if ($("clientSearch").value || toonAlle) searchClient();
-  toast(nieuw.length + (nieuw.length === 1 ? " nieuwe klant toegevoegd." : " nieuwe klanten toegevoegd.") +
-    (bestaand ? " " + bestaand + (bestaand === 1 ? " bestaande klant bleef staan." : " bestaande klanten bleven staan.") : ""));
-});
-$("klantImportNee").addEventListener("click", () => { sluitImport(); toast("Importeren geannuleerd."); });
 
 /* ---------- kalender hittekaart: één vakje per dag, zoals op de Mac ---------- */
 const HEAT_MAANDEN = ["Jan", "Feb", "Mrt", "Apr", "Mei", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dec"];
@@ -3153,7 +2653,7 @@ function buildExport() {
   flush();
   const recs = {};
   Object.keys(state.records).sort().forEach(k => { recs[k] = state.records[k]; });
-  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: state.deleted, klanten: state.klanten }, null, 2);
+  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: state.deleted }, null, 2);
 }
 function markExported() { state.lastExport = new Date().toISOString(); saveState(); $("lastExport").textContent = "Laatst gedeeld: " + new Date(state.lastExport).toLocaleString("nl-BE"); }
 
@@ -3218,9 +2718,8 @@ $("restoreFile").addEventListener("change", async e => {
       else nieuwe[k].updated = typeof d.written === "string" ? d.written : new Date().toISOString();
     });
     const keys = Object.keys(nieuwe);
-    const klantenTerug = !Object.keys(state.klanten).length && Object.keys(cleanKlanten(d.klanten)).length > 0;
-    if (!keys.length && !klantenTerug) { toast("Geen geldige dagen in dit bestand."); return; }
-    if (!confirm(keys.length ? keys.length + " dag(en) terugzetten?" : "Adresboek van de pc terugzetten?")) return;
+    if (!keys.length) { toast("Geen geldige dagen in dit bestand."); return; }
+    if (!confirm(keys.length + " dag(en) terugzetten?")) return;
     Object.assign(state.records, nieuwe);
     if (Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000) state.rate = d.rate;
     if (Array.isArray(d.rateHistory) && d.rateHistory.length) {
@@ -3228,12 +2727,8 @@ $("restoreFile").addEventListener("change", async e => {
     }
     if (d.deposits && typeof d.deposits === "object") state.deposits = cleanDeposits(d.deposits);
     if (d.corrections && typeof d.corrections === "object") state.corrections = cleanCorrections(d.corrections);
-    const klantenBij = herstelKlantenVanPc(d.klanten);
     if (keys.length) markDirty();
-    const meldingen = [];
-    if (keys.length) meldingen.push(keys.length + " dag(en) hersteld.");
-    if (klantenBij) meldingen.push("Adresboek van de pc hersteld.");
-    saveState(); render(); toast(meldingen.join(" "));
+    saveState(); render(); toast(keys.length + " dag(en) hersteld.");
   } catch (err) { toast("Dit is geen geldig pc-bestand."); }
 });
 
@@ -3298,7 +2793,7 @@ function buildWindow() {
   const limK = iso(lim), limT = lim.toISOString(), recs = {}, del = {};
   for (const k in state.records) if (validDayKey(k) && (k >= limK || (state.records[k].updated || "") >= limT)) recs[k] = state.records[k];
   for (const k in state.deleted) if (validDayKey(k) && (k >= limK || state.deleted[k] >= limT)) del[k] = state.deleted[k];
-  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: del, klanten: state.klanten });
+  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: del });
 }
 // Oude tombstones mogen weg: zelfde venster als buildWindow() gebruikt.
 function ruimOudeTombstones() {
@@ -3334,7 +2829,7 @@ async function trySend(force, leave) {
 function mergePc(d, force, busyKey) {
   const ts = v => { const t = Date.parse(v); return Number.isFinite(t) ? t : -Infinity; };
   let n = 0, skipDel = 0, blocked = 0;
-  const voor = JSON.stringify([state.records, state.deleted, state.deposits, state.corrections, state.klanten]);
+  const voor = JSON.stringify([state.records, state.deleted, state.deposits, state.corrections]);
   const written = typeof d.written === "string" ? d.written : "";
   const pcRecords = cleanRecords(d.records), pcDeleted = cleanDeleted(d.deleted);
   for (const k in pcRecords) {
@@ -3381,10 +2876,8 @@ function mergePc(d, force, busyKey) {
     const nc = cleanCorrections(d.corrections);
     if (JSON.stringify(nc) !== JSON.stringify(state.corrections)) { state.corrections = nc; cash = true; }
   }
-  // Adresboek van de pc overnemen als de telefoon er zelf geen heeft (bv. na herinstallatie).
-  const klanten = herstelKlantenVanPc(d.klanten);
-  if (JSON.stringify([state.records, state.deleted, state.deposits, state.corrections, state.klanten]) !== voor) mergeEpoch++;
-  return { n, skipDel, cash, blocked, klanten };
+  if (JSON.stringify([state.records, state.deleted, state.deposits, state.corrections]) !== voor) mergeEpoch++;
+  return { n, skipDel, cash, blocked };
 }
 /*MERGE-END*/
 let pulling = false, pullNote = "", skipDelCount = 0;
@@ -3456,14 +2949,11 @@ async function pullPc(force) {
         state.pcWeek = pcWeekVanSnapshot(best, new Date());
         const m = mergePc(best, force, beschermKey);
         skipDelCount = m.skipDel; state.lastPc = best.written; saveState();
-        if (m.klanten) renderKlantBoek();
         if (m.n || m.cash) { if (editorOpen && !force) refreshHeaders(); else render(); }
         if (m.n) toast(m.n + " dag(en) van de pc");
-        else if (m.klanten) toast("Adresboek van de pc hersteld.");
         pullNote = "pc " + tijd + ": " + m.n + " bijgewerkt"
           + (m.skipDel ? ", " + m.skipDel + " eerder gewist" : "")
-          + (m.blocked ? ", open dag niet bijgewerkt (pc heeft nieuwere uren)" : "")
-          + (m.klanten ? ", adresboek hersteld" : "");
+          + (m.blocked ? ", open dag niet bijgewerkt (pc heeft nieuwere uren)" : "");
       }
     }
   } catch (e) { pullNote = "pc: fout (" + (e && e.message ? e.message : e) + ")"; }
@@ -3648,7 +3138,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v81";
+const APP_VER = "v82";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
@@ -3718,6 +3208,7 @@ $("appVer").textContent = APP_VER;
 $("verNow").textContent = APP_VER;
 
 loadState();
+wisAdresboekUitOpslag();
 if (laadFoutMelding) toast("De opgeslagen gegevens zijn niet leesbaar. Herstel de nieuwste back-up via Sync en back-up.", null, null, 9000);
 ruimOudeTombstones();
 maakAutoBackup();

@@ -305,41 +305,6 @@ def ntfy_open(blob_b64, k_enc, k_mac):
     return json.loads(out.decode("utf-8"))
 
 
-def _klant_tekst(k, veld, max_len):
-    return " ".join(str(k.get(veld, "") or "").split())[:max_len]
-
-
-def clean_klanten(raw):
-    """Adresboek van de telefoon: per klant naam, adres, postcode, plaats, telefoon,
-    e-mail, envelopnummer van de sleutel, notitie en favoriet.
-
-    Ongeldige invoer wordt weggegooid; de telefoon is de baas over deze lijst.
-    """
-    uit = {}
-    if not isinstance(raw, dict):
-        return uit
-    for sleutel, k in raw.items():
-        if not isinstance(k, dict):
-            continue
-        sl = " ".join(str(sleutel or "").split()).lower()[:80]
-        if not sl:
-            continue
-        naam = _klant_tekst(k, "naam", 80)
-        notitie = str(k.get("notitie", "") or "").replace("\r\n", "\n").replace("\r", "\n").strip()[:500]
-        uit[sl] = {
-            "naam": naam or sl,
-            "adres": _klant_tekst(k, "adres", 200),
-            "postcode": _klant_tekst(k, "postcode", 20),
-            "plaats": _klant_tekst(k, "plaats", 80),
-            "telefoon": _klant_tekst(k, "telefoon", 40),
-            "email": _klant_tekst(k, "email", 120),
-            "envelop": _klant_tekst(k, "envelop", 20),
-            "notitie": notitie,
-            "favoriet": k.get("favoriet") is True,
-        }
-    return uit
-
-
 class WorkHoursApp:
     def __init__(self, root):
         self.root = root
@@ -367,7 +332,6 @@ class WorkHoursApp:
                     pass
         self.root.configure(bg="#eef2f7")
         self.records = {}
-        self.klanten = {}          # adresboek van de telefoon: sleutel -> naam, adres, contact, sleutel en notitie
         self.vrij = {}             # datum (iso) -> soort vrije dag; alleen lokaal op de pc
         self.deleted = {}          # verwijdermarkeringen, ook naar de telefoon
         self.meta = {}             # dag -> eigen 'updated'-tijdstempel (tegen terugzetten van oude data)
@@ -775,7 +739,6 @@ class WorkHoursApp:
         bar_btn(action_line, "Importeer bestand", self._import_phone).pack(side="left", padx=(6, 0))
         bar_btn(action_line, "Klant zoeken", self._open_client_search).pack(side="left", padx=(6, 0))
         bar_btn(action_line, "Klantenoverzicht", self._open_client_overview).pack(side="left", padx=(6, 0))
-        bar_btn(action_line, "Adresboek", self._open_address_book).pack(side="left", padx=(6, 0))
         bar_btn(action_line, "Opschonen", self._open_cleanup).pack(side="left", padx=(6, 0))
 
         status_line = tk.Frame(footer, bg=ui["bg"])
@@ -1040,152 +1003,6 @@ class WorkHoursApp:
             self.root.lift()
         except tk.TclError:
             pass
-
-    # ------------------------------------------------------------------
-    # Adresboek: namen, adressen en telefoonnummers van de telefoon
-    # ------------------------------------------------------------------
-    @staticmethod
-    def _adres_volledig(k):
-        """Volledig adres: straat en nummer, postcode en gemeente."""
-        rest = " ".join(x for x in (k.get("postcode", ""), k.get("plaats", "")) if x)
-        return ", ".join(x for x in (k.get("adres", ""), rest) if x)
-
-    def _adres_lijst(self):
-        """Alle klanten alfabetisch, favorieten eerst: het adresboek van de telefoon plus namen uit de uren."""
-        per = {}
-        for naam in self._all_client_names():
-            sleutel = self._schoon_naam(naam).lower()
-            if sleutel:
-                per[sleutel] = {"sleutel": sleutel, "naam": naam, "favoriet": False, "adres": "", "postcode": "",
-                                "plaats": "", "telefoon": "", "email": "", "envelop": "", "notitie": ""}
-        for sleutel, k in getattr(self, "klanten", {}).items():
-            e = per.get(sleutel)
-            if e is None:
-                e = per[sleutel] = {"sleutel": sleutel, "naam": k.get("naam") or sleutel, "favoriet": False, "adres": "",
-                                    "postcode": "", "plaats": "", "telefoon": "", "email": "", "envelop": "", "notitie": ""}
-            for veld in ("adres", "postcode", "plaats", "telefoon", "email", "envelop", "notitie"):
-                e[veld] = k.get(veld, "")
-            e["favoriet"] = bool(k.get("favoriet"))
-        return sorted(per.values(), key=lambda x: (not x["favoriet"], x["naam"].lower()))
-
-    def _open_address_book(self):
-        venster = getattr(self, "_adres_win", None)
-        try:
-            if venster is not None and venster.winfo_exists():
-                venster.lift()
-                venster.focus_force()
-                self._adres_refresh()
-                return
-        except tk.TclError:
-            pass
-        win = self._adres_win = tk.Toplevel(self.root)
-        win.title("Adresboek")
-        win.geometry("760x480")
-        win.minsize(520, 300)
-        win.bind("<Escape>", lambda _e: win.destroy())
-
-        top = ttk.Frame(win, padding=(12, 10, 12, 4))
-        top.pack(fill="x")
-        ttk.Label(top, text="Zoeken:").pack(side="left")
-        self._adres_query = tk.StringVar()
-        zoek = ttk.Entry(top, textvariable=self._adres_query, width=32)
-        zoek.pack(side="left", padx=(6, 12))
-        zoek.bind("<KeyRelease>", lambda _e: self._adres_refresh())
-        self._adres_summary = ttk.Label(win, text="", font=("SF Pro Text", 12, "bold"), padding=(12, 2, 12, 0))
-        self._adres_summary.pack(fill="x")
-        ttk.Label(win, text="Deze lijst komt van de telefoon via de versleutelde koppeling. "
-                            "Dubbelklik op een klant om het adres in Google Maps te openen.",
-                  foreground="#64748b", padding=(12, 0, 12, 6), wraplength=700).pack(fill="x")
-
-        wrap = ttk.Frame(win, padding=(12, 0, 12, 10))
-        wrap.pack(fill="both", expand=True)
-        kolommen = ("naam", "adres", "telefoon", "sleutel")
-        self._adres_tree = ttk.Treeview(wrap, columns=kolommen, show="headings", selectmode="browse")
-        koppen = {"naam": "Klant", "adres": "Adres", "telefoon": "Telefoon", "sleutel": "Sleutel (envelop)"}
-        breedtes = {"naam": 180, "adres": 260, "telefoon": 130, "sleutel": 120}
-        for k in kolommen:
-            self._adres_tree.heading(k, text=koppen[k])
-            self._adres_tree.column(k, width=breedtes[k], anchor="w", stretch=(k == "adres"))
-        scroll = ttk.Scrollbar(wrap, orient="vertical", command=self._adres_tree.yview)
-        self._adres_tree.configure(yscrollcommand=scroll.set)
-        self._adres_tree.pack(side="left", fill="both", expand=True)
-        scroll.pack(side="right", fill="y")
-        self._adres_tree.bind("<Double-1>", lambda _e: self._adres_open_maps())
-
-        knoppen = ttk.Frame(win, padding=(12, 0, 12, 10))
-        knoppen.pack(fill="x")
-        ttk.Button(knoppen, text="Open in Google Maps", command=self._adres_open_maps).pack(side="left")
-        ttk.Button(knoppen, text="Sluiten", command=win.destroy).pack(side="right")
-
-        self._adres_shown = []
-        self._adres_refresh()
-        zoek.focus_set()
-
-    def _adres_refresh(self):
-        """Vul de adresboeklijst opnieuw, ook na een nieuwe sync van de telefoon."""
-        tree = getattr(self, "_adres_tree", None)
-        try:
-            if tree is None or not tree.winfo_exists():
-                return
-            query = getattr(self, "_adres_query", None)
-            zoek = " ".join(str(query.get() if query is not None else "").split()).lower()
-        except (tk.TclError, AttributeError):
-            return
-        for item in tree.get_children():
-            tree.delete(item)
-        rijen = []
-        for k in self._adres_lijst():
-            plek = self._adres_volledig(k)
-            zoek_tekst = " ".join([k["naam"], plek, k["telefoon"], k["email"], k["envelop"], k["notitie"]]).lower()
-            if not zoek or zoek in zoek_tekst:
-                rijen.append((k, plek))
-        for i, (k, plek) in enumerate(rijen):
-            envelop = k["envelop"]
-            tree.insert("", "end", iid=str(i),
-                        values=(k["naam"], plek, k["telefoon"], ("nr. " + envelop) if envelop else ""))
-        self._adres_shown = [k for k, _ in rijen]
-        aantal = len(rijen)
-        tekst = f"{aantal} klant" + ("" if aantal == 1 else "en")
-        if getattr(self, "klanten", None):
-            tekst += f"  •  {len(self.klanten)} in het adresboek van de telefoon"
-        else:
-            tekst += "  •  nog geen adresboek van de telefoon ontvangen"
-        try:
-            self._adres_summary.configure(text=tekst)
-        except (tk.TclError, AttributeError):
-            pass
-
-    def _refresh_adresboek(self):
-        venster = getattr(self, "_adres_win", None)
-        try:
-            if venster is not None and venster.winfo_exists():
-                self._adres_refresh()
-        except tk.TclError:
-            pass
-
-    def _adres_gekozen(self):
-        tree = getattr(self, "_adres_tree", None)
-        try:
-            selectie = tree.selection() if tree is not None and tree.winfo_exists() else ()
-        except (tk.TclError, AttributeError):
-            return None
-        if not selectie:
-            return None
-        try:
-            return self._adres_shown[int(selectie[0])]
-        except (ValueError, IndexError, AttributeError):
-            return None
-
-    def _adres_open_maps(self):
-        k = self._adres_gekozen()
-        if not k:
-            messagebox.showinfo("Adresboek", "Kies eerst een klant.")
-            return
-        plek = self._adres_volledig(k)
-        if not plek:
-            messagebox.showinfo("Adresboek", f"Voor {k['naam']} is nog geen adres bekend.")
-            return
-        webbrowser.open("https://www.google.com/maps/search/?api=1&query=" + urllib.parse.quote(plek))
 
     # ------------------------------------------------------------------
     # Klantenoverzicht en namen opschonen
@@ -1885,7 +1702,6 @@ class WorkHoursApp:
     def _load(self):
         self.records, self.deleted, self.meta, self.rate = {}, {}, {}, DEFAULT_RATE
         self.vrij = {}
-        self.klanten = {}
         if not DATA_FILE.exists():
             return
         try:
@@ -1923,7 +1739,6 @@ class WorkHoursApp:
                     except ValueError:
                         continue
                     self.vrij[str(k)] = str(v) if str(v) in VRIJ_TYPES else "Overig"
-            self.klanten = clean_klanten(data.get("klanten", {}))
         except Exception:
             # Corrupt bestand bewaren, niet direct overschrijven.
             naam = DATA_FILE.name + ".corrupt-" + datetime.now().strftime("%Y%m%d-%H%M%S-%f")
@@ -1938,12 +1753,10 @@ class WorkHoursApp:
                 "Er wordt een lege registratie gestart; het oude bestand is niet verwijderd.")
             self.records, self.deleted, self.meta, self.rate = {}, {}, {}, DEFAULT_RATE
             self.vrij = {}
-            self.klanten = {}
 
     def _persist(self):
         inhoud = json.dumps({"records": self.records, "deleted": self.deleted,
-                             "meta": self.meta, "rate": self.rate, "vrij": self.vrij,
-                             "klanten": self.klanten},
+                             "meta": self.meta, "rate": self.rate, "vrij": self.vrij},
                             ensure_ascii=False, indent=2)
         try:
             atomic_write(DATA_FILE, inhoud)
@@ -2884,15 +2697,14 @@ class WorkHoursApp:
         """
         try:
             recs = self._pc_records()             # inclusief 'updated' per dag
-            sig = json.dumps([recs, self.deleted, self.rate, self.klanten], sort_keys=True, ensure_ascii=False)
+            sig = json.dumps([recs, self.deleted, self.rate], sort_keys=True, ensure_ascii=False)
             if sig == getattr(self, "_snap_sig", None) or not os.path.isdir(folder):
                 return
             target = Path(folder) / f"{SNAPSHOT_PREFIX}-{datetime.now():%Y-%m-%d}.json"
             atomic_write(target, json.dumps({"format": "werkuren-pc", "version": 1,
                                              "written": utc_iso(),
                                              "app": APP_VERSION,
-                                             "records": recs, "deleted": self.deleted, "rate": self.rate,
-                                             "klanten": self.klanten},
+                                             "records": recs, "deleted": self.deleted, "rate": self.rate},
                                             ensure_ascii=False, indent=1))
             self._snap_sig = sig
         except Exception:
@@ -3124,13 +2936,12 @@ class WorkHoursApp:
         if not self._ntfy_code or self._pc_busy == gen or time.time() < self._pc_next:
             return
         recs = self._pc_records()
-        sig = json.dumps([recs, self.deleted, self.rate, self.klanten], sort_keys=True, ensure_ascii=False)
+        sig = json.dumps([recs, self.deleted, self.rate], sort_keys=True, ensure_ascii=False)
         if sig == self._pc_sig and time.time() - self._pc_last < 4 * 3600:
             return
         payload = json.dumps({"format": "werkuren-pc", "version": 1, "written": utc_iso(),
                               "app": APP_VERSION,
-                              "records": recs, "deleted": self.deleted, "rate": self.rate,
-                              "klanten": self.klanten}, ensure_ascii=False)
+                              "records": recs, "deleted": self.deleted, "rate": self.rate}, ensure_ascii=False)
         self._pc_next = time.time() + 5
         self._pc_busy = gen                  # generaat-gebonden: nieuwe code mag wel meteen
         threading.Thread(target=self._pc_publish, args=(gen, self._ntfy_code, payload, sig), daemon=True).start()
@@ -3315,7 +3126,6 @@ class WorkHoursApp:
         conflict of een verwijdering en de gebruiker krijgt alleen een statusmelding.
         """
         incoming = data.get("records", {})
-        klanten_nieuw = clean_klanten(data.get("klanten")) if "klanten" in data else None
         seen = settings.setdefault("seen", {})
         if not isinstance(seen, dict):
             seen = settings["seen"] = {}
@@ -3475,14 +3285,6 @@ class WorkHoursApp:
             # Watch niet op de volgende 5-minutenronde hoeven te wachten.
             self._widget_next = 0
             self._schedule_widget_publish()
-
-        # Adresboek van de telefoon overnemen (de telefoon is daar de baas over).
-        # Alleen als er klanten meekomen: een lege telefoon (bv. na herinstallatie)
-        # mag het adresboek op de pc niet wissen.
-        if klanten_nieuw and klanten_nieuw != self.klanten:
-            self.klanten = klanten_nieuw
-            self._persist()
-            self._refresh_adresboek()
 
         seen.update(seen_updates)
         seen.update(seen_deleted)
