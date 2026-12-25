@@ -7,7 +7,7 @@ const NTFY = "https://ntfy.envs.net/";
 const UURLOON_FALLBACK = 13;
 const REFRESH_MINUTEN = 5;                   // vraag elke 5 minuten; iOS beslist uiteindelijk
 const SYNC_MINUTEN = REFRESH_MINUTEN;        // één gedeelde ophaalronde per 5 minuten
-const VERSIE = "23";                         // staat in de voetregel van de widget
+const VERSIE = "24";                         // staat in de voetregel van de widget
 // Een tik op de widget opent de app op de week van vandaag.
 const APP_URL = "https://christophecuppens.github.io/astyle-uren/?fromWidget=1";
 
@@ -135,6 +135,7 @@ function readCache() {
 }
 
 function writeCache(obj) {
+  obj.gecachet = Date.now();   // wanneer deze momentopname is opgeslagen
   try { fm.writeString(cachePath, JSON.stringify(obj)); } catch (error) {}
 }
 // Beide widgets delen één cache. Overschrijf hem niet met oudere gegevens.
@@ -385,7 +386,10 @@ const vandaag = dateKey(nu);
 const slot = syncSlot(nu);
 const info = { fout: null, cached: false, oud: false, geenStart: false, yearMin: null, yearPay: null };
 const oud = readCache();
-const gedeeld = !!(oud && oud.date === vandaag && oud.slot === slot);
+// Alleen een verse cache (minder dan 90 seconden oud) delen. Zo kan een oude
+// momentopname een nieuw bericht uit de app (bijv. een ingevuld einduur) niet
+// een hele 5-minutenronde tegenhouden.
+const gedeeld = !!(oud && oud.date === vandaag && oud.slot === slot && Date.now() - (Number(oud.gecachet) || 0) < 90 * 1000);
 
 let berichten = [];
 if (!sleutel) {
@@ -651,7 +655,10 @@ async function bouwWidget() {
     leeg.textColor = ZACHT;
   } else {
     let timer;
-    if (info.afgelopen) {
+    // Alleen zonder einduur loopt de teller live door. Met een einduur tonen we
+    // een vast getal, zodat de teller nooit voorbij het einduur doorloopt als
+    // iOS de widget later ververst dan gevraagd.
+    if (!info.toekomst && (info.afgelopen || info.eind)) {
       timer = rij.addText(info.duur);
     } else {
       timer = rij.addDate(info.startDate);
