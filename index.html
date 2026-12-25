@@ -2141,6 +2141,7 @@ $("kfSave").addEventListener("click", () => {
   if (bewerkKlant && bewerkKlant !== sl) delete state.klanten[bewerkKlant];
   state.klanten[sl] = { naam: naam, adres: adres, telefoon: telefoon };
   if (!saveState()) return;
+  markDirty();   // adresboek meteen naar de pc sturen
   sluitKlantForm();
   renderKlantBoek();
   if ($("clientSearch").value || toonAlle) searchClient();
@@ -2152,6 +2153,7 @@ $("kfDel").addEventListener("click", () => {
   const naam = (k && k.naam) || bewerkKlant;
   delete state.klanten[bewerkKlant];
   if (!saveState()) return;
+  markDirty();   // verwijdering meteen naar de pc sturen
   sluitKlantForm();
   renderKlantBoek();
   if ($("clientSearch").value || toonAlle) searchClient();
@@ -2800,7 +2802,7 @@ function buildExport() {
   flush();
   const recs = {};
   Object.keys(state.records).sort().forEach(k => { recs[k] = state.records[k]; });
-  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: state.deleted }, null, 2);
+  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: state.deleted, klanten: state.klanten }, null, 2);
 }
 function markExported() { state.lastExport = new Date().toISOString(); saveState(); $("lastExport").textContent = "Laatst gedeeld: " + new Date(state.lastExport).toLocaleString("nl-BE"); }
 
@@ -2940,7 +2942,7 @@ function buildWindow() {
   const limK = iso(lim), limT = lim.toISOString(), recs = {}, del = {};
   for (const k in state.records) if (validDayKey(k) && (k >= limK || (state.records[k].updated || "") >= limT)) recs[k] = state.records[k];
   for (const k in state.deleted) if (validDayKey(k) && (k >= limK || state.deleted[k] >= limT)) del[k] = state.deleted[k];
-  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: del });
+  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: del, klanten: state.klanten });
 }
 // Oude tombstones mogen weg: zelfde venster als buildWindow() gebruikt.
 function ruimOudeTombstones() {
@@ -3285,7 +3287,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v76";
+const APP_VER = "v77";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
