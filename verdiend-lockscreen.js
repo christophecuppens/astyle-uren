@@ -9,7 +9,7 @@ const REFRESH_MINUTEN = 5;                    // vraag elke 5 minuten; iOS besli
 const SYNC_MINUTEN = REFRESH_MINUTEN;         // één gedeelde ophaalronde per 5 minuten
 // Een tik op de widget opent de app op de week van vandaag.
 const APP_URL = "https://christophecuppens.github.io/astyle-uren/?fromWidget=1";
-const VERSIE = "L16";
+const VERSIE = "L17";
 
 const fm = FileManager.local();
 const cachePath = fm.joinPath(fm.documentsDirectory(), "werkuren-widget-cache.json");   // gedeeld met de grote widget
@@ -533,7 +533,7 @@ function maakBedragPlaatje(tekst, familie, bijgewerkt) {
     const nuTek = new Date();
     const verouderd = isVerouderd(bijgewerkt, nuTek);
     tekening.setFont(Font.systemFont(11));
-    tekening.setTextColor(verouderd ? new Color("#B45309") : Color.grayColor());
+    tekening.setTextColor(verouderd ? new Color("#B45309") : new Color("#6B7280"));
     tekening.drawTextInRect(
       `${verouderd ? "oud · " : ""}${bijgewerktTekst(bijgewerkt, nuTek)}`,
       new Rect(0, hoogte - 18, breedte, 14));
