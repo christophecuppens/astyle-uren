@@ -254,6 +254,26 @@
   .updbar[hidden] { display: none; }
   .updbar span { flex: 1; }
   .updbar button { background: #fff; color: var(--navy); border-color: #fff; font-weight: 700; min-height: 38px; padding: 6px 14px; }
+  /* Waarschuwing als de pc-app niet gelijk loopt met de telefoon. */
+  .letopbar { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: var(--r-sm);
+    padding: 10px 12px; margin-bottom: 14px; font-size: 13px; line-height: 1.4; }
+  .letopbar[hidden] { display: none; }
+  @media (prefers-color-scheme: dark) { .letopbar { background: #33240f; border-color: #6b4a17; color: #fcd34d; } }
+  /* Weekcontrole: korte lijst met wat opvalt in de bekeken week. */
+  .checkpanel { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
+  .checkpanel[hidden] { display: none; }
+  .checkpanel h2 { margin: 0 0 8px; }
+  .checkpanel ul { list-style: none; margin: 0; padding: 0; }
+  .checkpanel li { position: relative; padding: 5px 0 5px 18px; font-size: 14px; line-height: 1.4; }
+  .checkpanel li::before { content: ""; position: absolute; left: 2px; top: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .checkpanel li.fout { color: var(--danger); font-weight: 600; }
+  .checkpanel li.fout::before { background: var(--danger); }
+  .checkpanel li.letop { color: #b45309; }
+  .checkpanel li.letop::before { background: #f59e0b; }
+  .checkpanel li.ok { color: var(--green); font-weight: 600; }
+  .checkpanel li.ok::before { background: var(--green); }
+  .checkpanel .sub { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+  @media (prefers-color-scheme: dark) { .checkpanel li.letop { color: #fbbf24; } }
   /* Jaaroverzicht: per maand uren, bedrag, aankopen en vrije dagen. */
   #yearList { margin-top: 10px; font-size: 14px; }
   #yearList .ymrow, #yearList .ymsum { display: grid; grid-template-columns: minmax(0, 1fr) 72px 96px; column-gap: 8px; align-items: baseline; padding: 6px 0; }
@@ -391,6 +411,7 @@
   <p class="hint" id="safariHint" hidden>
     Je kijkt naar een losse Safari-pagina met eigen gegevens. Open de app via het icoon op je <strong>home screen</strong> voor actuele uren.
   </p>
+  <div class="letopbar" id="pcWarn" hidden role="status" aria-live="polite"></div>
 
   <div class="weekbar" id="weekBar">
     <div class="weeknav">
@@ -422,7 +443,9 @@
       <button id="printWeek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Afdrukken</button>
       <button id="deelWeek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>Collega</button>
     </div>
+    <button type="button" id="weekCheck" class="today-btn" aria-expanded="false" aria-controls="checkPanel">Controleer deze week</button>
   </div>
+  <div class="checkpanel" id="checkPanel" hidden></div>
 
   <div class="leeg" id="weekLeeg" hidden>
     <svg class="liko" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M9 15h6"/></svg>
@@ -522,6 +545,7 @@
       <div class="btns" id="pairRow"><input id="pairCode" placeholder="Koppelcode van de pc" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="pairBtn" class="primary">Koppel</button></div>
       <p id="pairStatus" style="margin:6px 0 0"></p>
       <p id="syncInfo" style="margin:6px 0 0;font-weight:600"></p>
+      <p id="pcAppInfo" style="margin:6px 0 0"></p>
       <button class="primary" id="syncNow" style="display:none;margin-top:8px">Nu syncen</button>
       <button class="link" id="pcForce" style="display:none">Gewiste pc-dagen terugzetten</button>
       <button class="link" id="unpair" style="display:none">Ontkoppelen</button>
@@ -598,7 +622,7 @@ const WEBAPP_OPEN_URL = "webapp://toshalbir.github.io/astyle/";
 const FROM_WIDGET = new URLSearchParams(location.search).get("fromWidget") === "1";
 
 /* ---------- opslag ---------- */
-let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {} };
+let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, pcVer: "", pcWeek: null };
 
 /* ---------- opslag valideren: geen enkele consument mag op vuile data crashen ---------- */
 function validDayKey(k) {
@@ -695,6 +719,17 @@ function cleanVrij(raw) {
   if (raw && typeof raw === "object" && !Array.isArray(raw)) Object.keys(raw).forEach(k => { if (validDayKey(k) && raw[k]) out[k] = true; });
   return out;
 }
+/* Weekminuten van de pc (per dag, uit de laatste pc-snapshot) voor de vergelijking
+   in de weekcontrole. Alleen geldige datums en minuten tussen 0 en 24 uur. */
+function cleanPcWeek(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || !validDayKey(raw.ma)) return null;
+  const min = {};
+  if (raw.min && typeof raw.min === "object" && !Array.isArray(raw.min)) Object.keys(raw.min).forEach(k => {
+    const v = Number(raw.min[k]);
+    if (validDayKey(k) && Number.isFinite(v) && v >= 0 && v <= 24 * 60) min[k] = Math.round(v);
+  });
+  return { ma: raw.ma, min: min, at: typeof raw.at === "string" ? raw.at : "" };
+}
 let laadFoutMelding = false;
 function loadState() {
   let raw = null;
@@ -707,6 +742,7 @@ function loadState() {
       state.vrij = cleanVrij(p.vrij);
       state.deposits = cleanDeposits(p.deposits); state.corrections = cleanCorrections(p.corrections);
       state.pair = p.pair || ""; state.fp = p.fp || ""; state.lastPc = p.lastPc || ""; state.dirty = !!p.dirty; state.lastSent = p.lastSent || null;
+      state.pcVer = typeof p.pcVer === "string" ? p.pcVer : ""; state.pcWeek = cleanPcWeek(p.pcWeek);
       state.rate = Number.isFinite(p.rate) && p.rate >= 0 && p.rate <= 100000 ? p.rate : 13;
       state.rateHistory = cleanRateHistory(p.rateHistory);
       state.lastExport = p.lastExport || null;
@@ -1277,6 +1313,7 @@ function updateTotals() {
     ww.textContent = leeg.length ? "Let op: nog geen uren op " + leeg.join(", ").replace(/, ([^,]*)$/, " en $1") + "." : "";
   }
   bijwerkenLeeg();
+  renderControle();
 }
 let scrollNaOpen = null;
 /* Meet de echte veilige bovenrand. In een iOS-web-app loopt de pagina onder
@@ -2044,6 +2081,71 @@ $("heatCard").addEventListener("toggle", () => {
   }
 });
 
+/* ---------- weekcontrole: klopt de week voor je hem deelt of afrondt? ---------- */
+const LANGE_DIENST = 16;          // uren; daarboven is een dag verdacht lang
+let controleOpen = false;
+function weekControle() {
+  const nu = new Date(), vandaagK = iso(nu);
+  const fouten = [], letop = [], tips = [];
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(weekStart, i), k = iso(d), rec = state.records[k], vrij = !!(state.vrij && state.vrij[k]);
+    const h = dayHours(k), naam = DAY_NAMES[i] + " " + fmtShort(d);
+    const start = rec && rec.start, eind = rec && rec.end;
+    if (start && !eind) {
+      if (k < vandaagK) fouten.push(naam + ": begon om " + tijdMooi(start) + ", maar er is geen einduur.");
+      else if (k > vandaagK) letop.push(naam + " ligt in de toekomst en heeft nog geen einduur.");
+    }
+    if (eind && !start) fouten.push(naam + ": einduur " + tijdMooi(eind) + " zonder beginuur.");
+    if (vrij && (start || eind)) letop.push(naam + " staat als vrije dag, maar heeft toch tijden.");
+    if (h > LANGE_DIENST) letop.push(naam + ": " + nl(h) + " uur is erg lang. Controleer begin- en einduur.");
+    if (k > vandaagK && h > 0) letop.push(naam + " ligt in de toekomst, maar heeft al " + nl(h) + " uur.");
+    if (h > 0 && !vrij && !rapportKlanten(rec || {}).length) tips.push(naam + ": geen klantnaam ingevuld.");
+  }
+  // Vergelijk met de pc en de pc-app, alleen voor de lopende week.
+  if (state.pair) {
+    const pv = pcAppMelding();
+    if (pv) letop.push(pv);
+    const pw = state.pcWeek;
+    if (pw && pw.ma === iso(weekStart)) {
+      let pcMin = 0, telMin = 0; const afwijkend = [];
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(weekStart, i), k = iso(d);
+        if (k >= vandaagK) break;                      // vandaag loopt nog
+        const p = Math.round(Number(pw.min && pw.min[k]) || 0), t = Math.round(dayHours(k) * 60);
+        pcMin += p; telMin += t;
+        if (p !== t) afwijkend.push(DAY_NAMES[i] + " " + fmtShort(d) + " (pc " + nl(p / 60) + " u, telefoon " + nl(t / 60) + " u)");
+      }
+      if (afwijkend.length) letop.push("De pc en de telefoon hebben andere uren: " + afwijkend.join("; ") + ". Stuur je wijzigingen naar de pc of haal de pc-gegevens op.");
+      else if (pw.at) tips.push("De pc en de telefoon zijn het eens over " + nl(telMin / 60) + " uur van de afgelopen dagen.");
+    } else if (state.lastPc) {
+      tips.push("Nog geen pc-gegevens van deze week om te vergelijken.");
+    }
+  }
+  return { fouten: fouten, letop: letop, tips: tips };
+}
+function renderControle() {
+  const knop = $("weekCheck"), panel = $("checkPanel");
+  if (!knop || !panel) return;
+  knop.setAttribute("aria-expanded", controleOpen ? "true" : "false");
+  knop.textContent = controleOpen ? "Controle verbergen" : "Controleer deze week";
+  if (!controleOpen) { panel.hidden = true; panel.innerHTML = ""; return; }
+  const r = weekControle();
+  let html = '<h2>Controle week ' + fmtShort(weekStart) + ' t/m ' + fmtShort(addDays(weekStart, 6)) + '</h2><ul>';
+  if (!r.fouten.length && !r.letop.length) html += '<li class="ok">Alles in orde voor deze week.</li>';
+  r.fouten.forEach(t => { html += '<li class="fout">' + esc(t) + '</li>'; });
+  r.letop.forEach(t => { html += '<li class="letop">' + esc(t) + '</li>'; });
+  r.tips.forEach(t => { html += '<li>' + esc(t) + '</li>'; });
+  html += '</ul>';
+  let tot = 0; for (let i = 0; i < 7; i++) tot += dayHours(iso(addDays(weekStart, i)));
+  html += '<div class="sub">Totaal deze week: ' + nl(tot) + ' u.' + (r.fouten.length || r.letop.length ? " Los de punten met een rode of oranje stip op voor je de week deelt of doorstuurt." : "") + '</div>';
+  panel.innerHTML = html; panel.hidden = false;
+}
+$("weekCheck").addEventListener("click", () => {
+  flush();
+  controleOpen = !controleOpen;
+  renderControle();
+});
+
 /* ---------- navigatie ---------- */
 let weekWisselTimer = null;
 function goWeek(days) {
@@ -2668,6 +2770,17 @@ function mergePc(d, force, busyKey) {
 }
 /*MERGE-END*/
 let pulling = false, pullNote = "", skipDelCount = 0;
+/* Weekminuten van de pc uit een snapshot, vóór het samenvoegen. Zo kan de
+   weekcontrole later zien of pc en telefoon dezelfde uren hebben. */
+function pcWeekVanSnapshot(snap, nu) {
+  const recs = snap && snap.records && typeof snap.records === "object" ? snap.records : {};
+  const ma = mondayOf(nu), min = {};
+  for (let i = 0; i < 7; i++) {
+    const k = iso(addDays(ma, i));
+    min[k] = Math.round(recordMinutes(k, snap && snap.deleted && snap.deleted[k] ? null : recs[k], nu));
+  }
+  return { ma: iso(ma), min: min, at: snap && typeof snap.written === "string" ? snap.written : "" };
+}
 async function pullPc(force) {
   if (!state.pair || pulling || document.visibilityState !== "visible") return;
   // Editor open = draft eerst opslaan, ongeacht waar de focus staat. Anders
@@ -2720,6 +2833,9 @@ async function pullPc(force) {
       if (!force && state.lastPc === best.written) {
         pullNote = "pc " + tijd + ": ongewijzigd";       // zelfde snapshot niet opnieuw verwerken
       } else {
+        // Versie van de pc-app en de pc-weekminuten onthouden voor de controles.
+        state.pcVer = typeof best.app === "string" ? best.app : "";
+        state.pcWeek = pcWeekVanSnapshot(best, new Date());
         const m = mergePc(best, force, beschermKey);
         skipDelCount = m.skipDel; state.lastPc = best.written; saveState();
         if (m.n || m.cash) { if (editorOpen && !force) refreshHeaders(); else render(); }
@@ -2735,6 +2851,20 @@ async function pullPc(force) {
 }
 function maybeSend() {
   if (state.pair && (state.dirty || !state.lastSent || Date.now() - Date.parse(state.lastSent) > 600000)) trySend(true);
+}
+/* ---------- pc-app en telefoon gelijk? ---------- */
+function pcAppMelding() {
+  if (!state.pair || !state.lastPc) return "";
+  const pc = versieNummer(state.pcVer), app = versieNummer(APP_VER);
+  if (pc === app) return "";
+  if (!pc) return "De pc-app is ouder dan de telefoon (" + APP_VER + ") en herkent de nieuwste wijzigingen niet. Werk de pc-app bij.";
+  if (pc < app) return "De pc-app is ouder (v" + pc + ") dan de telefoon (" + APP_VER + "). Werk de pc-app bij, anders werken de widget en het jaartotaal niet goed.";
+  return "De pc-app is nieuwer (v" + pc + ") dan de telefoon (" + APP_VER + "). Werk de telefoon-app bij.";
+}
+function updatePcMelding() {
+  const el = $("pcWarn"); if (!el) return;
+  const tekst = pcAppMelding();
+  el.hidden = !tekst; el.textContent = tekst || "";
 }
 function setPairStatus(t) {
   $("pairRow").style.display = state.pair ? "none" : "flex";
@@ -2759,6 +2889,14 @@ function setPairStatus(t) {
     else tekst = "Nog niet gesynchroniseerd.";
     info.textContent = tekst; info.style.color = kleur;
   }
+  const pcInfo = $("pcAppInfo");
+  if (pcInfo) {
+    if (state.pcVer) pcInfo.textContent = "pc-app: " + state.pcVer + (pcAppMelding() ? "" : " (gelijk aan de telefoon)");
+    else if (state.pair && state.lastPc) pcInfo.textContent = "pc-app: versie onbekend (ouder dan " + APP_VER + ")";
+    else pcInfo.textContent = "";
+  }
+  updatePcMelding();
+  renderControle();
   zetSyncBolletje();
 }
 async function syncNu() {
@@ -2790,14 +2928,14 @@ $("pairBtn").addEventListener("click", () => {
   const c = $("pairCode").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (c.length !== 24) { toast("Code heeft " + c.length + " tekens, het moeten er 24 zijn."); return; }
   if (!/^[A-HJKMNP-Z2-9]{24}$/.test(c)) { toast("De code bevat een ongeldig teken (geen 0, 1, O, I of L)."); return; }
-  state.pair = c; state.fp = ""; state.dirty = true; saveState(); $("pairCode").value = "";
+  state.pair = c; state.fp = ""; state.dirty = true; state.pcVer = ""; state.pcWeek = null; state.lastPc = ""; saveState(); $("pairCode").value = "";
   widgetLastBody = ""; publishStart();   // koppelcode veranderd: widget meteen naar het nieuwe kanaal
   derive(c).then(d => { state.fp = d.topic.slice(3, 9); saveState(); setPairStatus(); })
     .catch(() => { pullNote = "versleuteling niet beschikbaar (https nodig?)"; setPairStatus(); });
   setPairStatus(); trySend(true);
 });
 $("unpair").addEventListener("click", () => {
-  if (confirm("Ontkoppelen?")) { state.pair = ""; skipDelCount = 0; saveState(); setPairStatus(); }
+  if (confirm("Ontkoppelen?")) { state.pair = ""; state.pcVer = ""; state.pcWeek = null; state.lastPc = ""; skipDelCount = 0; saveState(); setPairStatus(); }
 });
 function bijWeggaan() {
   // Eén volgorde: eerst opslaan, dan sync, dan de widget met de nú geldige data.
@@ -2889,7 +3027,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v69";
+const APP_VER = "v70";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
