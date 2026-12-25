@@ -798,6 +798,15 @@ function laadKlanten(klantenRaw, adressenRaw) {
 }
 function klantVoor(naam) { return state.klanten[adresSleutel(naam)] || null; }
 function adresVoor(naam) { const k = klantVoor(naam); return k ? k.adres : ""; }
+/* Adresboek van de pc overnemen als de telefoon er zelf geen heeft (bv. na herinstallatie). */
+function herstelKlantenVanPc(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  if (Object.keys(state.klanten).length) return false;
+  const nk = cleanKlanten(raw);
+  if (!Object.keys(nk).length) return false;
+  state.klanten = nk;
+  return true;
+}
 /* Weekminuten van de pc (per dag, uit de laatste pc-snapshot) voor de vergelijking
    in de weekcontrole. Alleen geldige datums en minuten tussen 0 en 24 uur. */
 function cleanPcWeek(raw) {
@@ -2867,8 +2876,9 @@ $("restoreFile").addEventListener("change", async e => {
       else nieuwe[k].updated = typeof d.written === "string" ? d.written : new Date().toISOString();
     });
     const keys = Object.keys(nieuwe);
-    if (!keys.length) { toast("Geen geldige dagen in dit bestand."); return; }
-    if (!confirm(keys.length + " dag(en) terugzetten?")) return;
+    const klantenTerug = !Object.keys(state.klanten).length && Object.keys(cleanKlanten(d.klanten)).length > 0;
+    if (!keys.length && !klantenTerug) { toast("Geen geldige dagen in dit bestand."); return; }
+    if (!confirm(keys.length ? keys.length + " dag(en) terugzetten?" : "Adresboek van de pc terugzetten?")) return;
     Object.assign(state.records, nieuwe);
     if (Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000) state.rate = d.rate;
     if (Array.isArray(d.rateHistory) && d.rateHistory.length) {
@@ -2876,8 +2886,12 @@ $("restoreFile").addEventListener("change", async e => {
     }
     if (d.deposits && typeof d.deposits === "object") state.deposits = cleanDeposits(d.deposits);
     if (d.corrections && typeof d.corrections === "object") state.corrections = cleanCorrections(d.corrections);
+    const klantenBij = herstelKlantenVanPc(d.klanten);
     if (keys.length) markDirty();
-    saveState(); render(); toast(keys.length + " dag(en) hersteld.");
+    const meldingen = [];
+    if (keys.length) meldingen.push(keys.length + " dag(en) hersteld.");
+    if (klantenBij) meldingen.push("Adresboek van de pc hersteld.");
+    saveState(); render(); toast(meldingen.join(" "));
   } catch (err) { toast("Dit is geen geldig pc-bestand."); }
 });
 
@@ -2978,7 +2992,7 @@ async function trySend(force, leave) {
 function mergePc(d, force, busyKey) {
   const ts = v => { const t = Date.parse(v); return Number.isFinite(t) ? t : -Infinity; };
   let n = 0, skipDel = 0, blocked = 0;
-  const voor = JSON.stringify([state.records, state.deleted, state.deposits, state.corrections]);
+  const voor = JSON.stringify([state.records, state.deleted, state.deposits, state.corrections, state.klanten]);
   const written = typeof d.written === "string" ? d.written : "";
   const pcRecords = cleanRecords(d.records), pcDeleted = cleanDeleted(d.deleted);
   for (const k in pcRecords) {
@@ -3025,8 +3039,10 @@ function mergePc(d, force, busyKey) {
     const nc = cleanCorrections(d.corrections);
     if (JSON.stringify(nc) !== JSON.stringify(state.corrections)) { state.corrections = nc; cash = true; }
   }
-  if (JSON.stringify([state.records, state.deleted, state.deposits, state.corrections]) !== voor) mergeEpoch++;
-  return { n, skipDel, cash, blocked };
+  // Adresboek van de pc overnemen als de telefoon er zelf geen heeft (bv. na herinstallatie).
+  const klanten = herstelKlantenVanPc(d.klanten);
+  if (JSON.stringify([state.records, state.deleted, state.deposits, state.corrections, state.klanten]) !== voor) mergeEpoch++;
+  return { n, skipDel, cash, blocked, klanten };
 }
 /*MERGE-END*/
 let pulling = false, pullNote = "", skipDelCount = 0;
@@ -3098,11 +3114,14 @@ async function pullPc(force) {
         state.pcWeek = pcWeekVanSnapshot(best, new Date());
         const m = mergePc(best, force, beschermKey);
         skipDelCount = m.skipDel; state.lastPc = best.written; saveState();
+        if (m.klanten) renderKlantBoek();
         if (m.n || m.cash) { if (editorOpen && !force) refreshHeaders(); else render(); }
         if (m.n) toast(m.n + " dag(en) van de pc");
+        else if (m.klanten) toast("Adresboek van de pc hersteld.");
         pullNote = "pc " + tijd + ": " + m.n + " bijgewerkt"
           + (m.skipDel ? ", " + m.skipDel + " eerder gewist" : "")
-          + (m.blocked ? ", open dag niet bijgewerkt (pc heeft nieuwere uren)" : "");
+          + (m.blocked ? ", open dag niet bijgewerkt (pc heeft nieuwere uren)" : "")
+          + (m.klanten ? ", adresboek hersteld" : "");
       }
     }
   } catch (e) { pullNote = "pc: fout (" + (e && e.message ? e.message : e) + ")"; }
@@ -3287,7 +3306,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v77";
+const APP_VER = "v78";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
