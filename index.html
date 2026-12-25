@@ -619,7 +619,7 @@ if (window.matchMedia) {
   else if (darkMQ.addListener) darkMQ.addListener(themaWissel);
 }
 // Widget-tikken openen een gewone https-link; de handmatige link blijft bruikbaar.
-const WEBAPP_OPEN_URL = "webapp://toshalbir.github.io/astyle/";
+const WEBAPP_OPEN_URL = "webapp://christophecuppens.github.io/astyle-uren/";
 const FROM_WIDGET = new URLSearchParams(location.search).get("fromWidget") === "1";
 
 /* ---------- opslag ---------- */
@@ -3075,7 +3075,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v72";
+const APP_VER = "v73";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
