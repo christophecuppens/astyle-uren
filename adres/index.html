@@ -48,6 +48,13 @@
   .search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
   .search button { flex: none; width: 46px; padding: 0; font-size: 18px; color: var(--muted); }
   .count { font-size: 13px; color: var(--muted); margin: 0 2px 10px; }
+  .az { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin: 0 0 12px; }
+  .az button { width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%; font-size: 14px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; }
+  .az button.uit { opacity: .3; }
+  .klant { scroll-margin-top: 12px; }
+  .klant.flash { outline: 3px solid var(--navy); outline-offset: 2px; }
+  @media (prefers-color-scheme: dark) { .klant.flash { outline-color: #7fb0ea; } }
   .klant { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px;
     margin-bottom: 12px; box-shadow: var(--shadow); }
   .klant h2 { margin: 0 0 4px; font-size: 18px; overflow-wrap: anywhere; }
@@ -101,6 +108,7 @@
     <input id="zoek" type="search" placeholder="Zoek op naam, adres of plaats" autocomplete="off" autocapitalize="words" enterkeyhint="search" aria-label="Klant zoeken">
     <button id="wis" aria-label="Zoeken wissen" hidden>&#10005;</button>
   </div>
+  <nav class="az" id="az" aria-label="Ga naar een letter" hidden></nav>
   <p class="count" id="count"></p>
   <div id="list"></div>
   <div class="backup">
@@ -250,6 +258,33 @@ function laagAdres(k) {
   return [k.urbanisatie, k.blok && "Blok " + k.blok, k.verdieping && "Verdieping " + k.verdieping,
     k.appartement && "App. " + k.appartement].filter(Boolean).join(" · ");
 }
+function letterVan(naam) {
+  const m = String(naam || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().match(/[A-Z]/);
+  return m ? m[0] : "";
+}
+function toonLetters(lijstInBeeld, wrap) {
+  const az = $("az");
+  az.textContent = "";
+  az.hidden = lijstInBeeld.length === 0;
+  if (az.hidden) return;
+  const aanwezig = new Set(lijstInBeeld.map(k => letterVan(k.naam)));
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(L => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = L;
+    b.setAttribute("aria-label", "Naar namen met " + L);
+    if (!aanwezig.has(L)) { b.disabled = true; b.className = "uit"; }
+    b.addEventListener("click", () => {
+      const doel = Array.from(wrap.querySelectorAll(".klant")).find(c => c.dataset.letter === L);
+      if (!doel) return;
+      doel.scrollIntoView({ behavior: "smooth", block: "start" });
+      doel.classList.add("flash");
+      clearTimeout(b._t);
+      b._t = setTimeout(() => doel.classList.remove("flash"), 1400);
+    });
+    az.appendChild(b);
+  });
+}
 function kaartUrl(k) {
   if (k.lat != null && k.lon != null) {
     return "https://maps.apple.com/?ll=" + k.lat + "," + k.lon + "&q=" + encodeURIComponent(k.naam);
@@ -274,6 +309,7 @@ function toon() {
     d.className = "leeg";
     d.innerHTML = "<b>Nog geen klanten</b>Tik op <b style=\"display:inline\">+ Klant toevoegen</b> om het eerste adres te bewaren.";
     wrap.appendChild(d);
+    toonLetters([], wrap);
     return;
   }
   if (lijst.length === 0) {
@@ -281,11 +317,13 @@ function toon() {
     d.className = "leeg";
     d.innerHTML = "<b>Geen klant gevonden</b>Probeer een andere zoekterm.";
     wrap.appendChild(d);
+    toonLetters([], wrap);
     return;
   }
   lijst.forEach(k => {
     const card = document.createElement("article");
     card.className = "klant";
+    card.dataset.letter = letterVan(k.naam);
     const h = document.createElement("h2");
     h.textContent = k.naam;
     card.appendChild(h);
@@ -335,6 +373,7 @@ function toon() {
     card.appendChild(locBtn);
     wrap.appendChild(card);
   });
+  toonLetters(lijst, wrap);
 }
 const LOC_GOED = 20;
 const LOC_WACHT = 15000;
