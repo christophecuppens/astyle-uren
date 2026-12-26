@@ -99,6 +99,10 @@
   .klant .btns button.locbtn { flex: 1 1 auto; min-height: 34px; padding: 5px 12px; font-size: 14px; color: var(--muted); }
   .klant .btns.los { margin-top: 6px; }
   .klant .btns button.kaart { color: var(--navy); border-color: var(--navy); font-weight: 600; }
+  .klant .fotos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .klant .fotos button { width: 68px; height: 68px; min-height: 0; padding: 0; flex: none; border-radius: 10px; overflow: hidden; }
+  .klant .fotos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #fotoGroot { width: 100%; max-height: 65vh; object-fit: contain; border-radius: 12px; background: #000; display: block; margin-top: 8px; }
   @media (prefers-color-scheme: dark) { .klant .btns button.kaart { color: #bcd8ff; border-color: #7fb0ea; } }
   .leeg { background: var(--card); border: 1px dashed var(--line); border-radius: var(--r); padding: 22px 16px;
     color: var(--muted); text-align: center; font-size: 14px; line-height: 1.45; }
@@ -259,6 +263,13 @@
     </div>
   </form>
 </dialog>
+<input type="file" id="fotoBestand" accept="image/*" multiple hidden>
+<dialog id="fotoDlg">
+  <h2 id="fotoTitel">Foto</h2>
+  <p class="muted" id="fotoDatum" style="margin:0;color:var(--muted);font-size:14px"></p>
+  <img id="fotoGroot" alt="">
+  <div class="acts"><button type="button" id="fotoWis" class="danger">Verwijder</button><button type="button" id="fotoSluit">Sluiten</button></div>
+</dialog>
 <dialog id="kaartDlg">
   <h2>Kaart van de klanten</h2>
   <div id="kaartMap"></div>
@@ -271,7 +282,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "17";
+const APP_VERSIE = "18";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -601,6 +612,100 @@ function deelKlant(k) {
     });
   } else kopieer(tekst, "Klantgegevens gekopieerd.");
 }
+// Foto's per klant. Ze staan alleen op dit toestel (in de opslag van de browser),
+// niet in de cloud-back-up. Daardoor blijven de adressen klein en snel.
+const FOTO_DB = "astyle-adressen-fotos";
+const FOTO_MAX = 640;
+let fotoDb = null;
+let fotos = new Map();
+let fotoKlantId = null;
+let fotoOpen = null;
+function openFotos() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error("geen opslag"));
+    const r = indexedDB.open(FOTO_DB, 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains("fotos")) d.createObjectStore("fotos", { keyPath: "sleutel" });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function voegFotoGeheugen(f) {
+  const lijst = fotos.get(f.klantId) || [];
+  if (!lijst.some(x => x.id === f.id)) lijst.push({ id: f.id, data: f.data, datum: f.datum });
+  lijst.sort((a, b) => (a.datum || 0) - (b.datum || 0));
+  fotos.set(f.klantId, lijst);
+}
+function laadFotos() {
+  return openFotos().then(db => {
+    fotoDb = db;
+    return new Promise((res, rej) => {
+      const q = db.transaction("fotos", "readonly").objectStore("fotos").getAll();
+      q.onsuccess = () => res(q.result || []);
+      q.onerror = () => rej(q.error);
+    });
+  }).then(alle => {
+    alle.forEach(voegFotoGeheugen);
+    detailBijwerken();
+  }).catch(() => { fotoDb = null; });
+}
+function bewaarFoto(f) {
+  return new Promise((res, rej) => {
+    if (!fotoDb) return rej(new Error("geen opslag"));
+    const tx = fotoDb.transaction("fotos", "readwrite");
+    tx.objectStore("fotos").put({ sleutel: f.klantId + "|" + f.id, klantId: f.klantId, id: f.id, data: f.data, datum: f.datum });
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+function wisFotoDb(klantId, fotoId) {
+  return new Promise(res => {
+    if (!fotoDb) return res();
+    const tx = fotoDb.transaction("fotos", "readwrite");
+    tx.objectStore("fotos").delete(klantId + "|" + fotoId);
+    tx.oncomplete = () => res();
+    tx.onerror = () => res();
+  });
+}
+function maakFotoKlein(file) {
+  return new Promise((res, rej) => {
+    if (!file || !/^image\//.test(file.type || "")) return rej(new Error("geen afbeelding"));
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) return rej(new Error("leeg"));
+      const s = Math.min(1, FOTO_MAX / Math.max(w, h));
+      w = Math.max(1, Math.round(w * s)); h = Math.max(1, Math.round(h * s));
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+      g.drawImage(img, 0, 0, w, h);
+      try { res(c.toDataURL("image/jpeg", 0.6)); } catch (e) { rej(e); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("geen afbeelding")); };
+    img.src = url;
+  });
+}
+function kiesFoto(k) {
+  if (!fotoDb) { toast("Foto's bewaren lukt niet op dit toestel."); return; }
+  fotoKlantId = k.id;
+  $("fotoBestand").click();
+}
+function openFoto(klantId, fotoId) {
+  const f = (fotos.get(klantId) || []).find(x => x.id === fotoId);
+  const k = klanten.find(x => x.id === klantId);
+  if (!f || !k) return;
+  fotoOpen = { klantId, fotoId };
+  $("fotoTitel").textContent = k.naam;
+  $("fotoDatum").textContent = "Foto van " + datumTekst(f.datum);
+  $("fotoGroot").src = f.data;
+  $("fotoDlg").showModal();
+}
 function volAdres(k) {
   return [k.adres, [k.postcode, k.gemeente].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 }
@@ -907,6 +1012,23 @@ function vulDetail(k, wrap) {
     a.textContent = k.mail; p.appendChild(a); card.appendChild(p);
   }
   if (k.notitie) { const p = document.createElement("p"); p.className = "note"; p.textContent = k.notitie; card.appendChild(p); }
+  const fotosVan = fotos.get(k.id) || [];
+  if (fotosVan.length) {
+    const rij = document.createElement("div");
+    rij.className = "fotos";
+    fotosVan.forEach(f => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.title = "Foto bekijken";
+      b.setAttribute("aria-label", "Foto van " + k.naam + " bekijken");
+      const im = document.createElement("img");
+      im.src = f.data; im.alt = "";
+      b.appendChild(im);
+      b.addEventListener("click", () => openFoto(k.id, f.id));
+      rij.appendChild(b);
+    });
+    card.appendChild(rij);
+  }
   const btns = document.createElement("div");
   btns.className = "btns";
   if (adr || (k.lat != null && k.lon != null)) {
@@ -958,6 +1080,13 @@ function vulDetail(k, wrap) {
   contactBtn.title = "Bewaar of stuur deze klant als contact";
   contactBtn.addEventListener("click", () => bewaarContact(k));
   btns2.appendChild(contactBtn);
+  const fotoBtn = document.createElement("button");
+  fotoBtn.type = "button";
+  fotoBtn.className = "locbtn";
+  fotoBtn.textContent = fotosVan.length ? "Foto toevoegen (" + fotosVan.length + ")" : "Foto toevoegen";
+  fotoBtn.title = "Voeg een foto van deze klant toe";
+  fotoBtn.addEventListener("click", () => kiesFoto(k));
+  btns2.appendChild(fotoBtn);
   const deelBtn = document.createElement("button");
   deelBtn.type = "button";
   deelBtn.className = "locbtn";
@@ -1347,10 +1476,45 @@ $("backupRestore").addEventListener("click", () => {
   toast("Back-up teruggezet.");
 });
 
+$("fotoBestand").addEventListener("change", async e => {
+  const bestanden = Array.from(e.target.files || []);
+  e.target.value = "";
+  const klantId = fotoKlantId;
+  fotoKlantId = null;
+  if (!klantId || !bestanden.length) return;
+  let n = 0;
+  for (const file of bestanden) {
+    try {
+      const data = await maakFotoKlein(file);
+      const foto = { klantId: klantId, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), data: data, datum: Date.now() };
+      await bewaarFoto(foto);
+      voegFotoGeheugen(foto);
+      n++;
+    } catch (err) {}
+  }
+  detailBijwerken();
+  if (n === 0) toast("De foto kon niet toegevoegd worden.");
+  else toast(n === 1 ? "Foto toegevoegd." : n + " foto's toegevoegd.");
+});
+$("fotoSluit").addEventListener("click", () => $("fotoDlg").close());
+$("fotoWis").addEventListener("click", () => {
+  if (!fotoOpen) return;
+  const { klantId, fotoId } = fotoOpen;
+  if (!confirm("Deze foto verwijderen?")) return;
+  const lijst = (fotos.get(klantId) || []).filter(x => x.id !== fotoId);
+  if (lijst.length) fotos.set(klantId, lijst); else fotos.delete(klantId);
+  wisFotoDb(klantId, fotoId);
+  fotoOpen = null;
+  $("fotoDlg").close();
+  detailBijwerken();
+  toast("Foto verwijderd.");
+});
+
 laadSync();
 laadWeken();
 klanten = laad();
 toon();
+laadFotos();
 toonBackupInfo();
 toonCloudInfo();
 cloudHaal(true);
