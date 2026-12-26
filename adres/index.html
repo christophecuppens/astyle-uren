@@ -59,6 +59,9 @@
   .klant button.adr2:active { transform: none; }
   #kaartDlg .muted { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
   #kaartMap { height: 58vh; border-radius: 12px; border: 1px solid var(--line); margin-top: 10px; }
+  .leaflet-tooltip.kaartnaam { background: rgba(255,255,255,.86); border: 0; box-shadow: none; padding: 1px 4px; border-radius: 4px;
+    font-size: 11px; font-weight: 600; line-height: 1.25; color: #14202e; white-space: nowrap; }
+  .leaflet-tooltip.kaartnaam::before { display: none; }
   .az { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; margin: 0 0 12px; }
   .az button { width: 100%; max-width: 32px; aspect-ratio: 1; height: auto; min-height: 0; padding: 0; border-radius: 50%;
     justify-self: center; font-size: 14px; font-weight: 700; color: var(--danger); display: flex; align-items: center; justify-content: center; }
@@ -559,7 +562,8 @@ function openKaart() {
   met.forEach(k => {
     const ll = [k.lat, k.lon];
     pts.push(ll);
-    const m = L.circleMarker(ll, { radius: 8, weight: 2, color: "#17365d", fillColor: "#176b45", fillOpacity: .9 }).addTo(kaart);
+    const m = L.circleMarker(ll, { radius: 8, weight: 2, color: "#ffffff", fillColor: "#d70015", fillOpacity: 1 }).addTo(kaart);
+    m.bindTooltip(k.naam, { permanent: true, direction: "auto", offset: [8, 0], className: "kaartnaam" });
     const d = document.createElement("div");
     const b = document.createElement("b"); b.textContent = k.naam; d.appendChild(b);
     const a = volAdres(k);
