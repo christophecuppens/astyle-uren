@@ -188,9 +188,11 @@ function schoonKlant(k) {
     tel: schoon(k.tel, 40), mail: schoon(k.mail, 120),
     notitie: String(k.notitie || "").trim().slice(0, 1000),
     lat: Number.isFinite(Number(k.lat)) && k.lat !== "" && k.lat != null ? Number(k.lat) : null,
-    lon: Number.isFinite(Number(k.lon)) && k.lon !== "" && k.lon != null ? Number(k.lon) : null
+    lon: Number.isFinite(Number(k.lon)) && k.lon !== "" && k.lon != null ? Number(k.lon) : null,
+    acc: Number.isFinite(Number(k.acc)) && k.acc !== "" && k.acc != null && Number(k.acc) >= 0 ? Number(k.acc) : null
   };
-  if (k.lat == null || k.lon == null || Math.abs(out.lat) > 90 || Math.abs(out.lon) > 180) { out.lat = null; out.lon = null; }
+  if (k.lat == null || k.lon == null || Math.abs(out.lat) > 90 || Math.abs(out.lon) > 180) { out.lat = null; out.lon = null; out.acc = null; }
+  if (out.lat == null) out.acc = null;
   return out;
 }
 function schoonLijst(raw) {
@@ -291,7 +293,7 @@ function toon() {
     if (adr) { const p = document.createElement("p"); p.className = "adr2"; p.textContent = adr; card.appendChild(p); }
     const laag = laagAdres(k);
     if (laag) { const p = document.createElement("p"); p.className = "muted"; p.textContent = laag; card.appendChild(p); }
-    if (k.lat != null && k.lon != null) { const p = document.createElement("p"); p.className = "loc"; p.textContent = "Locatie bewaard"; card.appendChild(p); }
+    if (k.lat != null && k.lon != null) { const p = document.createElement("p"); p.className = "loc"; p.textContent = "Locatie bewaard" + (k.acc != null ? " (\u00b1 " + Math.max(1, Math.round(k.acc)) + " m)" : ""); card.appendChild(p); }
     if (k.tel) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Tel. " + k.tel; card.appendChild(p); }
     if (k.mail) { const p = document.createElement("p"); p.className = "muted"; p.textContent = k.mail; card.appendChild(p); }
     if (k.notitie) { const p = document.createElement("p"); p.className = "note"; p.textContent = k.notitie; card.appendChild(p); }
@@ -334,28 +336,54 @@ function toon() {
     wrap.appendChild(card);
   });
 }
+const LOC_GOED = 20;
+const LOC_WACHT = 15000;
 function bewaarLocatie(k, knop) {
   if (!navigator.geolocation) { toast("Deze telefoon geeft geen locatie door aan de app."); return; }
   const oud = knop.textContent;
+  let beste = null, klaar = false, watchId = null, timer = null;
   knop.disabled = true;
   knop.textContent = "Locatie zoeken\u2026";
-  navigator.geolocation.getCurrentPosition(pos => {
-    const k2 = klanten.find(x => x.id === k.id);
+  function stop() {
+    if (klaar) return;
+    klaar = true;
+    if (watchId != null && navigator.geolocation.clearWatch) navigator.geolocation.clearWatch(watchId);
+    if (timer) clearTimeout(timer);
     knop.disabled = false;
     knop.textContent = oud;
+  }
+  function opslaan() {
+    const k2 = klanten.find(x => x.id === k.id);
     if (!k2) return;
-    k2.lat = Math.round(pos.coords.latitude * 1e6) / 1e6;
-    k2.lon = Math.round(pos.coords.longitude * 1e6) / 1e6;
+    k2.lat = Math.round(beste.lat * 1e6) / 1e6;
+    k2.lon = Math.round(beste.lon * 1e6) / 1e6;
+    k2.acc = Math.round(beste.acc * 10) / 10;
     bewaar();
     toon();
-    toast("Locatie opgeslagen voor " + k2.naam + ".");
-  }, err => {
-    knop.disabled = false;
-    knop.textContent = oud;
+    toast("Locatie opgeslagen voor " + k2.naam + " (\u00b1 " + Math.max(1, Math.round(k2.acc)) + " m).");
+  }
+  function fout(err) {
+    if (klaar) return;
+    stop();
+    if (beste) { opslaan(); return; }
     toast(err && err.code === 1
       ? "Geen toestemming voor locatie. Zet dit aan bij Instellingen \u2192 Safari \u2192 Locatie."
       : "Locatie ophalen is niet gelukt. Probeer het buiten of bij een raam.");
-  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  }
+  timer = setTimeout(() => {
+    if (klaar) return;
+    stop();
+    if (beste) opslaan();
+    else toast("Geen locatie gevonden binnen 15 seconden. Probeer het buiten of bij een raam.");
+  }, LOC_WACHT);
+  watchId = navigator.geolocation.watchPosition(pos => {
+    if (klaar) return;
+    const c = pos.coords;
+    const acc = Number.isFinite(c.accuracy) ? c.accuracy : 9999;
+    if (!beste || acc < beste.acc) beste = { lat: c.latitude, lon: c.longitude, acc: acc };
+    if (beste.acc <= LOC_GOED) { stop(); opslaan(); }
+    else knop.textContent = "Locatie zoeken\u2026 (\u00b1 " + Math.round(beste.acc) + " m)";
+  }, fout, { enableHighAccuracy: true, timeout: LOC_WACHT, maximumAge: 0 });
 }
 function openForm(k) {
   bewerkId = k ? k.id : null;
@@ -381,7 +409,7 @@ $("annuleer").addEventListener("click", () => $("dlg").close());
 $("locWis").addEventListener("click", () => {
   const k = klanten.find(x => x.id === bewerkId);
   if (!k) return;
-  k.lat = null; k.lon = null;
+  k.lat = null; k.lon = null; k.acc = null;
   bewaar();
   toon();
   $("locWis").hidden = true;
