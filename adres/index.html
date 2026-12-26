@@ -73,20 +73,13 @@
     background: none; border: 0; border-radius: var(--r); padding: 11px 14px; min-height: 46px;
     font-size: 16px; font-weight: 600; text-align: left; color: var(--text); }
   .naamknop:active { transform: none; background: var(--bg); }
-  .naamknop .pijl { color: var(--muted); font-size: 22px; line-height: 1; flex: none; }
-  #detail { position: fixed; inset: 0; z-index: 30; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch;
-    transform: translateX(100%); visibility: hidden;
-    transition: transform .32s cubic-bezier(.22,.8,.28,1), visibility 0s linear .32s; }
-  #detail.open { transform: translateX(0); visibility: visible;
-    transition: transform .32s cubic-bezier(.22,.8,.28,1), visibility 0s; }
-  #detail .dtop { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 8px; }
-  #detail .dtop button { min-height: 34px; padding: 4px 12px; font-size: 14px; font-weight: 600; color: var(--navy); }
-  @media (prefers-color-scheme: dark) { #detail .dtop button { color: #bcd8ff; } }
-  #detail .binnen { max-width: 560px; margin: 0 auto; padding: 2px 14px calc(env(safe-area-inset-bottom, 0px) + 24px);
-    opacity: 0; transform: translateY(10px); transition: opacity .18s ease, transform .18s ease; }
-  #detail.open .binnen { opacity: 1; transform: none; transition: opacity .28s ease .12s, transform .28s ease .12s; }
-  #detail .klant { padding: 12px 14px; margin-bottom: 0; }
-  body.detail-open { overflow: hidden; }
+  .naamknop .pijl { color: var(--muted); font-size: 22px; line-height: 1; flex: none; transition: transform .32s cubic-bezier(.22,.8,.28,1); }
+  .klant.open .naamknop .pijl { transform: rotate(90deg); }
+  .detailvak { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s cubic-bezier(.22,.8,.28,1); }
+  .detailvak > .detailbinnen { overflow: hidden; min-height: 0; opacity: 0; transition: opacity .18s ease; }
+  .klant.open .detailvak { grid-template-rows: 1fr; }
+  .klant.open .detailvak > .detailbinnen { opacity: 1; transition: opacity .28s ease .1s; }
+  .detailkader { padding: 10px 14px 12px; border-top: 1px solid var(--line); }
   .klant h2 { margin: 0 0 2px; font-size: 17px; overflow-wrap: anywhere; }
   .klant p { margin: 1px 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
   .klant .muted { color: var(--muted); font-size: 13px; }
@@ -129,7 +122,7 @@
   .backup .btns button { width: 100%; }
   .backup input { margin: 4px 0 8px; font-size: 15px; }
   .backup label { display: block; font-size: 13px; color: var(--muted); margin-top: 8px; }
-  @media (prefers-reduced-motion: reduce) { button, .toast, #detail, #detail .binnen { transition: none; } button:active, .fab:active { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { button, .toast, .naamknop .pijl, .detailvak, .detailvak > .detailbinnen { transition: none; } button:active, .fab:active { transform: none; } }
 </style>
 </head>
 <body>
@@ -183,11 +176,6 @@
   </div>
 </main>
 <button class="fab primary" id="nieuw">+ Klant toevoegen</button>
-
-<div id="detail" aria-hidden="true">
-  <div class="dtop"><button type="button" id="detailTerug">&#8249; Klanten</button></div>
-  <div class="binnen"><div id="detailInhoud"></div></div>
-</div>
 
 <dialog id="dlg">
   <form id="form" novalidate>
@@ -641,9 +629,11 @@ function toon() {
     const card = document.createElement("article");
     card.className = "klant";
     card.dataset.letter = letterVan(k.naam);
+    card.dataset.id = k.id;
     const knop = document.createElement("button");
     knop.type = "button";
     knop.className = "naamknop";
+    knop.setAttribute("aria-expanded", detailId === k.id ? "true" : "false");
     const naam = document.createElement("span");
     naam.textContent = k.naam;
     const pijl = document.createElement("span");
@@ -660,39 +650,70 @@ function toon() {
   detailBijwerken();
 }
 let detailId = null;
+function kaartVan(id) {
+  return Array.from($("list").querySelectorAll(".klant")).find(c => c.dataset.id === id) || null;
+}
 function detailBijwerken() {
   if (detailId == null) return;
   const k = klanten.find(x => x.id === detailId);
-  if (k) vulDetail(k); else sluitDetail();
+  const card = k ? kaartVan(detailId) : null;
+  if (!card) { detailId = null; return; }
+  vulOpen(card, k, true);
 }
 function openDetail(id) {
+  if (detailId === id) { sluitDetail(); return; }
+  if (detailId != null) closeKaart(kaartVan(detailId));
   const k = klanten.find(x => x.id === id);
-  if (!k) return;
+  const card = k ? kaartVan(id) : null;
+  if (!card) return;
   detailId = id;
-  vulDetail(k);
-  const d = $("detail");
-  d.scrollTop = 0;
-  d.classList.add("open");
-  d.setAttribute("aria-hidden", "false");
-  document.body.classList.add("detail-open");
+  vulOpen(card, k, false);
+  const knop = card.querySelector(".naamknop");
+  if (knop) knop.setAttribute("aria-expanded", "true");
+  card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+function vulOpen(card, k, direct) {
+  let vak = card.querySelector(".detailvak");
+  if (!vak) {
+    vak = document.createElement("div");
+    vak.className = "detailvak";
+    const bin = document.createElement("div");
+    bin.className = "detailbinnen";
+    const kader = document.createElement("div");
+    kader.className = "detailkader";
+    bin.appendChild(kader);
+    vak.appendChild(bin);
+    card.appendChild(vak);
+  }
+  vulDetail(k, vak.querySelector(".detailkader"));
+  if (direct || card.classList.contains("open")) {
+    card.classList.add("open");
+  } else {
+    void vak.offsetHeight; // eerst tekenen, dan openen, zodat de animatie loopt
+    card.classList.add("open");
+  }
+}
+function closeKaart(card) {
+  if (!card) return;
+  card.classList.remove("open");
+  const knop = card.querySelector(".naamknop");
+  if (knop) knop.setAttribute("aria-expanded", "false");
+  const vak = card.querySelector(".detailvak");
+  if (vak) setTimeout(() => { if (!card.classList.contains("open")) vak.remove(); }, 360);
 }
 function sluitDetail() {
   if (detailId == null) return;
+  const card = kaartVan(detailId);
   detailId = null;
-  const d = $("detail");
-  d.classList.remove("open");
-  d.setAttribute("aria-hidden", "true");
-  document.body.classList.remove("detail-open");
+  closeKaart(card);
 }
-$("detailTerug").addEventListener("click", sluitDetail);
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && detailId != null && !document.querySelector("dialog[open]")) sluitDetail();
 });
-function vulDetail(k) {
-  const wrap = $("detailInhoud");
+function vulDetail(k, wrap) {
   wrap.textContent = "";
-  const card = document.createElement("article");
-  card.className = "klant";
+  const card = document.createElement("div");
+  card.className = "inhoud";
   const h = document.createElement("h2");
   h.textContent = k.naam;
   card.appendChild(h);
