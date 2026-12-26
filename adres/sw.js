@@ -1,4 +1,4 @@
-const CACHE = "astyle-adressen-v10";
+const CACHE = "astyle-adressen-v12";
 const FILES = ["./", "./index.html", "./manifest.webmanifest?v=2", "./icon-180.png?v=2", "./icon-192.png?v=2", "./icon-512.png?v=2", "./vendor/leaflet.js", "./vendor/leaflet.css"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE)
