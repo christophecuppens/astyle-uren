@@ -108,6 +108,8 @@
   .backup p { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
   .backup .btns { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
   .backup .btns button { width: 100%; }
+  .backup input { margin: 4px 0 8px; font-size: 15px; }
+  .backup label { display: block; font-size: 13px; color: var(--muted); margin-top: 8px; }
   @media (prefers-reduced-motion: reduce) { button, .toast { transition: none; } button:active, .fab:active { transform: none; } }
 </style>
 </head>
@@ -139,6 +141,26 @@
     </div>
     <p>De app bewaart bij elke wijziging een kopie van je adressen in de app. De nieuwste 6 kopieën blijven staan. Tik op &ldquo;Bewaar back-up als bestand&rdquo; om een kopie op je telefoon of in iCloud Drive te zetten.</p>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+  </div>
+  <div class="backup">
+    <h2>Cloud-back-up</h2>
+    <p id="cloudInfo">Nog niet aan.</p>
+    <div id="cloudAan">
+      <label for="cloudUrl">Database-adres (van Firebase)</label>
+      <input id="cloudUrl" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://...firebasedatabase.app">
+      <label for="cloudSleutel">Sleutel (laat leeg op het eerste toestel)</label>
+      <input id="cloudSleutel" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <div class="btns"><button type="button" id="cloudKoppel">Cloud-back-up aanzetten</button></div>
+    </div>
+    <div id="cloudUit" hidden>
+      <p>Database: <span id="cloudUrlTekst"></span><br>Sleutel: <b id="cloudSleutelTekst"></b></p>
+      <div class="btns">
+        <button type="button" id="cloudKopieer">Kopieer sleutel</button>
+        <button type="button" id="cloudNu">Nu bewaren</button>
+        <button type="button" id="cloudLos">Cloud-back-up uitzetten</button>
+      </div>
+    </div>
+    <p>De app bewaart je adressen dan automatisch in je eigen Firebase-database. Iedereen met dit database-adres en deze sleutel kan je adressen lezen.</p>
   </div>
 </main>
 <button class="fab primary" id="nieuw">+ Klant toevoegen</button>
@@ -285,6 +307,94 @@ const TESTKLANTEN = [
   ["Yara Maes", "Kloosterstraat 12", "3700", "Tongeren"],
   ["Zo\u00eb Vanden Broucke", "Statiestraat 3", "9800", "Deinze"]
 ];
+const SYNC_KEY = "astyle-adressen.sync.v1";
+let sync = { url: "", code: "", laatst: 0, hash: "" };
+function laadSync() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SYNC_KEY) || "{}");
+    sync = { url: schoon(s.url, 300).replace(/\/+$/, ""), code: schoon(s.code, 60), laatst: Number(s.laatst) || 0, hash: String(s.hash || "") };
+  } catch (e) { sync = { url: "", code: "", laatst: 0, hash: "" }; }
+}
+function bewaarSyncInstellingen() { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch (e) {} }
+function cloudActief() { return !!(sync.url && sync.code); }
+function cloudUrl() { return sync.url + "/adres/" + encodeURIComponent(sync.code) + ".json"; }
+function nieuweSleutel() {
+  const a = new Uint8Array(12);
+  if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(a);
+  else for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+  return Array.from(a, b => b.toString(36).padStart(2, "0")).join("").slice(0, 20);
+}
+function toonCloudInfo(fout) {
+  const info = $("cloudInfo");
+  if (!cloudActief()) {
+    info.textContent = "Nog niet aan. Met een cloud-back-up bewaart de app je adressen ook buiten deze telefoon.";
+    $("cloudAan").hidden = false;
+    $("cloudUit").hidden = true;
+    return;
+  }
+  $("cloudAan").hidden = true;
+  $("cloudUit").hidden = false;
+  $("cloudUrlTekst").textContent = sync.url;
+  $("cloudSleutelTekst").textContent = sync.code;
+  info.textContent = fout ? "Bewaren in de cloud is niet gelukt. Probeer het straks opnieuw."
+    : sync.laatst ? "Laatst bewaard in de cloud: " + datumTekst(sync.laatst) + "." : "Nog niet bewaard in de cloud.";
+}
+let cloudTimer = null;
+function cloudBewaar() {
+  if (!cloudActief()) return;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(() => cloudUpload(false), 1200);
+}
+function cloudUpload(metToast) {
+  if (!cloudActief()) return;
+  if (!navigator.onLine) { toonCloudInfo(true); return; }
+  const tekst = JSON.stringify(klanten);
+  fetch(cloudUrl(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: Date.now(), klanten: klanten }) })
+    .then(r => {
+      if (!r.ok) throw new Error(String(r.status));
+      sync.laatst = Date.now(); sync.hash = tekst; bewaarSyncInstellingen();
+      toonCloudInfo();
+      if (metToast) toast("Bewaard in de cloud.");
+    })
+    .catch(() => { toonCloudInfo(true); if (metToast) toast("Bewaren in de cloud is niet gelukt."); });
+}
+function cloudHaal(stil) {
+  if (!cloudActief() || !navigator.onLine) return;
+  fetch(cloudUrl(), { cache: "no-store" })
+    .then(r => {
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json();
+    })
+    .then(remote => {
+      if (!remote || !Array.isArray(remote.klanten)) return;
+      const rk = schoonLijst(remote.klanten);
+      const lokaal = JSON.stringify(klanten);
+      const nieuw = JSON.stringify(rk);
+      if (nieuw === lokaal) {
+        if (Number(remote.t) > sync.laatst) { sync.laatst = Number(remote.t); sync.hash = lokaal; bewaarSyncInstellingen(); toonCloudInfo(); }
+        return;
+      }
+      if (lokaal === sync.hash || klanten.length === 0) {
+        klanten = rk;
+        sync.laatst = Number(remote.t) || Date.now(); sync.hash = nieuw; bewaarSyncInstellingen();
+        bewaar(); toon(); toonCloudInfo();
+        if (!stil) toast("Adressen uit de cloud geladen.");
+        return;
+      }
+      const vraag = "De cloud heeft een andere lijst (" + rk.length + " klanten" + (remote.t ? ", van " + datumTekst(Number(remote.t)) : "") +
+        "). Wil je die laden? Kies Annuleer om je eigen lijst te houden en naar de cloud te sturen.";
+      if (confirm(vraag)) {
+        klanten = rk;
+        sync.laatst = Number(remote.t) || Date.now(); sync.hash = nieuw; bewaarSyncInstellingen();
+        bewaar(); toon(); toonCloudInfo();
+        toast("Adressen uit de cloud geladen.");
+      } else {
+        cloudUpload(true);
+      }
+    })
+    .catch(() => { if (!stil) toast("De cloud is niet bereikbaar."); else toonCloudInfo(true); });
+}
 function laad() {
   try { return schoonLijst(JSON.parse(localStorage.getItem(KEY) || "[]")); }
   catch (e) { return []; }
@@ -321,6 +431,7 @@ function bewaar() {
   catch (e) { toast("Opslaan is niet gelukt. De opslag van de telefoon is vol."); }
   bewaarBackup();
   toonBackupInfo();
+  cloudBewaar();
 }
 function toast(tekst) {
   const t = $("toast");
@@ -339,8 +450,8 @@ function laagAdres(k) {
 function adresTekst(k) {
   return [volAdres(k), laagAdres(k)].filter(Boolean).join(", ");
 }
-function kopieer(tekst) {
-  const klaar = ok => toast(ok ? "Adres gekopieerd." : "Kopi\u00ebren is niet gelukt. Houd het adres ingedrukt om het te kopi\u00ebren.");
+function kopieer(tekst, melding) {
+  const klaar = ok => toast(ok ? (melding || "Adres gekopieerd.") : "Kopi\u00ebren is niet gelukt. Houd het adres ingedrukt om het te kopi\u00ebren.");
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(tekst).then(() => klaar(true), () => klaar(oudKopieer(tekst)));
   } else klaar(oudKopieer(tekst));
@@ -353,6 +464,53 @@ function oudKopieer(tekst) {
   try { ok = document.execCommand("copy"); } catch (e) {}
   document.body.removeChild(t);
   return ok;
+}
+function normTekst(s) {
+  return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+function vindDubbel(data) {
+  const nNaam = normTekst(data.naam), nAdr = normTekst(data.adres), nPost = normTekst(data.postcode);
+  return klanten.find(k => {
+    if (k.id === bewerkId) return false;
+    if (nNaam && normTekst(k.naam) === nNaam) return true;
+    return !!nAdr && normTekst(k.adres) === nAdr && (!nPost || normTekst(k.postcode) === nPost);
+  });
+}
+function vcard(k) {
+  const esc = s => String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
+  const regels = ["BEGIN:VCARD", "VERSION:3.0", "N:;" + esc(k.naam) + ";;;", "FN:" + esc(k.naam)];
+  if (k.tel) regels.push("TEL;TYPE=CELL:" + esc(k.tel));
+  if (k.mail) regels.push("EMAIL;TYPE=HOME:" + esc(k.mail));
+  if (k.adres || k.postcode || k.gemeente) {
+    regels.push("ADR;TYPE=HOME:;;" + esc(k.adres) + ";" + esc(k.gemeente) + ";;" + esc(k.postcode) + ";Belgi\u00eb");
+  }
+  const note = [laagAdres(k), k.notitie].filter(Boolean).join("\n");
+  if (note) regels.push("NOTE:" + esc(note));
+  regels.push("END:VCARD");
+  return regels.join("\r\n") + "\r\n";
+}
+function bewaarContact(k) {
+  const naam = (normTekst(k.naam).replace(/\s+/g, "-") || "klant").slice(0, 40) + ".vcf";
+  const tekst = vcard(k);
+  const blob = new Blob([tekst], { type: "text/vcard" });
+  const deel = () => {
+    try {
+      const bestand = new File([blob], naam, { type: "text/vcard" });
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [bestand] })) {
+        return navigator.share({ files: [bestand], title: k.naam }).then(() => true, () => false);
+      }
+    } catch (e) {}
+    return Promise.resolve(false);
+  };
+  deel().then(gelukt => {
+    if (gelukt) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = naam;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    toast("Contactbestand bewaard. Open het om " + k.naam + " aan je Contacten toe te voegen.");
+  });
 }
 let kaart = null;
 function openKaart() {
@@ -518,6 +676,13 @@ function toon() {
     locBtn.textContent = k.lat != null && k.lon != null ? "Locatie bijwerken" : "Locatie opslaan";
     locBtn.addEventListener("click", () => bewaarLocatie(k, locBtn));
     btns.appendChild(locBtn);
+    const contactBtn = document.createElement("button");
+    contactBtn.type = "button";
+    contactBtn.className = "locbtn";
+    contactBtn.textContent = "Contact";
+    contactBtn.title = "Bewaar of stuur deze klant als contact";
+    contactBtn.addEventListener("click", () => bewaarContact(k));
+    btns.appendChild(contactBtn);
     card.appendChild(btns);
     wrap.appendChild(card);
   });
@@ -614,6 +779,11 @@ $("form").addEventListener("submit", ev => {
     appartement: schoon($("f-appartement").value, 40),
     tel: schoon($("f-tel").value, 40), mail: schoon($("f-mail").value, 120), notitie: $("f-notitie").value.trim().slice(0, 1000)
   };
+  const dubbel = vindDubbel(data);
+  if (dubbel) {
+    const zelfdeAdres = normTekst(dubbel.adres) !== "" && normTekst(dubbel.adres) === normTekst(data.adres);
+    if (!confirm("Er bestaat al een klant \"" + dubbel.naam + "\"" + (zelfdeAdres ? " op hetzelfde adres" : " met dezelfde naam") + ". Toch bewaren?")) return;
+  }
   if (bewerkId) {
     const k = klanten.find(x => x.id === bewerkId);
     if (k) Object.assign(k, data);
@@ -662,6 +832,45 @@ $("testWis").addEventListener("click", () => {
   toon();
   toast("Testklanten verwijderd.");
 });
+$("cloudKoppel").addEventListener("click", () => {
+  const url = schoon($("cloudUrl").value, 300).trim().replace(/\/+$/, "");
+  const sleutel = schoon($("cloudSleutel").value, 60) || nieuweSleutel();
+  if (!/^https:\/\/[^\s]+$/i.test(url)) { toast("Vul een database-adres in dat begint met https://"); return; }
+  sync = { url: url, code: sleutel, laatst: 0, hash: "" };
+  bewaarSyncInstellingen();
+  fetch(cloudUrl(), { cache: "no-store" })
+    .then(r => {
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json();
+    })
+    .then(remote => {
+      const rk = remote && Array.isArray(remote.klanten) ? schoonLijst(remote.klanten) : [];
+      if (rk.length) {
+        if (!klanten.length || confirm("De cloud heeft al " + rk.length + " klanten. Wil je die laden en je huidige lijst vervangen?")) {
+          klanten = rk; bewaar(); toon();
+        } else {
+          cloudUpload(true);
+        }
+        sync.laatst = Number(remote.t) || Date.now(); sync.hash = JSON.stringify(klanten); bewaarSyncInstellingen();
+      } else {
+        cloudUpload(true);
+      }
+      toonCloudInfo();
+      if (klanten.length && !rk.length) toast("Cloud-back-up staat aan. Bewaar de sleutel voor je andere toestel.");
+    })
+    .catch(() => { toast("De cloud is niet bereikbaar. Controleer het database-adres."); });
+  $("cloudSleutel").value = "";
+});
+$("cloudKopieer").addEventListener("click", () => kopieer(sync.code, "Sleutel gekopieerd."));
+$("cloudNu").addEventListener("click", () => cloudUpload(true));
+$("cloudLos").addEventListener("click", () => {
+  if (!confirm("Cloud-back-up uitzetten? De adressen in de cloud blijven staan.")) return;
+  sync = { url: "", code: "", laatst: 0, hash: "" };
+  bewaarSyncInstellingen();
+  toonCloudInfo();
+  toast("Cloud-back-up uitgezet.");
+});
 $("restoreFileBtn").addEventListener("click", () => { $("restoreFile").value = ""; $("restoreFile").click(); });
 $("restoreFile").addEventListener("change", () => {
   const f = $("restoreFile").files && $("restoreFile").files[0];
@@ -695,9 +904,14 @@ $("backupRestore").addEventListener("click", () => {
   toast("Back-up teruggezet.");
 });
 
+laadSync();
 klanten = laad();
 toon();
 toonBackupInfo();
+toonCloudInfo();
+cloudHaal(true);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { cloudHaal(true); cloudUpload(false); } });
+window.addEventListener("online", () => { cloudHaal(true); cloudUpload(false); });
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
