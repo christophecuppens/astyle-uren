@@ -61,9 +61,9 @@
   #kaartMap { height: 58vh; border-radius: 12px; border: 1px solid var(--line); margin-top: 10px; }
   .az { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; margin: 0 0 12px; }
   .az button { width: 100%; max-width: 32px; aspect-ratio: 1; height: auto; min-height: 0; padding: 0; border-radius: 50%;
-    justify-self: center; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+    justify-self: center; font-size: 14px; font-weight: 700; color: var(--danger); display: flex; align-items: center; justify-content: center; }
   @media (max-width: 360px) { .az { gap: 3px; } .az button { font-size: 12px; } }
-  .az button.uit { opacity: .3; }
+  .az button.uit { opacity: .35; color: var(--text); font-weight: 400; }
   .klant { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 12px); }
   .klant.flash { outline: 3px solid var(--navy); outline-offset: 2px; }
   @media (prefers-color-scheme: dark) { .klant.flash { outline-color: #7fb0ea; } }
