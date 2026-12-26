@@ -78,7 +78,8 @@
   .klant .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .klant .btns button { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 5px 6px; font-size: 14px; white-space: nowrap; }
   .klant .btns button.wide { flex: 1 0 100%; }
-  .klant .btns button.locbtn { flex: 0 0 auto; min-height: 30px; padding: 4px 12px; font-size: 13px; color: var(--muted); }
+  .klant .btns button.locbtn { flex: 1 1 auto; min-height: 30px; padding: 4px 12px; font-size: 13px; color: var(--muted); }
+  .klant .btns.los { margin-top: 6px; }
   .klant .btns button.kaart { color: var(--navy); border-color: var(--navy); font-weight: 600; }
   @media (prefers-color-scheme: dark) { .klant .btns button.kaart { color: #bcd8ff; border-color: #7fb0ea; } }
   .leeg { background: var(--card); border: 1px dashed var(--line); border-radius: var(--r); padding: 22px 16px;
@@ -670,20 +671,23 @@ function toon() {
       toast("Klant verwijderd.");
     });
     btns.appendChild(v);
+    card.appendChild(btns);
+    const btns2 = document.createElement("div");
+    btns2.className = "btns los";
     const locBtn = document.createElement("button");
     locBtn.type = "button";
     locBtn.className = "locbtn";
     locBtn.textContent = k.lat != null && k.lon != null ? "Locatie bijwerken" : "Locatie opslaan";
     locBtn.addEventListener("click", () => bewaarLocatie(k, locBtn));
-    btns.appendChild(locBtn);
+    btns2.appendChild(locBtn);
     const contactBtn = document.createElement("button");
     contactBtn.type = "button";
     contactBtn.className = "locbtn";
     contactBtn.textContent = "Contact";
     contactBtn.title = "Bewaar of stuur deze klant als contact";
     contactBtn.addEventListener("click", () => bewaarContact(k));
-    btns.appendChild(contactBtn);
-    card.appendChild(btns);
+    btns2.appendChild(contactBtn);
+    card.appendChild(btns2);
     wrap.appendChild(card);
   });
   toonLetters(lijst, wrap);
