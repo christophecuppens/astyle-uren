@@ -48,6 +48,14 @@
   .search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
   .search button { flex: none; width: 46px; padding: 0; font-size: 18px; color: var(--muted); }
   .count { font-size: 13px; color: var(--muted); margin: 0 2px 10px; }
+  .az { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; margin: 0 0 12px; }
+  .az button { width: 100%; max-width: 32px; aspect-ratio: 1; height: auto; min-height: 0; padding: 0; border-radius: 50%;
+    justify-self: center; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  @media (max-width: 360px) { .az { gap: 3px; } .az button { font-size: 12px; } }
+  .az button.uit { opacity: .3; }
+  .klant { scroll-margin-top: 12px; }
+  .klant.flash { outline: 3px solid var(--navy); outline-offset: 2px; }
+  @media (prefers-color-scheme: dark) { .klant.flash { outline-color: #7fb0ea; } }
   .klant { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px;
     margin-bottom: 12px; box-shadow: var(--shadow); }
   .klant h2 { margin: 0 0 4px; font-size: 18px; overflow-wrap: anywhere; }
@@ -101,6 +109,7 @@
     <input id="zoek" type="search" placeholder="Zoek op naam, adres of plaats" autocomplete="off" autocapitalize="words" enterkeyhint="search" aria-label="Klant zoeken">
     <button id="wis" aria-label="Zoeken wissen" hidden>&#10005;</button>
   </div>
+  <nav class="az" id="az" aria-label="Ga naar een letter" hidden></nav>
   <p class="count" id="count"></p>
   <div id="list"></div>
   <div class="backup">
@@ -110,6 +119,8 @@
       <button type="button" id="backupRestore" disabled>Nieuwste back-up herstellen</button>
       <button type="button" id="backupFile">Bewaar back-up als bestand</button>
       <button type="button" id="restoreFileBtn">Herstel uit bestand&hellip;</button>
+      <button type="button" id="testVoeg">50 testklanten toevoegen</button>
+      <button type="button" id="testWis" hidden>Testklanten verwijderen</button>
     </div>
     <p>De app bewaart bij elke wijziging een kopie van je adressen in de app. De nieuwste 6 kopieën blijven staan. Tik op &ldquo;Bewaar back-up als bestand&rdquo; om een kopie op je telefoon of in iCloud Drive te zetten.</p>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
@@ -188,15 +199,70 @@ function schoonKlant(k) {
     tel: schoon(k.tel, 40), mail: schoon(k.mail, 120),
     notitie: String(k.notitie || "").trim().slice(0, 1000),
     lat: Number.isFinite(Number(k.lat)) && k.lat !== "" && k.lat != null ? Number(k.lat) : null,
-    lon: Number.isFinite(Number(k.lon)) && k.lon !== "" && k.lon != null ? Number(k.lon) : null
+    lon: Number.isFinite(Number(k.lon)) && k.lon !== "" && k.lon != null ? Number(k.lon) : null,
+    acc: Number.isFinite(Number(k.acc)) && k.acc !== "" && k.acc != null && Number(k.acc) >= 0 ? Number(k.acc) : null
   };
-  if (k.lat == null || k.lon == null || Math.abs(out.lat) > 90 || Math.abs(out.lon) > 180) { out.lat = null; out.lon = null; }
+  if (k.lat == null || k.lon == null || Math.abs(out.lat) > 90 || Math.abs(out.lon) > 180) { out.lat = null; out.lon = null; out.acc = null; }
+  if (out.lat == null) out.acc = null;
   return out;
 }
 function schoonLijst(raw) {
   if (!Array.isArray(raw)) return [];
   return raw.map(schoonKlant).filter(Boolean);
 }
+const TEST_ID = "test-";
+const TESTKLANTEN = [
+  ["An Peeters", "Kerkstraat 12", "9000", "Gent"],
+  ["Arne Vermeulen", "Dorpsstraat 4", "9240", "Zele"],
+  ["Bram De Smet", "Molenweg 8", "9000", "Gent"],
+  ["Bieke Van Damme", "Stationsstraat 21", "9300", "Aalst"],
+  ["Charlotte Maes", "Nieuwstraat 33", "9100", "Sint-Niklaas"],
+  ["Cedric Janssens", "Kloosterstraat 7", "8500", "Kortrijk"],
+  ["Dirk Claes", "Veldstraat 15", "9000", "Gent"],
+  ["Dorien Wouters", "Parklaan 3", "2000", "Antwerpen"],
+  ["Els Goossens", "Beukenlaan 19", "9050", "Gentbrugge"],
+  ["Emiel Aerts", "Lindenstraat 6", "1800", "Vilvoorde"],
+  ["Femke Willems", "Zonnelaan 11", "3000", "Leuven"],
+  ["Filip Baert", "Brugstraat 27", "8500", "Kortrijk"],
+  ["Greet Van den Broeck", "Schoolstraat 9", "9200", "Dendermonde"],
+  ["Gino Ceusters", "Berkenlaan 14", "2400", "Mol"],
+  ["Hanna Lemmens", "Kastanjelaan 5", "3500", "Hasselt"],
+  ["Hugo Verstraeten", "Meir 48", "2000", "Antwerpen"],
+  ["Inge Van Hoof", "Bosstraat 22", "9100", "Sint-Niklaas"],
+  ["Ivan De Pauw", "Kerkplein 2", "9000", "Gent"],
+  ["Jan Hermans", "Acacialaan 17", "2650", "Edegem"],
+  ["Julie Peeters", "Rue de la Gare 10", "5000", "Namur"],
+  ["Kim De Backer", "Vaartstraat 31", "9000", "Gent"],
+  ["Koen Vandenberghe", "Dorp 12", "9860", "Oosterzele"],
+  ["Lieve Moens", "Rozenlaan 8", "9120", "Beveren"],
+  ["Lukas Stevens", "Steenweg 66", "9400", "Ninove"],
+  ["Marc Verhoeven", "Lange Munt 4", "9000", "Gent"],
+  ["Marieke Dierckx", "Kerkstraat 3", "2300", "Turnhout"],
+  ["Nele Van Acker", "Blekerijstraat 9", "9000", "Gent"],
+  ["Nick Peeters", "Brusselsesteenweg 120", "9090", "Melle"],
+  ["Olivier De Meyer", "Grote Markt 1", "9300", "Aalst"],
+  ["Orph\u00e9e Van Loo", "Statiestraat 5", "9140", "Temse"],
+  ["Pieter Bogaert", "Nieuwpoortlaan 3", "8500", "Kortrijk"],
+  ["Patricia Van Der Linden", "Koningin Astridlaan 22", "2800", "Mechelen"],
+  ["Quinten Coppens", "Stationsplein 1", "8800", "Roeselare"],
+  ["Quirine Maes", "Hoge Weg 2", "2930", "Brasschaat"],
+  ["Rita Verleysen", "Gasthuisstraat 14", "9500", "Geraardsbergen"],
+  ["Roel De Wilde", "Vlasmarkt 7", "9000", "Gent"],
+  ["Sofie Van de Velde", "Langemunt 55", "9000", "Gent"],
+  ["Stijn Callens", "Kortrijkstraat 6", "8500", "Kortrijk"],
+  ["Tom Meersman", "Dorpstraat 40", "9470", "Denderleeuw"],
+  ["Tine Van Maele", "Hoogstraat 18", "9620", "Zottegem"],
+  ["Ursula Peeters", "Schoolstraat 1", "9660", "Brakel"],
+  ["Veerle Aerts", "Boomgaardstraat 5", "9000", "Gent"],
+  ["Vincent Lens", "Rijkelstraat 8", "3840", "Borgloon"],
+  ["Wouter Hermans", "Kerkweg 4", "8300", "Knokke-Heist"],
+  ["Wim Van Damme", "Hoekstraat 2", "9890", "Gavere"],
+  ["Xavier Peeters", "Zonnestraat 9", "9000", "Gent"],
+  ["Xander Verlinden", "Molenstraat 3", "1780", "Wemmel"],
+  ["Yves De Clercq", "Landbouwstraat 5", "8680", "Koekelare"],
+  ["Yara Maes", "Kloosterstraat 12", "3700", "Tongeren"],
+  ["Zo\u00eb Vanden Broucke", "Statiestraat 3", "9800", "Deinze"]
+];
 function laad() {
   try { return schoonLijst(JSON.parse(localStorage.getItem(KEY) || "[]")); }
   catch (e) { return []; }
@@ -248,6 +314,33 @@ function laagAdres(k) {
   return [k.urbanisatie, k.blok && "Blok " + k.blok, k.verdieping && "Verdieping " + k.verdieping,
     k.appartement && "App. " + k.appartement].filter(Boolean).join(" · ");
 }
+function letterVan(naam) {
+  const m = String(naam || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().match(/[A-Z]/);
+  return m ? m[0] : "";
+}
+function toonLetters(lijstInBeeld, wrap) {
+  const az = $("az");
+  az.textContent = "";
+  az.hidden = lijstInBeeld.length === 0;
+  if (az.hidden) return;
+  const aanwezig = new Set(lijstInBeeld.map(k => letterVan(k.naam)));
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(L => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = L;
+    b.setAttribute("aria-label", "Naar namen met " + L);
+    if (!aanwezig.has(L)) { b.disabled = true; b.className = "uit"; }
+    b.addEventListener("click", () => {
+      const doel = Array.from(wrap.querySelectorAll(".klant")).find(c => c.dataset.letter === L);
+      if (!doel) return;
+      doel.scrollIntoView({ behavior: "smooth", block: "start" });
+      doel.classList.add("flash");
+      clearTimeout(b._t);
+      b._t = setTimeout(() => doel.classList.remove("flash"), 1400);
+    });
+    az.appendChild(b);
+  });
+}
 function kaartUrl(k) {
   if (k.lat != null && k.lon != null) {
     return "https://maps.apple.com/?ll=" + k.lat + "," + k.lon + "&q=" + encodeURIComponent(k.naam);
@@ -260,6 +353,7 @@ function kaartUrl(k) {
 function toon() {
   const zoek = $("zoek").value.toLowerCase().replace(/\s+/g, " ").trim();
   $("wis").hidden = !zoek;
+  $("testWis").hidden = testAantal() === 0;
   const lijst = klanten.filter(k => !zoek || [k.naam, k.adres, k.postcode, k.gemeente, k.tel, k.mail, k.notitie].join(" ").toLowerCase().includes(zoek))
     .slice().sort((a, b) => a.naam.localeCompare(b.naam, "nl", { sensitivity: "base" }));
   $("count").textContent = klanten.length === 0 ? "" : zoek
@@ -272,6 +366,7 @@ function toon() {
     d.className = "leeg";
     d.innerHTML = "<b>Nog geen klanten</b>Tik op <b style=\"display:inline\">+ Klant toevoegen</b> om het eerste adres te bewaren.";
     wrap.appendChild(d);
+    toonLetters([], wrap);
     return;
   }
   if (lijst.length === 0) {
@@ -279,11 +374,13 @@ function toon() {
     d.className = "leeg";
     d.innerHTML = "<b>Geen klant gevonden</b>Probeer een andere zoekterm.";
     wrap.appendChild(d);
+    toonLetters([], wrap);
     return;
   }
   lijst.forEach(k => {
     const card = document.createElement("article");
     card.className = "klant";
+    card.dataset.letter = letterVan(k.naam);
     const h = document.createElement("h2");
     h.textContent = k.naam;
     card.appendChild(h);
@@ -291,7 +388,7 @@ function toon() {
     if (adr) { const p = document.createElement("p"); p.className = "adr2"; p.textContent = adr; card.appendChild(p); }
     const laag = laagAdres(k);
     if (laag) { const p = document.createElement("p"); p.className = "muted"; p.textContent = laag; card.appendChild(p); }
-    if (k.lat != null && k.lon != null) { const p = document.createElement("p"); p.className = "loc"; p.textContent = "Locatie bewaard"; card.appendChild(p); }
+    if (k.lat != null && k.lon != null) { const p = document.createElement("p"); p.className = "loc"; p.textContent = "Locatie bewaard" + (k.acc != null ? " (\u00b1 " + Math.max(1, Math.round(k.acc)) + " m)" : ""); card.appendChild(p); }
     if (k.tel) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Tel. " + k.tel; card.appendChild(p); }
     if (k.mail) { const p = document.createElement("p"); p.className = "muted"; p.textContent = k.mail; card.appendChild(p); }
     if (k.notitie) { const p = document.createElement("p"); p.className = "note"; p.textContent = k.notitie; card.appendChild(p); }
@@ -333,29 +430,56 @@ function toon() {
     card.appendChild(locBtn);
     wrap.appendChild(card);
   });
+  toonLetters(lijst, wrap);
 }
+const LOC_GOED = 20;
+const LOC_WACHT = 15000;
 function bewaarLocatie(k, knop) {
   if (!navigator.geolocation) { toast("Deze telefoon geeft geen locatie door aan de app."); return; }
   const oud = knop.textContent;
+  let beste = null, klaar = false, watchId = null, timer = null;
   knop.disabled = true;
   knop.textContent = "Locatie zoeken\u2026";
-  navigator.geolocation.getCurrentPosition(pos => {
-    const k2 = klanten.find(x => x.id === k.id);
+  function stop() {
+    if (klaar) return;
+    klaar = true;
+    if (watchId != null && navigator.geolocation.clearWatch) navigator.geolocation.clearWatch(watchId);
+    if (timer) clearTimeout(timer);
     knop.disabled = false;
     knop.textContent = oud;
+  }
+  function opslaan() {
+    const k2 = klanten.find(x => x.id === k.id);
     if (!k2) return;
-    k2.lat = Math.round(pos.coords.latitude * 1e6) / 1e6;
-    k2.lon = Math.round(pos.coords.longitude * 1e6) / 1e6;
+    k2.lat = Math.round(beste.lat * 1e6) / 1e6;
+    k2.lon = Math.round(beste.lon * 1e6) / 1e6;
+    k2.acc = Math.round(beste.acc * 10) / 10;
     bewaar();
     toon();
-    toast("Locatie opgeslagen voor " + k2.naam + ".");
-  }, err => {
-    knop.disabled = false;
-    knop.textContent = oud;
+    toast("Locatie opgeslagen voor " + k2.naam + " (\u00b1 " + Math.max(1, Math.round(k2.acc)) + " m).");
+  }
+  function fout(err) {
+    if (klaar) return;
+    stop();
+    if (beste) { opslaan(); return; }
     toast(err && err.code === 1
       ? "Geen toestemming voor locatie. Zet dit aan bij Instellingen \u2192 Safari \u2192 Locatie."
       : "Locatie ophalen is niet gelukt. Probeer het buiten of bij een raam.");
-  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  }
+  timer = setTimeout(() => {
+    if (klaar) return;
+    stop();
+    if (beste) opslaan();
+    else toast("Geen locatie gevonden binnen 15 seconden. Probeer het buiten of bij een raam.");
+  }, LOC_WACHT);
+  watchId = navigator.geolocation.watchPosition(pos => {
+    if (klaar) return;
+    const c = pos.coords;
+    const acc = Number.isFinite(c.accuracy) ? c.accuracy : 9999;
+    if (!beste || acc < beste.acc) beste = { lat: c.latitude, lon: c.longitude, acc: acc };
+    if (beste.acc <= LOC_GOED) { stop(); opslaan(); }
+    else knop.textContent = "Locatie zoeken\u2026 (\u00b1 " + Math.round(beste.acc) + " m)";
+  }, fout, { enableHighAccuracy: true, timeout: LOC_WACHT, maximumAge: 0 });
 }
 function openForm(k) {
   bewerkId = k ? k.id : null;
@@ -381,7 +505,7 @@ $("annuleer").addEventListener("click", () => $("dlg").close());
 $("locWis").addEventListener("click", () => {
   const k = klanten.find(x => x.id === bewerkId);
   if (!k) return;
-  k.lat = null; k.lon = null;
+  k.lat = null; k.lon = null; k.acc = null;
   bewaar();
   toon();
   $("locWis").hidden = true;
@@ -424,6 +548,28 @@ $("backupFile").addEventListener("click", () => {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   toast("Back-up als bestand bewaard.");
+});
+function testAantal() { return klanten.filter(k => k.id.indexOf(TEST_ID) === 0).length; }
+$("testVoeg").addEventListener("click", () => {
+  if (testAantal() && !confirm("De bestaande testklanten worden vervangen. Doorgaan?")) return;
+  klanten = klanten.filter(k => k.id.indexOf(TEST_ID) !== 0);
+  TESTKLANTEN.forEach((t, i) => {
+    const k = { id: TEST_ID + i, naam: t[0], adres: t[1], postcode: t[2], gemeente: t[3] };
+    if (i === 0) { k.urbanisatie = "Residentie De Linde"; k.blok = "B"; k.verdieping = "2"; k.appartement = "3"; }
+    klanten.push(k);
+  });
+  bewaar();
+  toon();
+  toast(TESTKLANTEN.length + " testklanten toegevoegd.");
+});
+$("testWis").addEventListener("click", () => {
+  const n = testAantal();
+  if (!n) return;
+  if (!confirm("Alle " + n + " testklanten verwijderen?")) return;
+  klanten = klanten.filter(k => k.id.indexOf(TEST_ID) !== 0);
+  bewaar();
+  toon();
+  toast("Testklanten verwijderd.");
 });
 $("restoreFileBtn").addEventListener("click", () => { $("restoreFile").value = ""; $("restoreFile").click(); });
 $("restoreFile").addEventListener("change", () => {
