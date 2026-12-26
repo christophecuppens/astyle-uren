@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#17365d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
 <title>Astyle adressen</title>
 <style>
   :root {
@@ -47,7 +48,17 @@
   .search input { flex: 1; min-width: 0; -webkit-appearance: none; appearance: none; }
   .search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
   .search button { flex: none; width: 46px; padding: 0; font-size: 18px; color: var(--muted); }
-  .count { font-size: 13px; color: var(--muted); margin: 0 2px 10px; }
+  .toprow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 10px; min-height: 30px; }
+  .count { font-size: 13px; color: var(--muted); margin: 0; }
+  button.mini { min-height: 30px; padding: 4px 12px; font-size: 13px; }
+  .klant .lnk { color: var(--navy); text-decoration: none; }
+  @media (prefers-color-scheme: dark) { .klant .lnk { color: #bcd8ff; } }
+  .klant button.adr2 { display: inline-flex; align-items: baseline; gap: 6px; text-align: left; background: none; border: 0;
+    padding: 0; min-height: 0; margin: 2px 0 0; font-size: 14px; line-height: 1.35; color: var(--text); border-radius: 6px; }
+  .klant button.adr2 .kopieer-ic { color: var(--muted); font-size: 13px; }
+  .klant button.adr2:active { transform: none; }
+  #kaartDlg .muted { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
+  #kaartMap { height: 58vh; border-radius: 12px; border: 1px solid var(--line); margin-top: 10px; }
   .az { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; margin: 0 0 12px; }
   .az button { width: 100%; max-width: 32px; aspect-ratio: 1; height: auto; min-height: 0; padding: 0; border-radius: 50%;
     justify-self: center; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
@@ -111,7 +122,10 @@
     <button id="wis" aria-label="Zoeken wissen" hidden>&#10005;</button>
   </div>
   <nav class="az" id="az" aria-label="Ga naar een letter" hidden></nav>
-  <p class="count" id="count"></p>
+  <div class="toprow">
+    <p class="count" id="count"></p>
+    <button type="button" id="kaartKnop" class="mini" hidden>Kaart</button>
+  </div>
   <div id="list"></div>
   <div class="backup">
     <h2>Back-up</h2>
@@ -176,8 +190,15 @@
     </div>
   </form>
 </dialog>
+<dialog id="kaartDlg">
+  <h2>Kaart van de klanten</h2>
+  <div id="kaartMap"></div>
+  <p class="muted" id="kaartLeeg" hidden>Nog geen locaties bewaard. Tik bij een klant op &ldquo;Locatie opslaan&rdquo;.</p>
+  <div class="acts"><button type="button" id="kaartSluit">Sluiten</button></div>
+</dialog>
 <div class="toast" id="toast"></div>
 
+<script src="vendor/leaflet.js"></script>
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
@@ -315,6 +336,59 @@ function laagAdres(k) {
   return [k.urbanisatie, k.blok && "Blok " + k.blok, k.verdieping && "Verdieping " + k.verdieping,
     k.appartement && "App. " + k.appartement].filter(Boolean).join(" · ");
 }
+function adresTekst(k) {
+  return [volAdres(k), laagAdres(k)].filter(Boolean).join(", ");
+}
+function kopieer(tekst) {
+  const klaar = ok => toast(ok ? "Adres gekopieerd." : "Kopi\u00ebren is niet gelukt. Houd het adres ingedrukt om het te kopi\u00ebren.");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(tekst).then(() => klaar(true), () => klaar(oudKopieer(tekst)));
+  } else klaar(oudKopieer(tekst));
+}
+function oudKopieer(tekst) {
+  const t = document.createElement("textarea");
+  t.value = tekst; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+  document.body.appendChild(t); t.select(); t.setSelectionRange(0, tekst.length);
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) {}
+  document.body.removeChild(t);
+  return ok;
+}
+let kaart = null;
+function openKaart() {
+  const met = klanten.filter(k => k.lat != null && k.lon != null);
+  $("kaartDlg").showModal();
+  if (!met.length) { $("kaartMap").style.display = "none"; $("kaartLeeg").hidden = false; return; }
+  if (!window.L) { $("kaartMap").style.display = "none"; $("kaartLeeg").hidden = false; $("kaartLeeg").textContent = "De kaart kon niet geladen worden."; return; }
+  $("kaartLeeg").hidden = true;
+  $("kaartMap").style.display = "";
+  if (!kaart) {
+    kaart = L.map("kaartMap");
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(kaart);
+  }
+  kaart.eachLayer(l => { if (l instanceof L.CircleMarker) kaart.removeLayer(l); });
+  const pts = [];
+  met.forEach(k => {
+    const ll = [k.lat, k.lon];
+    pts.push(ll);
+    const m = L.circleMarker(ll, { radius: 8, weight: 2, color: "#17365d", fillColor: "#176b45", fillOpacity: .9 }).addTo(kaart);
+    const d = document.createElement("div");
+    const b = document.createElement("b"); b.textContent = k.naam; d.appendChild(b);
+    const a = volAdres(k);
+    if (a) { const p = document.createElement("div"); p.textContent = a; d.appendChild(p); }
+    const link = document.createElement("a"); link.href = kaartUrl(k); link.textContent = "Open in Maps"; d.appendChild(link);
+    m.bindPopup(d);
+  });
+  setTimeout(() => {
+    kaart.invalidateSize();
+    if (pts.length === 1) kaart.setView(pts[0], 16);
+    else kaart.fitBounds(pts, { padding: [30, 30], maxZoom: 16 });
+  }, 80);
+}
+$("kaartKnop").addEventListener("click", openKaart);
+$("kaartSluit").addEventListener("click", () => $("kaartDlg").close());
 function letterVan(naam) {
   const m = String(naam || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().match(/[A-Z]/);
   return m ? m[0] : "";
@@ -355,6 +429,7 @@ function toon() {
   const zoek = $("zoek").value.toLowerCase().replace(/\s+/g, " ").trim();
   $("wis").hidden = !zoek;
   $("testWis").hidden = testAantal() === 0;
+  $("kaartKnop").hidden = !klanten.some(k => k.lat != null && k.lon != null);
   const lijst = klanten.filter(k => !zoek || [k.naam, k.adres, k.postcode, k.gemeente, k.tel, k.mail, k.notitie].join(" ").toLowerCase().includes(zoek))
     .slice().sort((a, b) => a.naam.localeCompare(b.naam, "nl", { sensitivity: "base" }));
   $("count").textContent = klanten.length === 0 ? "" : zoek
@@ -386,12 +461,29 @@ function toon() {
     h.textContent = k.naam;
     card.appendChild(h);
     const adr = volAdres(k);
-    if (adr) { const p = document.createElement("p"); p.className = "adr2"; p.textContent = adr; card.appendChild(p); }
+    if (adr) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "adr2"; b.title = "Tik om het adres te kopi\u00ebren";
+      b.setAttribute("aria-label", "Adres van " + k.naam + " kopi\u00ebren");
+      const t = document.createElement("span"); t.textContent = adr; b.appendChild(t);
+      const ic = document.createElement("span"); ic.className = "kopieer-ic"; ic.setAttribute("aria-hidden", "true"); ic.textContent = "\u29c9";
+      b.appendChild(ic);
+      b.addEventListener("click", () => kopieer(adresTekst(k)));
+      card.appendChild(b);
+    }
     const laag = laagAdres(k);
     if (laag) { const p = document.createElement("p"); p.className = "muted"; p.textContent = laag; card.appendChild(p); }
     if (k.lat != null && k.lon != null) { const p = document.createElement("p"); p.className = "loc"; p.textContent = "Locatie bewaard" + (k.acc != null ? " (\u00b1 " + Math.max(1, Math.round(k.acc)) + " m)" : ""); card.appendChild(p); }
-    if (k.tel) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Tel. " + k.tel; card.appendChild(p); }
-    if (k.mail) { const p = document.createElement("p"); p.className = "muted"; p.textContent = k.mail; card.appendChild(p); }
+    if (k.tel) {
+      const p = document.createElement("p"); p.className = "muted";
+      const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel.replace(/[^0-9+]/g, "");
+      a.textContent = "Tel. " + k.tel; p.appendChild(a); card.appendChild(p);
+    }
+    if (k.mail) {
+      const p = document.createElement("p"); p.className = "muted";
+      const a = document.createElement("a"); a.className = "lnk"; a.href = "mailto:" + k.mail;
+      a.textContent = k.mail; p.appendChild(a); card.appendChild(p);
+    }
     if (k.notitie) { const p = document.createElement("p"); p.className = "note"; p.textContent = k.notitie; card.appendChild(p); }
     const btns = document.createElement("div");
     btns.className = "btns";
