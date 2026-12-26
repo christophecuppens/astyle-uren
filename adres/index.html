@@ -93,6 +93,10 @@
   .klant .note { margin-top: 5px; white-space: pre-wrap; }
   .klant .adr2 { margin-top: 2px; }
   .klant .loc { margin-top: 3px; color: var(--green); font-size: 14px; font-weight: 600; }
+  .klant .toegang { margin: 6px 0 2px; padding: 7px 10px; border-radius: 10px; background: var(--bg); border: 1px dashed var(--line); }
+  .klant .toegang p { margin: 1px 0; font-size: 15px; }
+  .klant .toegang b { font-weight: 600; }
+  dialog .formkop { font-size: 13px; font-weight: 700; color: var(--muted); margin: 16px 0 0; }
   .klant .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .klant .btns button { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 6px 6px; font-size: 15px; white-space: nowrap; }
   .klant .btns button.wide { flex: 1 0 100%; }
@@ -252,6 +256,27 @@
         <input id="f-appartement" autocomplete="off" autocapitalize="characters">
       </div>
     </div>
+    <p class="formkop">Toegang (optioneel)</p>
+    <div class="row">
+      <div>
+        <label for="f-poort">Poortcode</label>
+        <input id="f-poort" autocomplete="off" autocapitalize="characters">
+      </div>
+      <div>
+        <label for="f-alarm">Alarmcode</label>
+        <input id="f-alarm" autocomplete="off" autocapitalize="characters">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="f-kluis">Sleutelkluis</label>
+        <input id="f-kluis" autocomplete="off" autocapitalize="characters">
+      </div>
+      <div>
+        <label for="f-sleutel">Sleutel ligt bij</label>
+        <input id="f-sleutel" autocomplete="off" autocapitalize="words">
+      </div>
+    </div>
     <label for="f-tel">Telefoon</label>
     <input id="f-tel" type="tel" autocomplete="off">
     <label for="f-tel2">Telefoon 2 (optioneel)</label>
@@ -287,7 +312,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "22";
+const APP_VERSIE = "23";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -306,6 +331,7 @@ function schoonKlant(k) {
     gemeente: schoon(k.gemeente, 80), urbanisatie: schoon(k.urbanisatie, 120), blok: schoon(k.blok, 40),
     verdieping: schoon(k.verdieping, 40), appartement: schoon(k.appartement, 40),
     tel: schoon(k.tel, 40), tel2: schoon(k.tel2, 40), mail: schoon(k.mail, 120),
+    poort: schoon(k.poort, 40), alarm: schoon(k.alarm, 40), kluis: schoon(k.kluis, 40), sleutel: schoon(k.sleutel, 120),
     notitie: String(k.notitie || "").trim().slice(0, 1000),
     lat: Number.isFinite(Number(k.lat)) && k.lat !== "" && k.lat != null ? Number(k.lat) : null,
     lon: Number.isFinite(Number(k.lon)) && k.lon !== "" && k.lon != null ? Number(k.lon) : null,
@@ -1051,6 +1077,17 @@ function vulDetail(k, wrap) {
   }
   const laag = laagAdres(k);
   if (laag) { const p = document.createElement("p"); p.className = "muted"; p.textContent = laag; card.appendChild(p); }
+  const toegang = [["Poortcode", k.poort], ["Alarmcode", k.alarm], ["Sleutelkluis", k.kluis], ["Sleutel", k.sleutel]].filter(x => x[1]);
+  if (toegang.length) {
+    const box = document.createElement("div"); box.className = "toegang";
+    toegang.forEach(([label, waarde]) => {
+      const p = document.createElement("p");
+      const b = document.createElement("b"); b.textContent = label + ": ";
+      p.appendChild(b); p.appendChild(document.createTextNode(waarde));
+      box.appendChild(p);
+    });
+    card.appendChild(box);
+  }
   if (k.lat != null && k.lon != null) { const p = document.createElement("p"); p.className = "loc"; p.textContent = "Locatie bewaard" + (k.acc != null ? " (\u00b1 " + Math.max(1, Math.round(k.acc)) + " m)" : ""); card.appendChild(p); }
   if (k.tel) {
     const p = document.createElement("p"); p.className = "muted";
@@ -1236,6 +1273,10 @@ function openForm(k) {
   $("f-blok").value = k ? k.blok : "";
   $("f-verdieping").value = k ? k.verdieping : "";
   $("f-appartement").value = k ? k.appartement : "";
+  $("f-poort").value = k ? (k.poort || "") : "";
+  $("f-alarm").value = k ? (k.alarm || "") : "";
+  $("f-kluis").value = k ? (k.kluis || "") : "";
+  $("f-sleutel").value = k ? (k.sleutel || "") : "";
   $("f-tel").value = k ? k.tel : "";
   $("f-tel2").value = k ? (k.tel2 || "") : "";
   $("f-mail").value = k ? k.mail : "";
@@ -1279,6 +1320,7 @@ $("form").addEventListener("submit", async ev => {
     gemeente: schoon($("f-gemeente").value, 80), urbanisatie: schoon($("f-urbanisatie").value, 120),
     blok: schoon($("f-blok").value, 40), verdieping: schoon($("f-verdieping").value, 40),
     appartement: schoon($("f-appartement").value, 40),
+    poort: schoon($("f-poort").value, 40), alarm: schoon($("f-alarm").value, 40), kluis: schoon($("f-kluis").value, 40), sleutel: schoon($("f-sleutel").value, 120),
     tel: schoon($("f-tel").value, 40), tel2: schoon($("f-tel2").value, 40), mail: schoon($("f-mail").value, 120), notitie: $("f-notitie").value.trim().slice(0, 1000)
   };
   const dubbel = vindDubbel(data);
