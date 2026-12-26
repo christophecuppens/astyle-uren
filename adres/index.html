@@ -193,13 +193,15 @@
     </div>
     <div id="cloudUit" hidden>
       <p>Database: <span id="cloudUrlTekst"></span><br>Sleutel: <b id="cloudSleutelTekst"></b></p>
+      <p id="cloudWeekTekst"></p>
       <div class="btns">
+        <button type="button" id="cloudHerstel" hidden>Laatste weekback-up herstellen</button>
         <button type="button" id="cloudKopieer">Kopieer sleutel</button>
         <button type="button" id="cloudNu">Nu bewaren</button>
         <button type="button" id="cloudLos">Cloud-back-up uitzetten</button>
       </div>
     </div>
-    <p>De app bewaart je adressen dan automatisch in je eigen Firebase-database. De gegevens worden versleuteld met je sleutel. Zonder sleutel kan niemand ze lezen, ook niet wie het database-adres kent.</p>
+    <p>De app bewaart je adressen dan automatisch in je eigen Firebase-database. Elke week bewaart de app ook een extra weekback-up in de cloud. De gegevens worden versleuteld met je sleutel. Zonder sleutel kan niemand ze lezen, ook niet wie het database-adres kent.</p>
   </div>
   </div></div>
   </section>
@@ -351,6 +353,25 @@ const TESTKLANTEN = [
 ];
 const SYNC_KEY = "astyle-adressen.sync.v1";
 let sync = { url: "", code: "", laatst: 0, hash: "", oud: false };
+const WEKEN_KEY = "astyle-adressen.weken.v1";
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+let cloudWeken = [];
+function laadWeken() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WEKEN_KEY) || "[]");
+    cloudWeken = Array.isArray(raw) ? raw.map(w => ({ t: Number(w && w.t) || 0, klanten: schoonLijst(w && w.klanten) })).filter(w => w.t > 0).slice(0, 4) : [];
+  } catch (e) { cloudWeken = []; }
+}
+function bewaarWeken() { try { localStorage.setItem(WEKEN_KEY, JSON.stringify(cloudWeken)); } catch (e) {} }
+function weekBijwerken() {
+  const nu = Date.now();
+  if (!cloudWeken.length || nu - cloudWeken[0].t >= WEEK_MS) {
+    cloudWeken.unshift({ t: nu, klanten: JSON.parse(JSON.stringify(klanten)) });
+    cloudWeken = cloudWeken.slice(0, 4);
+    bewaarWeken();
+  }
+  return cloudWeken;
+}
 function laadSync() {
   try {
     const s = JSON.parse(localStorage.getItem(SYNC_KEY) || "{}");
@@ -393,9 +414,11 @@ async function leesRemote() {
       let binnen;
       try { binnen = JSON.parse(await ontsleutel(j.enc)); }
       catch (e) { const fout = new Error("sleutel"); fout.sleutel = true; throw fout; }
-      return { t: Number(j.t) || 0, klanten: schoonLijst(binnen && binnen.klanten), enc: true };
+      const weken = Array.isArray(binnen && binnen.weken)
+        ? binnen.weken.map(w => ({ t: Number(w && w.t) || 0, klanten: schoonLijst(w && w.klanten) })).filter(w => w.t > 0).slice(0, 4) : [];
+      return { t: Number(j.t) || 0, klanten: schoonLijst(binnen && binnen.klanten), enc: true, weken: weken };
     }
-    if (Array.isArray(j.klanten)) return { t: Number(j.t) || 0, klanten: schoonLijst(j.klanten), enc: false, oud: true };
+    if (Array.isArray(j.klanten)) return { t: Number(j.t) || 0, klanten: schoonLijst(j.klanten), enc: false, oud: true, weken: [] };
     return null;
   }
   if (r.status !== 404) throw new Error(String(r.status));
@@ -405,10 +428,10 @@ async function leesRemote() {
   if (!oud.ok) throw new Error(String(oud.status));
   const j = await oud.json();
   if (!j || !Array.isArray(j.klanten)) return null;
-  return { t: Number(j.t) || 0, klanten: schoonLijst(j.klanten), enc: false, oud: true };
+  return { t: Number(j.t) || 0, klanten: schoonLijst(j.klanten), enc: false, oud: true, weken: [] };
 }
 async function schrijfRemote() {
-  const enc = await versleutel(JSON.stringify({ klanten: klanten }));
+  const enc = await versleutel(JSON.stringify({ klanten: klanten, weken: weekBijwerken() }));
   const t = Date.now();
   const r = await fetch(await cloudUrl(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: t, enc: enc }) });
   if (!r.ok) throw new Error(String(r.status));
@@ -437,6 +460,9 @@ function toonCloudInfo(fout) {
   $("cloudUit").hidden = false;
   $("cloudUrlTekst").textContent = sync.url;
   $("cloudSleutelTekst").textContent = sync.code;
+  const wk = cloudWeken[0];
+  $("cloudWeekTekst").textContent = wk ? "Laatste weekback-up: " + datumTekst(wk.t) + " (" + wk.klanten.length + (wk.klanten.length === 1 ? " klant" : " klanten") + ")." : "Nog geen weekback-up. De app maakt er elke week een in de cloud.";
+  $("cloudHerstel").hidden = !wk;
   info.textContent = fout ? "Bewaren in de cloud is niet gelukt. Probeer het straks opnieuw."
     : sync.laatst ? "Laatst bewaard in de cloud: " + datumTekst(sync.laatst) + "." : "Nog niet bewaard in de cloud.";
 }
@@ -464,6 +490,7 @@ function cloudHaal(stil) {
   leesRemote()
     .then(remote => {
       if (!remote) return;
+      if (remote.weken) { cloudWeken = remote.weken; bewaarWeken(); }
       if (remote.oud) sync.oud = true;
       const rk = remote.klanten;
       const lokaal = JSON.stringify(klanten);
@@ -700,21 +727,34 @@ function toonLetters(lijstInBeeld, wrap) {
     az.appendChild(b);
   });
 }
+function isApple() {
+  const ua = navigator.userAgent || "";
+  return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
 function kaartUrl(k) {
+  // Op een iPhone of iPad opent de app Kaarten. Op een ander toestel opent de app Google Maps.
+  const apple = isApple();
   if (k.lat != null && k.lon != null) {
-    return "https://maps.apple.com/?ll=" + k.lat + "," + k.lon + "&q=" + encodeURIComponent(k.naam);
+    return apple
+      ? "https://maps.apple.com/?ll=" + k.lat + "," + k.lon + "&q=" + encodeURIComponent(k.naam)
+      : "https://www.google.com/maps/search/?api=1&query=" + k.lat + "%2C" + k.lon;
   }
-  // Alleen het adres doorgeven, zonder klantnaam. Anders zoekt Kaarten soms een
+  // Alleen het adres doorgeven, zonder klantnaam. Anders zoekt de kaart soms een
   // straat met dezelfde naam in een andere stad.
   const adr = [k.adres, [k.postcode, k.gemeente].filter(Boolean).join(" ")].filter(Boolean).join(", ");
-  return "https://maps.apple.com/?address=" + encodeURIComponent(adr);
+  return apple
+    ? "https://maps.apple.com/?address=" + encodeURIComponent(adr)
+    : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(adr);
 }
 function toon() {
   const zoek = $("zoek").value.toLowerCase().replace(/\s+/g, " ").trim();
   $("wis").hidden = !zoek;
   $("testWis").hidden = testAantal() === 0;
   $("kaartKnop").hidden = !klanten.some(k => k.lat != null && k.lon != null);
-  const lijst = klanten.filter(k => !zoek || [k.naam, k.adres, k.postcode, k.gemeente, k.tel, k.mail, k.notitie].join(" ").toLowerCase().includes(zoek))
+  // Zoek op alle velden. Hoofdletters, accenten en de volgorde van de woorden maken niet uit.
+  const woorden = normTekst(zoek).split(" ").filter(Boolean);
+  const lijst = klanten.filter(k => !woorden.length || woorden.every(w => normTekst([k.naam, k.adres, k.postcode, k.gemeente,
+    k.urbanisatie, k.blok, k.verdieping, k.appartement, k.tel, k.mail, k.notitie].join(" ")).includes(w)))
     .slice().sort((a, b) => a.naam.localeCompare(b.naam, "nl", { sensitivity: "base" }));
   $("count").textContent = klanten.length === 0 ? "" : zoek
     ? lijst.length + " van " + klanten.length + (klanten.length === 1 ? " klant" : " klanten")
@@ -1104,9 +1144,12 @@ $("cloudKoppel").addEventListener("click", () => {
   if (!cloudKlaar()) { toast("De cloud werkt alleen op de beveiligde pagina (https)."); return; }
   sync = { url: url, code: sleutel, laatst: 0, hash: "", oud: false };
   bewaarSyncInstellingen();
+  cloudWeken = [];
+  bewaarWeken();
   leesRemote()
     .then(remote => {
       const rk = remote ? remote.klanten : [];
+      if (remote && remote.weken) { cloudWeken = remote.weken; bewaarWeken(); }
       if (!rk.length && !klanten.length && ingevuld) {
         sync = { url: "", code: "", laatst: 0, hash: "", oud: false };
         bewaarSyncInstellingen();
@@ -1140,12 +1183,24 @@ $("cloudKoppel").addEventListener("click", () => {
     });
   $("cloudSleutel").value = "";
 });
+$("cloudHerstel").addEventListener("click", () => {
+  const wk = cloudWeken[0];
+  if (!wk) { toast("Er is nog geen weekback-up."); return; }
+  const vraag = "De huidige " + klanten.length + (klanten.length === 1 ? " klant" : " klanten") + " wordt vervangen door de weekback-up van " + datumTekst(wk.t) + " (" + wk.klanten.length + " klanten). Doorgaan?";
+  if (!confirm(vraag)) return;
+  klanten = wk.klanten.map(k => Object.assign({}, k));
+  bewaar();
+  toon();
+  toast("Weekback-up teruggezet.");
+});
 $("cloudKopieer").addEventListener("click", () => kopieer(sync.code, "Sleutel gekopieerd."));
 $("cloudNu").addEventListener("click", () => cloudUpload(true));
 $("cloudLos").addEventListener("click", () => {
   if (!confirm("Cloud-back-up uitzetten? De adressen in de cloud blijven staan.")) return;
   sync = { url: "", code: "", laatst: 0, hash: "", oud: false };
   bewaarSyncInstellingen();
+  cloudWeken = [];
+  bewaarWeken();
   toonCloudInfo();
   toast("Cloud-back-up uitgezet.");
 });
@@ -1282,6 +1337,7 @@ $("backupRestore").addEventListener("click", () => {
 });
 
 laadSync();
+laadWeken();
 klanten = laad();
 toon();
 toonBackupInfo();
