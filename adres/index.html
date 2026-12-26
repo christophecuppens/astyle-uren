@@ -32,6 +32,8 @@
     padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px; }
   .logo { width: 38px; height: 38px; border-radius: 9px; flex: none; }
   header h1 { margin: 0; font-size: 22px; letter-spacing: .2px; }
+  .kopknop { margin-left: auto; min-height: 34px; padding: 6px 12px; font-size: 14px; font-weight: 600;
+    background: rgba(255,255,255,.16); color: #fff; border-color: rgba(255,255,255,.4); flex: none; }
   main { max-width: 560px; margin: 0 auto; padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 110px); }
   button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
     border-radius: var(--r-sm); padding: 10px 14px; min-height: 44px; transition: transform .12s ease; }
@@ -119,7 +121,7 @@
     display: flex; align-items: center; gap: 12px; width: max-content; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
   .toastknop { background: #fff; color: #111c2a; border: 0; min-height: 32px; padding: 4px 10px; font-size: 14px; font-weight: 600; border-radius: 8px; flex: none; white-space: nowrap; }
-  .backups { margin-top: 18px; }
+  .backups { margin-top: 10px; }
   .backupknoppen { display: flex; gap: 8px; }
   .backupknoppen button { flex: 1 1 0; min-width: 0; font-weight: 600; }
   .backupknop.open { background: var(--navy); color: #fff; border-color: var(--navy); }
@@ -142,6 +144,7 @@
 <header>
   <img src="icon-192.png?v=2" alt="" class="logo">
   <h1>Astyle adressen</h1>
+  <button type="button" id="backupKnop" class="kopknop">Back-up</button>
 </header>
 <main>
   <div class="search">
@@ -154,6 +157,9 @@
     <button type="button" id="kaartKnop" class="mini" hidden>Kaart</button>
   </div>
   <div id="list"></div>
+</main>
+<dialog id="backupDlg">
+  <h2>Back-up</h2>
   <section class="backups">
     <div class="backupknoppen">
       <button type="button" class="backupknop" data-doel="backupPaneel" aria-expanded="false" aria-controls="backupPaneel">Back-up</button>
@@ -197,7 +203,8 @@
   </div>
   </div></div>
   </section>
-</main>
+  <div class="acts"><button type="button" id="backupSluit">Sluiten</button></div>
+</dialog>
 <button class="fab primary" id="nieuw">+ Klant toevoegen</button>
 
 <dialog id="dlg">
@@ -662,6 +669,8 @@ function openKaart() {
     else kaart.fitBounds(pts, { padding: [30, 30], maxZoom: 16 });
   }, 80);
 }
+$("backupKnop").addEventListener("click", () => $("backupDlg").showModal());
+$("backupSluit").addEventListener("click", () => $("backupDlg").close());
 $("kaartKnop").addEventListener("click", openKaart);
 $("kaartSluit").addEventListener("click", () => $("kaartDlg").close());
 function letterVan(naam) {
