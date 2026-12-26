@@ -54,8 +54,11 @@
   .klant p { margin: 2px 0; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
   .klant .muted { color: var(--muted); font-size: 14px; }
   .klant .note { margin-top: 6px; white-space: pre-wrap; }
-  .klant .btns { display: flex; gap: 8px; margin-top: 12px; }
-  .klant .btns button { flex: 1; min-width: 0; min-height: 40px; padding: 8px 6px; font-size: 14px; white-space: nowrap; }
+  .klant .adr2 { margin-top: 2px; }
+  .klant .loc { margin-top: 4px; color: var(--green); font-size: 13px; font-weight: 600; }
+  .klant .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .klant .btns button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 8px 6px; font-size: 15px; white-space: nowrap; }
+  .klant .btns button.wide { flex: 1 0 100%; }
   .klant .btns button.kaart { color: var(--navy); border-color: var(--navy); font-weight: 600; }
   @media (prefers-color-scheme: dark) { .klant .btns button.kaart { color: #bcd8ff; border-color: #7fb0ea; } }
   .leeg { background: var(--card); border: 1px dashed var(--line); border-radius: var(--r); padding: 22px 16px;
@@ -131,6 +134,22 @@
         <input id="f-gemeente" autocomplete="off" autocapitalize="words">
       </div>
     </div>
+    <label for="f-urbanisatie">Urbanisatie</label>
+    <input id="f-urbanisatie" autocomplete="off" autocapitalize="words">
+    <div class="row">
+      <div>
+        <label for="f-blok">Blok</label>
+        <input id="f-blok" autocomplete="off" autocapitalize="characters">
+      </div>
+      <div>
+        <label for="f-verdieping">Verdieping</label>
+        <input id="f-verdieping" autocomplete="off" autocapitalize="characters">
+      </div>
+      <div>
+        <label for="f-appartement">Appartement</label>
+        <input id="f-appartement" autocomplete="off" autocapitalize="characters">
+      </div>
+    </div>
     <label for="f-tel">Telefoon</label>
     <input id="f-tel" type="tel" autocomplete="off">
     <label for="f-mail">E-mail</label>
@@ -139,6 +158,7 @@
     <textarea id="f-notitie"></textarea>
     <div class="err" id="fout" role="alert"></div>
     <div class="acts">
+      <button type="button" id="locWis" hidden>Locatie wissen</button>
       <button type="button" id="annuleer">Annuleer</button>
       <button type="submit" class="primary">Bewaren</button>
     </div>
@@ -160,12 +180,18 @@ function schoonKlant(k) {
   if (!k || typeof k !== "object") return null;
   const naam = schoon(k.naam, 120);
   if (!naam) return null;
-  return {
+  const out = {
     id: schoon(k.id, 40) || Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
     naam: naam, adres: schoon(k.adres, 160), postcode: schoon(k.postcode, 12).toUpperCase(),
-    gemeente: schoon(k.gemeente, 80), tel: schoon(k.tel, 40), mail: schoon(k.mail, 120),
-    notitie: String(k.notitie || "").trim().slice(0, 1000)
+    gemeente: schoon(k.gemeente, 80), urbanisatie: schoon(k.urbanisatie, 120), blok: schoon(k.blok, 40),
+    verdieping: schoon(k.verdieping, 40), appartement: schoon(k.appartement, 40),
+    tel: schoon(k.tel, 40), mail: schoon(k.mail, 120),
+    notitie: String(k.notitie || "").trim().slice(0, 1000),
+    lat: Number.isFinite(Number(k.lat)) && k.lat !== "" && k.lat != null ? Number(k.lat) : null,
+    lon: Number.isFinite(Number(k.lon)) && k.lon !== "" && k.lon != null ? Number(k.lon) : null
   };
+  if (k.lat == null || k.lon == null || Math.abs(out.lat) > 90 || Math.abs(out.lon) > 180) { out.lat = null; out.lon = null; }
+  return out;
 }
 function schoonLijst(raw) {
   if (!Array.isArray(raw)) return [];
@@ -218,9 +244,18 @@ function toast(tekst) {
 function volAdres(k) {
   return [k.adres, [k.postcode, k.gemeente].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 }
+function laagAdres(k) {
+  return [k.urbanisatie, k.blok && "Blok " + k.blok, k.verdieping && "Verdieping " + k.verdieping,
+    k.appartement && "App. " + k.appartement].filter(Boolean).join(" · ");
+}
 function kaartUrl(k) {
-  const q = [k.naam, volAdres(k)].filter(Boolean).join(", ");
-  return "https://maps.apple.com/?q=" + encodeURIComponent(q);
+  if (k.lat != null && k.lon != null) {
+    return "https://maps.apple.com/?ll=" + k.lat + "," + k.lon + "&q=" + encodeURIComponent(k.naam);
+  }
+  // Alleen het adres doorgeven, zonder klantnaam. Anders zoekt Kaarten soms een
+  // straat met dezelfde naam in een andere stad.
+  const adr = [k.adres, [k.postcode, k.gemeente].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  return "https://maps.apple.com/?address=" + encodeURIComponent(adr);
 }
 function toon() {
   const zoek = $("zoek").value.toLowerCase().replace(/\s+/g, " ").trim();
@@ -253,17 +288,20 @@ function toon() {
     h.textContent = k.naam;
     card.appendChild(h);
     const adr = volAdres(k);
-    if (adr) { const p = document.createElement("p"); p.textContent = adr; card.appendChild(p); }
+    if (adr) { const p = document.createElement("p"); p.className = "adr2"; p.textContent = adr; card.appendChild(p); }
+    const laag = laagAdres(k);
+    if (laag) { const p = document.createElement("p"); p.className = "muted"; p.textContent = laag; card.appendChild(p); }
+    if (k.lat != null && k.lon != null) { const p = document.createElement("p"); p.className = "loc"; p.textContent = "Locatie bewaard"; card.appendChild(p); }
     if (k.tel) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Tel. " + k.tel; card.appendChild(p); }
     if (k.mail) { const p = document.createElement("p"); p.className = "muted"; p.textContent = k.mail; card.appendChild(p); }
     if (k.notitie) { const p = document.createElement("p"); p.className = "note"; p.textContent = k.notitie; card.appendChild(p); }
     const btns = document.createElement("div");
     btns.className = "btns";
-    if (adr) {
+    if (adr || (k.lat != null && k.lon != null)) {
       const b = document.createElement("button");
       b.className = "kaart";
       b.type = "button";
-      b.textContent = "Open in Kaarten";
+      b.textContent = "Maps";
       b.addEventListener("click", () => { window.location.href = kaartUrl(k); });
       btns.appendChild(b);
     }
@@ -285,8 +323,39 @@ function toon() {
     });
     btns.appendChild(v);
     card.appendChild(btns);
+    const locBtn = document.createElement("button");
+    locBtn.type = "button";
+    locBtn.className = "wide";
+    locBtn.style.marginTop = "8px";
+    locBtn.style.width = "100%";
+    locBtn.textContent = k.lat != null && k.lon != null ? "Locatie bijwerken" : "Locatie opslaan";
+    locBtn.addEventListener("click", () => bewaarLocatie(k, locBtn));
+    card.appendChild(locBtn);
     wrap.appendChild(card);
   });
+}
+function bewaarLocatie(k, knop) {
+  if (!navigator.geolocation) { toast("Deze telefoon geeft geen locatie door aan de app."); return; }
+  const oud = knop.textContent;
+  knop.disabled = true;
+  knop.textContent = "Locatie zoeken\u2026";
+  navigator.geolocation.getCurrentPosition(pos => {
+    const k2 = klanten.find(x => x.id === k.id);
+    knop.disabled = false;
+    knop.textContent = oud;
+    if (!k2) return;
+    k2.lat = Math.round(pos.coords.latitude * 1e6) / 1e6;
+    k2.lon = Math.round(pos.coords.longitude * 1e6) / 1e6;
+    bewaar();
+    toon();
+    toast("Locatie opgeslagen voor " + k2.naam + ".");
+  }, err => {
+    knop.disabled = false;
+    knop.textContent = oud;
+    toast(err && err.code === 1
+      ? "Geen toestemming voor locatie. Zet dit aan bij Instellingen \u2192 Safari \u2192 Locatie."
+      : "Locatie ophalen is niet gelukt. Probeer het buiten of bij een raam.");
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
 }
 function openForm(k) {
   bewerkId = k ? k.id : null;
@@ -295,15 +364,29 @@ function openForm(k) {
   $("f-adres").value = k ? k.adres : "";
   $("f-postcode").value = k ? k.postcode : "";
   $("f-gemeente").value = k ? k.gemeente : "";
+  $("f-urbanisatie").value = k ? k.urbanisatie : "";
+  $("f-blok").value = k ? k.blok : "";
+  $("f-verdieping").value = k ? k.verdieping : "";
+  $("f-appartement").value = k ? k.appartement : "";
   $("f-tel").value = k ? k.tel : "";
   $("f-mail").value = k ? k.mail : "";
   $("f-notitie").value = k ? k.notitie : "";
   $("fout").textContent = "";
+  $("locWis").hidden = !(k && k.lat != null && k.lon != null);
   $("dlg").showModal();
   $("f-naam").focus();
 }
 $("nieuw").addEventListener("click", () => openForm(null));
 $("annuleer").addEventListener("click", () => $("dlg").close());
+$("locWis").addEventListener("click", () => {
+  const k = klanten.find(x => x.id === bewerkId);
+  if (!k) return;
+  k.lat = null; k.lon = null;
+  bewaar();
+  toon();
+  $("locWis").hidden = true;
+  toast("Locatie gewist.");
+});
 $("form").addEventListener("submit", ev => {
   ev.preventDefault();
   const naam = schoon($("f-naam").value, 120);
@@ -311,14 +394,16 @@ $("form").addEventListener("submit", ev => {
   const postcode = schoon($("f-postcode").value, 12).toUpperCase();
   const data = {
     naam: naam, adres: schoon($("f-adres").value, 160), postcode: postcode,
-    gemeente: schoon($("f-gemeente").value, 80), tel: schoon($("f-tel").value, 40),
-    mail: schoon($("f-mail").value, 120), notitie: $("f-notitie").value.trim().slice(0, 1000)
+    gemeente: schoon($("f-gemeente").value, 80), urbanisatie: schoon($("f-urbanisatie").value, 120),
+    blok: schoon($("f-blok").value, 40), verdieping: schoon($("f-verdieping").value, 40),
+    appartement: schoon($("f-appartement").value, 40),
+    tel: schoon($("f-tel").value, 40), mail: schoon($("f-mail").value, 120), notitie: $("f-notitie").value.trim().slice(0, 1000)
   };
   if (bewerkId) {
     const k = klanten.find(x => x.id === bewerkId);
     if (k) Object.assign(k, data);
   } else {
-    klanten.push(Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7) }, data));
+    klanten.push(Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), lat: null, lon: null }, data));
   }
   bewaar();
   $("dlg").close();
