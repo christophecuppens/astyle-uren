@@ -269,8 +269,8 @@
     </div>
     <div class="row">
       <div>
-        <label for="f-kluis">Sleutelkluis</label>
-        <input id="f-kluis" autocomplete="off" autocapitalize="characters">
+        <label for="f-sleutelnr">Sleutelnummer</label>
+        <input id="f-sleutelnr" autocomplete="off" autocapitalize="characters">
       </div>
       <div>
         <label for="f-sleutel">Sleutel ligt bij</label>
@@ -312,7 +312,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "23";
+const APP_VERSIE = "24";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -331,7 +331,7 @@ function schoonKlant(k) {
     gemeente: schoon(k.gemeente, 80), urbanisatie: schoon(k.urbanisatie, 120), blok: schoon(k.blok, 40),
     verdieping: schoon(k.verdieping, 40), appartement: schoon(k.appartement, 40),
     tel: schoon(k.tel, 40), tel2: schoon(k.tel2, 40), mail: schoon(k.mail, 120),
-    poort: schoon(k.poort, 40), alarm: schoon(k.alarm, 40), kluis: schoon(k.kluis, 40), sleutel: schoon(k.sleutel, 120),
+    poort: schoon(k.poort, 40), alarm: schoon(k.alarm, 40), sleutelnr: schoon(k.sleutelnr, 40), sleutel: schoon(k.sleutel, 120),
     notitie: String(k.notitie || "").trim().slice(0, 1000),
     lat: Number.isFinite(Number(k.lat)) && k.lat !== "" && k.lat != null ? Number(k.lat) : null,
     lon: Number.isFinite(Number(k.lon)) && k.lon !== "" && k.lon != null ? Number(k.lon) : null,
@@ -1077,7 +1077,7 @@ function vulDetail(k, wrap) {
   }
   const laag = laagAdres(k);
   if (laag) { const p = document.createElement("p"); p.className = "muted"; p.textContent = laag; card.appendChild(p); }
-  const toegang = [["Poortcode", k.poort], ["Alarmcode", k.alarm], ["Sleutelkluis", k.kluis], ["Sleutel", k.sleutel]].filter(x => x[1]);
+  const toegang = [["Poortcode", k.poort], ["Alarmcode", k.alarm], ["Sleutelnummer", k.sleutelnr], ["Sleutel", k.sleutel]].filter(x => x[1]);
   if (toegang.length) {
     const box = document.createElement("div"); box.className = "toegang";
     toegang.forEach(([label, waarde]) => {
@@ -1275,7 +1275,7 @@ function openForm(k) {
   $("f-appartement").value = k ? k.appartement : "";
   $("f-poort").value = k ? (k.poort || "") : "";
   $("f-alarm").value = k ? (k.alarm || "") : "";
-  $("f-kluis").value = k ? (k.kluis || "") : "";
+  $("f-sleutelnr").value = k ? (k.sleutelnr || "") : "";
   $("f-sleutel").value = k ? (k.sleutel || "") : "";
   $("f-tel").value = k ? k.tel : "";
   $("f-tel2").value = k ? (k.tel2 || "") : "";
@@ -1320,7 +1320,7 @@ $("form").addEventListener("submit", async ev => {
     gemeente: schoon($("f-gemeente").value, 80), urbanisatie: schoon($("f-urbanisatie").value, 120),
     blok: schoon($("f-blok").value, 40), verdieping: schoon($("f-verdieping").value, 40),
     appartement: schoon($("f-appartement").value, 40),
-    poort: schoon($("f-poort").value, 40), alarm: schoon($("f-alarm").value, 40), kluis: schoon($("f-kluis").value, 40), sleutel: schoon($("f-sleutel").value, 120),
+    poort: schoon($("f-poort").value, 40), alarm: schoon($("f-alarm").value, 40), sleutelnr: schoon($("f-sleutelnr").value, 40), sleutel: schoon($("f-sleutel").value, 120),
     tel: schoon($("f-tel").value, 40), tel2: schoon($("f-tel2").value, 40), mail: schoon($("f-mail").value, 120), notitie: $("f-notitie").value.trim().slice(0, 1000)
   };
   const dubbel = vindDubbel(data);
