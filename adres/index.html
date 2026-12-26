@@ -115,8 +115,10 @@
   dialog .acts button { flex: 1; }
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); transform: translate(-50%, 16px);
     background: #111c2a; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0;
-    pointer-events: none; transition: opacity .25s, transform .25s ease-out; max-width: 90%; text-align: center; z-index: 40; }
-  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    pointer-events: none; transition: opacity .25s, transform .25s ease-out; max-width: 92%; text-align: center; z-index: 40;
+    display: flex; align-items: center; gap: 12px; width: max-content; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .toastknop { background: #fff; color: #111c2a; border: 0; min-height: 32px; padding: 4px 10px; font-size: 14px; font-weight: 600; border-radius: 8px; flex: none; white-space: nowrap; }
   .backups { margin-top: 18px; }
   .backupknoppen { display: flex; gap: 8px; }
   .backupknoppen button { flex: 1 1 0; min-width: 0; font-weight: 600; }
@@ -164,11 +166,13 @@
       <button type="button" id="backupRestore" disabled>Nieuwste back-up herstellen</button>
       <button type="button" id="backupFile">Bewaar back-up als bestand</button>
       <button type="button" id="restoreFileBtn">Herstel uit bestand&hellip;</button>
+      <button type="button" id="contactVoeg">Contacten uit bestand toevoegen&hellip;</button>
       <button type="button" id="testVoeg">50 testklanten toevoegen</button>
       <button type="button" id="testWis" hidden>Testklanten verwijderen</button>
     </div>
-    <p>De app bewaart bij elke wijziging een kopie van je adressen in de app. De nieuwste 6 kopieën blijven staan. Tik op &ldquo;Bewaar back-up als bestand&rdquo; om een kopie op je telefoon of in iCloud Drive te zetten.</p>
+    <p>De app bewaart bij elke wijziging een kopie van je adressen in de app. De nieuwste 6 kopieën blijven staan. Tik op &ldquo;Bewaar back-up als bestand&rdquo; om een kopie op je telefoon of in iCloud Drive te zetten. Met &ldquo;Contacten uit bestand&rdquo; lees je een .vcf-bestand met contacten in.</p>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+    <input type="file" id="contactBestand" accept=".vcf,.vcard,text/vcard,text/x-vcard,text/plain" hidden>
   </div>
   </div></div>
   <div class="backuppaneel" id="cloudPaneel"><div class="backupbinnen">
@@ -189,7 +193,7 @@
         <button type="button" id="cloudLos">Cloud-back-up uitzetten</button>
       </div>
     </div>
-    <p>De app bewaart je adressen dan automatisch in je eigen Firebase-database. Iedereen met dit database-adres en deze sleutel kan je adressen lezen.</p>
+    <p>De app bewaart je adressen dan automatisch in je eigen Firebase-database. De gegevens worden versleuteld met je sleutel. Zonder sleutel kan niemand ze lezen, ook niet wie het database-adres kent.</p>
   </div>
   </div></div>
   </section>
@@ -339,16 +343,75 @@ const TESTKLANTEN = [
   ["Zo\u00eb Vanden Broucke", "Statiestraat 3", "9800", "Deinze"]
 ];
 const SYNC_KEY = "astyle-adressen.sync.v1";
-let sync = { url: "", code: "", laatst: 0, hash: "" };
+let sync = { url: "", code: "", laatst: 0, hash: "", oud: false };
 function laadSync() {
   try {
     const s = JSON.parse(localStorage.getItem(SYNC_KEY) || "{}");
-    sync = { url: schoon(s.url, 300).replace(/\/+$/, ""), code: schoon(s.code, 60), laatst: Number(s.laatst) || 0, hash: String(s.hash || "") };
-  } catch (e) { sync = { url: "", code: "", laatst: 0, hash: "" }; }
+    sync = { url: schoon(s.url, 300).replace(/\/+$/, ""), code: schoon(s.code, 60), laatst: Number(s.laatst) || 0, hash: String(s.hash || ""), oud: !!s.oud };
+  } catch (e) { sync = { url: "", code: "", laatst: 0, hash: "", oud: false }; }
 }
 function bewaarSyncInstellingen() { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch (e) {} }
 function cloudActief() { return !!(sync.url && sync.code); }
-function cloudUrl() { return sync.url + "/adres/" + encodeURIComponent(sync.code) + ".json"; }
+function cloudKlaar() { return !!(window.crypto && window.crypto.subtle && window.TextEncoder && window.TextDecoder && window.btoa && window.atob); }
+function b64Van(buf) { const a = new Uint8Array(buf); let s = ""; for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
+function vanB64(s) { const b = atob(s); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+async function cloudPad() {
+  // Het pad is een hash van de sleutel. Zo staat de sleutel zelf niet in de database.
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("astyle-adres-pad:" + sync.code));
+  return Array.from(new Uint8Array(d)).map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+}
+async function cloudUrl() { return sync.url + "/adres/" + (await cloudPad()) + ".json"; }
+function oudUrl() { return sync.url + "/adres/" + encodeURIComponent(sync.code) + ".json"; }
+async function cloudSleutel() {
+  const basis = await crypto.subtle.importKey("raw", new TextEncoder().encode(sync.code), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: new TextEncoder().encode("astyle-adressen-v1"), iterations: 120000, hash: "SHA-256" }, basis, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function versleutel(tekst) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, await cloudSleutel(), new TextEncoder().encode(tekst));
+  return "v1." + b64Van(iv) + "." + b64Van(ct);
+}
+async function ontsleutel(s) {
+  const d = String(s).split(".");
+  if (d.length !== 3 || d[0] !== "v1") throw new Error("vorm");
+  const tekst = await crypto.subtle.decrypt({ name: "AES-GCM", iv: vanB64(d[1]) }, await cloudSleutel(), vanB64(d[2]));
+  return new TextDecoder().decode(tekst);
+}
+async function leesRemote() {
+  const r = await fetch(await cloudUrl(), { cache: "no-store" });
+  if (r.ok) {
+    const j = await r.json();
+    if (!j) return null;
+    if (typeof j.enc === "string") {
+      let binnen;
+      try { binnen = JSON.parse(await ontsleutel(j.enc)); }
+      catch (e) { const fout = new Error("sleutel"); fout.sleutel = true; throw fout; }
+      return { t: Number(j.t) || 0, klanten: schoonLijst(binnen && binnen.klanten), enc: true };
+    }
+    if (Array.isArray(j.klanten)) return { t: Number(j.t) || 0, klanten: schoonLijst(j.klanten), enc: false, oud: true };
+    return null;
+  }
+  if (r.status !== 404) throw new Error(String(r.status));
+  // Oude leesbare lijst op het oude pad. Die wordt bij de volgende bewaaractie versleuteld.
+  const oud = await fetch(oudUrl(), { cache: "no-store" });
+  if (oud.status === 404) return null;
+  if (!oud.ok) throw new Error(String(oud.status));
+  const j = await oud.json();
+  if (!j || !Array.isArray(j.klanten)) return null;
+  return { t: Number(j.t) || 0, klanten: schoonLijst(j.klanten), enc: false, oud: true };
+}
+async function schrijfRemote() {
+  const enc = await versleutel(JSON.stringify({ klanten: klanten }));
+  const t = Date.now();
+  const r = await fetch(await cloudUrl(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: t, enc: enc }) });
+  if (!r.ok) throw new Error(String(r.status));
+  if (sync.oud) {
+    sync.oud = false;
+    bewaarSyncInstellingen();
+    fetch(oudUrl(), { method: "DELETE" }).catch(() => {});
+  }
+  return t;
+}
 function nieuweSleutel() {
   const a = new Uint8Array(12);
   if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(a);
@@ -378,38 +441,36 @@ function cloudBewaar() {
 }
 function cloudUpload(metToast) {
   if (!cloudActief()) return;
+  if (!cloudKlaar()) { toonCloudInfo(true); if (metToast) toast("De cloud werkt alleen op de beveiligde pagina (https)."); return; }
   if (!navigator.onLine) { toonCloudInfo(true); return; }
   const tekst = JSON.stringify(klanten);
-  fetch(cloudUrl(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: Date.now(), klanten: klanten }) })
-    .then(r => {
-      if (!r.ok) throw new Error(String(r.status));
-      sync.laatst = Date.now(); sync.hash = tekst; bewaarSyncInstellingen();
+  schrijfRemote()
+    .then(t => {
+      sync.laatst = t || Date.now(); sync.hash = tekst; bewaarSyncInstellingen();
       toonCloudInfo();
       if (metToast) toast("Bewaard in de cloud.");
     })
     .catch(() => { toonCloudInfo(true); if (metToast) toast("Bewaren in de cloud is niet gelukt."); });
 }
 function cloudHaal(stil) {
-  if (!cloudActief() || !navigator.onLine) return;
-  fetch(cloudUrl(), { cache: "no-store" })
-    .then(r => {
-      if (r.status === 404) return null;
-      if (!r.ok) throw new Error(String(r.status));
-      return r.json();
-    })
+  if (!cloudActief() || !navigator.onLine || !cloudKlaar()) return;
+  leesRemote()
     .then(remote => {
-      if (!remote || !Array.isArray(remote.klanten)) return;
-      const rk = schoonLijst(remote.klanten);
+      if (!remote) return;
+      if (remote.oud) sync.oud = true;
+      const rk = remote.klanten;
       const lokaal = JSON.stringify(klanten);
       const nieuw = JSON.stringify(rk);
       if (nieuw === lokaal) {
-        if (Number(remote.t) > sync.laatst) { sync.laatst = Number(remote.t); sync.hash = lokaal; bewaarSyncInstellingen(); toonCloudInfo(); }
+        if (remote.t > sync.laatst) { sync.laatst = remote.t; sync.hash = lokaal; bewaarSyncInstellingen(); toonCloudInfo(); }
+        if (remote.oud || !remote.enc) cloudUpload(false);
         return;
       }
       if (lokaal === sync.hash || klanten.length === 0) {
         klanten = rk;
-        sync.laatst = Number(remote.t) || Date.now(); sync.hash = nieuw; bewaarSyncInstellingen();
+        sync.laatst = remote.t || Date.now(); sync.hash = nieuw; bewaarSyncInstellingen();
         bewaar(); toon(); toonCloudInfo();
+        if (remote.oud) cloudUpload(false);
         if (!stil) toast("Adressen uit de cloud geladen.");
         return;
       }
@@ -417,14 +478,17 @@ function cloudHaal(stil) {
         "). Wil je die laden? Kies Annuleer om je eigen lijst te houden en naar de cloud te sturen.";
       if (confirm(vraag)) {
         klanten = rk;
-        sync.laatst = Number(remote.t) || Date.now(); sync.hash = nieuw; bewaarSyncInstellingen();
+        sync.laatst = remote.t || Date.now(); sync.hash = nieuw; bewaarSyncInstellingen();
         bewaar(); toon(); toonCloudInfo();
         toast("Adressen uit de cloud geladen.");
       } else {
         cloudUpload(true);
       }
     })
-    .catch(() => { if (!stil) toast("De cloud is niet bereikbaar."); else toonCloudInfo(true); });
+    .catch(err => {
+      if (err && err.sleutel) { toast("De sleutel past niet bij de gegevens in de cloud."); return; }
+      if (!stil) toast("De cloud is niet bereikbaar."); else toonCloudInfo(true);
+    });
 }
 function laad() {
   try { return schoonLijst(JSON.parse(localStorage.getItem(KEY) || "[]")); }
@@ -464,12 +528,33 @@ function bewaar() {
   toonBackupInfo();
   cloudBewaar();
 }
-function toast(tekst) {
+function toast(tekst, actie, fn) {
   const t = $("toast");
-  t.textContent = tekst;
+  t.textContent = "";
+  const s = document.createElement("span");
+  s.textContent = tekst;
+  t.appendChild(s);
+  if (actie && fn) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "toastknop";
+    b.textContent = actie;
+    b.addEventListener("click", () => { t.classList.remove("show"); clearTimeout(toast.timer); fn(); });
+    t.appendChild(b);
+  }
   t.classList.add("show");
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.remove("show"), 2200);
+  toast.timer = setTimeout(() => t.classList.remove("show"), actie ? 6500 : 2200);
+}
+function deelKlant(k) {
+  const regels = [k.naam, adresTekst(k), k.tel && "Tel. " + k.tel, k.mail, k.notitie].filter(Boolean);
+  const tekst = regels.join("\n");
+  if (navigator.share) {
+    navigator.share({ title: k.naam, text: tekst }).catch(err => {
+      if (err && err.name === "AbortError") return;
+      kopieer(tekst, "Klantgegevens gekopieerd.");
+    });
+  } else kopieer(tekst, "Klantgegevens gekopieerd.");
 }
 function volAdres(k) {
   return [k.adres, [k.postcode, k.gemeente].filter(Boolean).join(" ")].filter(Boolean).join(", ");
@@ -783,10 +868,18 @@ function vulDetail(k, wrap) {
   v.textContent = "Verwijder";
   v.addEventListener("click", () => {
     if (!confirm("Klant \"" + k.naam + "\" verwijderen?")) return;
+    const plek = klanten.findIndex(x => x.id === k.id);
     klanten = klanten.filter(x => x.id !== k.id);
     bewaar();
     toon();
-    toast("Klant verwijderd.");
+    toast("Klant verwijderd.", "Ongedaan maken", () => {
+      if (klanten.some(x => x.id === k.id)) return;
+      klanten.splice(Math.min(Math.max(plek, 0), klanten.length), 0, k);
+      detailId = k.id;
+      bewaar();
+      toon();
+      toast("Klant teruggezet.");
+    });
   });
   btns.appendChild(v);
   card.appendChild(btns);
@@ -805,6 +898,13 @@ function vulDetail(k, wrap) {
   contactBtn.title = "Bewaar of stuur deze klant als contact";
   contactBtn.addEventListener("click", () => bewaarContact(k));
   btns2.appendChild(contactBtn);
+  const deelBtn = document.createElement("button");
+  deelBtn.type = "button";
+  deelBtn.className = "locbtn";
+  deelBtn.textContent = "Deel";
+  deelBtn.title = "Stuur de klantgegevens door";
+  deelBtn.addEventListener("click", () => deelKlant(k));
+  btns2.appendChild(deelBtn);
   card.appendChild(btns2);
   wrap.appendChild(card);
 }
@@ -887,8 +987,21 @@ $("locWis").addEventListener("click", () => {
   $("locWis").hidden = true;
   toast("Locatie gewist.");
 });
-$("form").addEventListener("submit", ev => {
+function adresBestaat(data) {
+  // Controleert het adres bij OpenStreetMap. Lukt de controle niet, dan bewaren we gewoon.
+  if (!data.adres || !(data.postcode || data.gemeente)) return Promise.resolve(true);
+  const q = [data.adres, [data.postcode, data.gemeente].filter(Boolean).join(" "), "België"].join(", ");
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 6000);
+  return fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=be&q=" + encodeURIComponent(q), { signal: ctrl.signal, headers: { Accept: "application/json" } })
+    .then(r => r.ok ? r.json() : null)
+    .then(j => { clearTimeout(timer); return Array.isArray(j) ? j.length > 0 : true; })
+    .catch(() => { clearTimeout(timer); return true; });
+}
+let bewaarBezig = false;
+$("form").addEventListener("submit", async ev => {
   ev.preventDefault();
+  if (bewaarBezig) return;
   const naam = schoon($("f-naam").value, 120);
   if (!naam) { $("fout").textContent = "Vul een naam in."; $("f-naam").focus(); return; }
   const postcode = schoon($("f-postcode").value, 12).toUpperCase();
@@ -903,6 +1016,17 @@ $("form").addEventListener("submit", ev => {
   if (dubbel) {
     const zelfdeAdres = normTekst(dubbel.adres) !== "" && normTekst(dubbel.adres) === normTekst(data.adres);
     if (!confirm("Er bestaat al een klant \"" + dubbel.naam + "\"" + (zelfdeAdres ? " op hetzelfde adres" : " met dezelfde naam") + ". Toch bewaren?")) return;
+  }
+  const submitKnop = ev.submitter || $("form").querySelector("button[type=submit]");
+  const oudLabel = submitKnop ? submitKnop.textContent : "";
+  bewaarBezig = true;
+  if (submitKnop) { submitKnop.disabled = true; submitKnop.textContent = "Adres controleren…"; }
+  const gevonden = await adresBestaat(data);
+  bewaarBezig = false;
+  if (submitKnop) { submitKnop.disabled = false; submitKnop.textContent = oudLabel; }
+  if (!gevonden) {
+    const vraag = "Het adres \"" + volAdres(data) + "\" is niet gevonden. Controleer straat, nummer en postcode. Toch bewaren?";
+    if (!confirm(vraag)) { $("f-adres").focus(); return; }
   }
   if (bewerkId) {
     const k = klanten.find(x => x.id === bewerkId);
@@ -965,39 +1089,53 @@ $("testWis").addEventListener("click", () => {
 });
 $("cloudKoppel").addEventListener("click", () => {
   const url = schoon($("cloudUrl").value, 300).trim().replace(/\/+$/, "");
-  const sleutel = schoon($("cloudSleutel").value, 60) || nieuweSleutel();
+  const ingevuld = schoon($("cloudSleutel").value, 60);
+  const sleutel = ingevuld || nieuweSleutel();
   if (!/^https:\/\/[^\s]+$/i.test(url)) { toast("Vul een database-adres in dat begint met https://"); return; }
-  sync = { url: url, code: sleutel, laatst: 0, hash: "" };
+  if (!cloudKlaar()) { toast("De cloud werkt alleen op de beveiligde pagina (https)."); return; }
+  sync = { url: url, code: sleutel, laatst: 0, hash: "", oud: false };
   bewaarSyncInstellingen();
-  fetch(cloudUrl(), { cache: "no-store" })
-    .then(r => {
-      if (r.status === 404) return null;
-      if (!r.ok) throw new Error(String(r.status));
-      return r.json();
-    })
+  leesRemote()
     .then(remote => {
-      const rk = remote && Array.isArray(remote.klanten) ? schoonLijst(remote.klanten) : [];
+      const rk = remote ? remote.klanten : [];
+      if (!rk.length && !klanten.length && ingevuld) {
+        sync = { url: "", code: "", laatst: 0, hash: "", oud: false };
+        bewaarSyncInstellingen();
+        toonCloudInfo();
+        toast("Geen gegevens gevonden met deze sleutel. Controleer de sleutel.");
+        return;
+      }
+      if (remote && remote.oud) sync.oud = true;
       if (rk.length) {
         if (!klanten.length || confirm("De cloud heeft al " + rk.length + " klanten. Wil je die laden en je huidige lijst vervangen?")) {
           klanten = rk; bewaar(); toon();
         } else {
           cloudUpload(true);
         }
-        sync.laatst = Number(remote.t) || Date.now(); sync.hash = JSON.stringify(klanten); bewaarSyncInstellingen();
+        sync.laatst = (remote && remote.t) || Date.now(); sync.hash = JSON.stringify(klanten); bewaarSyncInstellingen();
       } else {
         cloudUpload(true);
       }
       toonCloudInfo();
       if (klanten.length && !rk.length) toast("Cloud-back-up staat aan. Bewaar de sleutel voor je andere toestel.");
     })
-    .catch(() => { toast("De cloud is niet bereikbaar. Controleer het database-adres."); });
+    .catch(err => {
+      if (err && err.sleutel) {
+        sync = { url: "", code: "", laatst: 0, hash: "", oud: false };
+        bewaarSyncInstellingen();
+        toonCloudInfo();
+        toast("De sleutel past niet bij de gegevens in de cloud.");
+        return;
+      }
+      toast("De cloud is niet bereikbaar. Controleer het database-adres.");
+    });
   $("cloudSleutel").value = "";
 });
 $("cloudKopieer").addEventListener("click", () => kopieer(sync.code, "Sleutel gekopieerd."));
 $("cloudNu").addEventListener("click", () => cloudUpload(true));
 $("cloudLos").addEventListener("click", () => {
   if (!confirm("Cloud-back-up uitzetten? De adressen in de cloud blijven staan.")) return;
-  sync = { url: "", code: "", laatst: 0, hash: "" };
+  sync = { url: "", code: "", laatst: 0, hash: "", oud: false };
   bewaarSyncInstellingen();
   toonCloudInfo();
   toast("Cloud-back-up uitgezet.");
@@ -1020,6 +1158,105 @@ $("restoreFile").addEventListener("change", () => {
     bewaar();
     toon();
     toast(nieuw.length + " klanten teruggezet.");
+  };
+  r.onerror = () => toast("Het bestand kon niet gelezen worden.");
+  r.readAsText(f);
+});
+function decodeQP(s) {
+  const bytes = [];
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === "=") {
+      if (s[i + 1] === "\n") { i++; continue; }
+      if (s[i + 1] === "\r" && s[i + 2] === "\n") { i += 2; continue; }
+      const h = parseInt(s.substr(i + 1, 2), 16);
+      if (!isNaN(h)) { bytes.push(h); i += 2; continue; }
+    }
+    bytes.push(c.charCodeAt(0) & 255);
+  }
+  try { return new TextDecoder().decode(new Uint8Array(bytes)); } catch (e) { return s; }
+}
+function vcardTekst(s) {
+  return String(s).replace(/\\n/gi, "\n").replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\\\/g, "\\").trim();
+}
+function ontleedContacten(tekst) {
+  const regels = String(tekst).replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+  const ruw = [];
+  let cur = null;
+  for (let i = 0; i < regels.length; i++) {
+    let r = regels[i];
+    if (cur && !/^BEGIN:VCARD/i.test(r)) {
+      while (i + 1 < regels.length && /^[ \t]/.test(regels[i + 1])) { i++; r += regels[i].slice(1); }
+    }
+    if (/^BEGIN:VCARD/i.test(r)) { cur = []; continue; }
+    if (/^END:VCARD/i.test(r)) { if (cur) ruw.push(cur); cur = null; continue; }
+    if (!cur || !r.trim()) continue;
+    const d = r.indexOf(":");
+    if (d < 0) continue;
+    cur.push([r.slice(0, d), r.slice(d + 1)]);
+  }
+  const uit = [];
+  ruw.forEach(velden => {
+    const k = { naam: "", adres: "", postcode: "", gemeente: "", tel: "", mail: "", notitie: "" };
+    let naamN = "";
+    velden.forEach(([kop, waarde]) => {
+      const naam = kop.split(";")[0].toUpperCase();
+      let w = /QUOTED-PRINTABLE/i.test(kop) ? decodeQP(waarde) : waarde;
+      w = vcardTekst(w);
+      if (!w) return;
+      if (naam === "FN" && !k.naam) k.naam = w;
+      else if (naam === "N" && !naamN) {
+        const d = w.split(";");
+        naamN = [d[1], d[0]].filter(x => x && x.trim()).map(x => x.trim()).join(" ");
+      } else if (naam === "TEL" && !k.tel) k.tel = w.replace(/^tel:/i, "").trim();
+      else if (naam === "EMAIL" && !k.mail) k.mail = w;
+      else if (naam === "NOTE" && !k.notitie) k.notitie = w;
+      else if (naam === "ADR" && !k.adres) {
+        const d = w.split(";");
+        k.adres = (d[2] || "").trim();
+        k.gemeente = (d[3] || "").trim();
+        k.postcode = (d[5] || "").trim().toUpperCase();
+      }
+    });
+    if (!k.naam) k.naam = naamN;
+    k.naam = schoon(k.naam, 120);
+    if (k.naam) uit.push(k);
+  });
+  return uit;
+}
+function bestaatAl(k) {
+  const n = normTekst(k.naam);
+  return !!n && klanten.some(x => normTekst(x.naam) === n);
+}
+$("contactVoeg").addEventListener("click", () => { $("contactBestand").value = ""; $("contactBestand").click(); });
+$("contactBestand").addEventListener("change", () => {
+  const f = $("contactBestand").files && $("contactBestand").files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const allen = ontleedContacten(String(r.result));
+    if (!allen.length) { toast("Geen contacten gevonden in dit bestand."); return; }
+    const nieuw = [];
+    let over = 0;
+    allen.forEach(k => {
+      if (bestaatAl(k) || nieuw.some(n => normTekst(n.naam) === normTekst(k.naam))) { over++; return; }
+      nieuw.push(k);
+    });
+    if (!nieuw.length) { toast("Alle " + allen.length + " contacten bestaan al in de lijst."); return; }
+    const vraag = nieuw.length === 1 ? "1 nieuw contact toevoegen" : nieuw.length + " nieuwe contacten toevoegen";
+    const overslaan = over === 1 ? "1 bestaat al en wordt overgeslagen" : over + " bestaan al en worden overgeslagen";
+    if (!confirm(vraag + (over ? " (" + overslaan + ")" : "") + ". Doorgaan?")) return;
+    nieuw.forEach(k => {
+      klanten.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+        naam: k.naam, adres: k.adres, postcode: k.postcode, gemeente: k.gemeente,
+        urbanisatie: "", blok: "", verdieping: "", appartement: "",
+        tel: k.tel, mail: k.mail, notitie: k.notitie, lat: null, lon: null, acc: null
+      });
+    });
+    bewaar();
+    toon();
+    toast(nieuw.length === 1 ? "1 contact toegevoegd." : nieuw.length + " contacten toegevoegd.");
   };
   r.onerror = () => toast("Het bestand kon niet gelezen worden.");
   r.readAsText(f);
