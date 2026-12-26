@@ -580,14 +580,8 @@ function toast(tekst, actie, fn) {
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => t.classList.remove("show"), actie ? 6500 : 2200);
 }
-function deelMapUrl(k) {
-  // Altijd een Google Maps-link, ook op een iPhone. Zo opent de ontvanger de kaart op elk toestel.
-  if (k.lat != null && k.lon != null) return "https://www.google.com/maps/search/?api=1&query=" + k.lat + "%2C" + k.lon;
-  const adr = volAdres(k);
-  return adr ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(adr) : "";
-}
 function deelKlant(k) {
-  const regels = [k.naam, adresTekst(k), k.tel && "Tel. " + k.tel, k.mail, k.notitie, deelMapUrl(k)].filter(Boolean);
+  const regels = [k.naam, adresTekst(k), k.tel && "Tel. " + k.tel, k.mail, k.notitie].filter(Boolean);
   const tekst = regels.join("\n");
   if (navigator.share) {
     navigator.share({ title: k.naam, text: tekst }).catch(err => {
