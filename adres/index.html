@@ -48,9 +48,10 @@
   .search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
   .search button { flex: none; width: 46px; padding: 0; font-size: 18px; color: var(--muted); }
   .count { font-size: 13px; color: var(--muted); margin: 0 2px 10px; }
-  .az { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin: 0 0 12px; }
-  .az button { width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%; font-size: 14px; font-weight: 600;
-    display: flex; align-items: center; justify-content: center; }
+  .az { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; margin: 0 0 12px; }
+  .az button { width: 100%; max-width: 32px; aspect-ratio: 1; height: auto; min-height: 0; padding: 0; border-radius: 50%;
+    justify-self: center; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  @media (max-width: 360px) { .az { gap: 3px; } .az button { font-size: 12px; } }
   .az button.uit { opacity: .3; }
   .klant { scroll-margin-top: 12px; }
   .klant.flash { outline: 3px solid var(--navy); outline-offset: 2px; }
@@ -118,6 +119,8 @@
       <button type="button" id="backupRestore" disabled>Nieuwste back-up herstellen</button>
       <button type="button" id="backupFile">Bewaar back-up als bestand</button>
       <button type="button" id="restoreFileBtn">Herstel uit bestand&hellip;</button>
+      <button type="button" id="testVoeg">50 testklanten toevoegen</button>
+      <button type="button" id="testWis" hidden>Testklanten verwijderen</button>
     </div>
     <p>De app bewaart bij elke wijziging een kopie van je adressen in de app. De nieuwste 6 kopieën blijven staan. Tik op &ldquo;Bewaar back-up als bestand&rdquo; om een kopie op je telefoon of in iCloud Drive te zetten.</p>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
@@ -207,6 +210,59 @@ function schoonLijst(raw) {
   if (!Array.isArray(raw)) return [];
   return raw.map(schoonKlant).filter(Boolean);
 }
+const TEST_ID = "test-";
+const TESTKLANTEN = [
+  ["An Peeters", "Kerkstraat 12", "9000", "Gent"],
+  ["Arne Vermeulen", "Dorpsstraat 4", "9240", "Zele"],
+  ["Bram De Smet", "Molenweg 8", "9000", "Gent"],
+  ["Bieke Van Damme", "Stationsstraat 21", "9300", "Aalst"],
+  ["Charlotte Maes", "Nieuwstraat 33", "9100", "Sint-Niklaas"],
+  ["Cedric Janssens", "Kloosterstraat 7", "8500", "Kortrijk"],
+  ["Dirk Claes", "Veldstraat 15", "9000", "Gent"],
+  ["Dorien Wouters", "Parklaan 3", "2000", "Antwerpen"],
+  ["Els Goossens", "Beukenlaan 19", "9050", "Gentbrugge"],
+  ["Emiel Aerts", "Lindenstraat 6", "1800", "Vilvoorde"],
+  ["Femke Willems", "Zonnelaan 11", "3000", "Leuven"],
+  ["Filip Baert", "Brugstraat 27", "8500", "Kortrijk"],
+  ["Greet Van den Broeck", "Schoolstraat 9", "9200", "Dendermonde"],
+  ["Gino Ceusters", "Berkenlaan 14", "2400", "Mol"],
+  ["Hanna Lemmens", "Kastanjelaan 5", "3500", "Hasselt"],
+  ["Hugo Verstraeten", "Meir 48", "2000", "Antwerpen"],
+  ["Inge Van Hoof", "Bosstraat 22", "9100", "Sint-Niklaas"],
+  ["Ivan De Pauw", "Kerkplein 2", "9000", "Gent"],
+  ["Jan Hermans", "Acacialaan 17", "2650", "Edegem"],
+  ["Julie Peeters", "Rue de la Gare 10", "5000", "Namur"],
+  ["Kim De Backer", "Vaartstraat 31", "9000", "Gent"],
+  ["Koen Vandenberghe", "Dorp 12", "9860", "Oosterzele"],
+  ["Lieve Moens", "Rozenlaan 8", "9120", "Beveren"],
+  ["Lukas Stevens", "Steenweg 66", "9400", "Ninove"],
+  ["Marc Verhoeven", "Lange Munt 4", "9000", "Gent"],
+  ["Marieke Dierckx", "Kerkstraat 3", "2300", "Turnhout"],
+  ["Nele Van Acker", "Blekerijstraat 9", "9000", "Gent"],
+  ["Nick Peeters", "Brusselsesteenweg 120", "9090", "Melle"],
+  ["Olivier De Meyer", "Grote Markt 1", "9300", "Aalst"],
+  ["Orph\u00e9e Van Loo", "Statiestraat 5", "9140", "Temse"],
+  ["Pieter Bogaert", "Nieuwpoortlaan 3", "8500", "Kortrijk"],
+  ["Patricia Van Der Linden", "Koningin Astridlaan 22", "2800", "Mechelen"],
+  ["Quinten Coppens", "Stationsplein 1", "8800", "Roeselare"],
+  ["Quirine Maes", "Hoge Weg 2", "2930", "Brasschaat"],
+  ["Rita Verleysen", "Gasthuisstraat 14", "9500", "Geraardsbergen"],
+  ["Roel De Wilde", "Vlasmarkt 7", "9000", "Gent"],
+  ["Sofie Van de Velde", "Langemunt 55", "9000", "Gent"],
+  ["Stijn Callens", "Kortrijkstraat 6", "8500", "Kortrijk"],
+  ["Tom Meersman", "Dorpstraat 40", "9470", "Denderleeuw"],
+  ["Tine Van Maele", "Hoogstraat 18", "9620", "Zottegem"],
+  ["Ursula Peeters", "Schoolstraat 1", "9660", "Brakel"],
+  ["Veerle Aerts", "Boomgaardstraat 5", "9000", "Gent"],
+  ["Vincent Lens", "Rijkelstraat 8", "3840", "Borgloon"],
+  ["Wouter Hermans", "Kerkweg 4", "8300", "Knokke-Heist"],
+  ["Wim Van Damme", "Hoekstraat 2", "9890", "Gavere"],
+  ["Xavier Peeters", "Zonnestraat 9", "9000", "Gent"],
+  ["Xander Verlinden", "Molenstraat 3", "1780", "Wemmel"],
+  ["Yves De Clercq", "Landbouwstraat 5", "8680", "Koekelare"],
+  ["Yara Maes", "Kloosterstraat 12", "3700", "Tongeren"],
+  ["Zo\u00eb Vanden Broucke", "Statiestraat 3", "9800", "Deinze"]
+];
 function laad() {
   try { return schoonLijst(JSON.parse(localStorage.getItem(KEY) || "[]")); }
   catch (e) { return []; }
@@ -297,6 +353,7 @@ function kaartUrl(k) {
 function toon() {
   const zoek = $("zoek").value.toLowerCase().replace(/\s+/g, " ").trim();
   $("wis").hidden = !zoek;
+  $("testWis").hidden = testAantal() === 0;
   const lijst = klanten.filter(k => !zoek || [k.naam, k.adres, k.postcode, k.gemeente, k.tel, k.mail, k.notitie].join(" ").toLowerCase().includes(zoek))
     .slice().sort((a, b) => a.naam.localeCompare(b.naam, "nl", { sensitivity: "base" }));
   $("count").textContent = klanten.length === 0 ? "" : zoek
@@ -491,6 +548,28 @@ $("backupFile").addEventListener("click", () => {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   toast("Back-up als bestand bewaard.");
+});
+function testAantal() { return klanten.filter(k => k.id.indexOf(TEST_ID) === 0).length; }
+$("testVoeg").addEventListener("click", () => {
+  if (testAantal() && !confirm("De bestaande testklanten worden vervangen. Doorgaan?")) return;
+  klanten = klanten.filter(k => k.id.indexOf(TEST_ID) !== 0);
+  TESTKLANTEN.forEach((t, i) => {
+    const k = { id: TEST_ID + i, naam: t[0], adres: t[1], postcode: t[2], gemeente: t[3] };
+    if (i === 0) { k.urbanisatie = "Residentie De Linde"; k.blok = "B"; k.verdieping = "2"; k.appartement = "3"; }
+    klanten.push(k);
+  });
+  bewaar();
+  toon();
+  toast(TESTKLANTEN.length + " testklanten toegevoegd.");
+});
+$("testWis").addEventListener("click", () => {
+  const n = testAantal();
+  if (!n) return;
+  if (!confirm("Alle " + n + " testklanten verwijderen?")) return;
+  klanten = klanten.filter(k => k.id.indexOf(TEST_ID) !== 0);
+  bewaar();
+  toon();
+  toast("Testklanten verwijderd.");
 });
 $("restoreFileBtn").addEventListener("click", () => { $("restoreFile").value = ""; $("restoreFile").click(); });
 $("restoreFile").addEventListener("change", () => {
