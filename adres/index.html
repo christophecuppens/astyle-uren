@@ -67,8 +67,26 @@
   .klant { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 12px); }
   .klant.flash { outline: 3px solid var(--navy); outline-offset: 2px; }
   @media (prefers-color-scheme: dark) { .klant.flash { outline-color: #7fb0ea; } }
-  .klant { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px;
+  .klant { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 0;
     margin-bottom: 8px; box-shadow: var(--shadow); }
+  .naamknop { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px;
+    background: none; border: 0; border-radius: var(--r); padding: 11px 14px; min-height: 46px;
+    font-size: 16px; font-weight: 600; text-align: left; color: var(--text); }
+  .naamknop:active { transform: none; background: var(--bg); }
+  .naamknop .pijl { color: var(--muted); font-size: 22px; line-height: 1; flex: none; }
+  #detail { position: fixed; inset: 0; z-index: 30; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch;
+    transform: translateX(100%); visibility: hidden;
+    transition: transform .32s cubic-bezier(.22,.8,.28,1), visibility 0s linear .32s; }
+  #detail.open { transform: translateX(0); visibility: visible;
+    transition: transform .32s cubic-bezier(.22,.8,.28,1), visibility 0s; }
+  #detail .dtop { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 8px; }
+  #detail .dtop button { min-height: 34px; padding: 4px 12px; font-size: 14px; font-weight: 600; color: var(--navy); }
+  @media (prefers-color-scheme: dark) { #detail .dtop button { color: #bcd8ff; } }
+  #detail .binnen { max-width: 560px; margin: 0 auto; padding: 2px 14px calc(env(safe-area-inset-bottom, 0px) + 24px);
+    opacity: 0; transform: translateY(10px); transition: opacity .18s ease, transform .18s ease; }
+  #detail.open .binnen { opacity: 1; transform: none; transition: opacity .28s ease .12s, transform .28s ease .12s; }
+  #detail .klant { padding: 12px 14px; margin-bottom: 0; }
+  body.detail-open { overflow: hidden; }
   .klant h2 { margin: 0 0 2px; font-size: 17px; overflow-wrap: anywhere; }
   .klant p { margin: 1px 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
   .klant .muted { color: var(--muted); font-size: 13px; }
@@ -111,7 +129,7 @@
   .backup .btns button { width: 100%; }
   .backup input { margin: 4px 0 8px; font-size: 15px; }
   .backup label { display: block; font-size: 13px; color: var(--muted); margin-top: 8px; }
-  @media (prefers-reduced-motion: reduce) { button, .toast { transition: none; } button:active, .fab:active { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { button, .toast, #detail, #detail .binnen { transition: none; } button:active, .fab:active { transform: none; } }
 </style>
 </head>
 <body>
@@ -165,6 +183,11 @@
   </div>
 </main>
 <button class="fab primary" id="nieuw">+ Klant toevoegen</button>
+
+<div id="detail" aria-hidden="true">
+  <div class="dtop"><button type="button" id="detailTerug">&#8249; Klanten</button></div>
+  <div class="binnen"><div id="detailInhoud"></div></div>
+</div>
 
 <dialog id="dlg">
   <form id="form" novalidate>
@@ -602,6 +625,7 @@ function toon() {
     d.innerHTML = "<b>Nog geen klanten</b>Tik op <b style=\"display:inline\">+ Klant toevoegen</b> om het eerste adres te bewaren.";
     wrap.appendChild(d);
     toonLetters([], wrap);
+    detailBijwerken();
     return;
   }
   if (lijst.length === 0) {
@@ -610,87 +634,138 @@ function toon() {
     d.innerHTML = "<b>Geen klant gevonden</b>Probeer een andere zoekterm.";
     wrap.appendChild(d);
     toonLetters([], wrap);
+    detailBijwerken();
     return;
   }
   lijst.forEach(k => {
     const card = document.createElement("article");
     card.className = "klant";
     card.dataset.letter = letterVan(k.naam);
-    const h = document.createElement("h2");
-    h.textContent = k.naam;
-    card.appendChild(h);
-    const adr = volAdres(k);
-    if (adr) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "adr2"; b.title = "Tik om het adres te kopi\u00ebren";
-      b.setAttribute("aria-label", "Adres van " + k.naam + " kopi\u00ebren");
-      const t = document.createElement("span"); t.textContent = adr; b.appendChild(t);
-      const ic = document.createElement("span"); ic.className = "kopieer-ic"; ic.setAttribute("aria-hidden", "true"); ic.textContent = "\u29c9";
-      b.appendChild(ic);
-      b.addEventListener("click", () => kopieer(adresTekst(k)));
-      card.appendChild(b);
-    }
-    const laag = laagAdres(k);
-    if (laag) { const p = document.createElement("p"); p.className = "muted"; p.textContent = laag; card.appendChild(p); }
-    if (k.lat != null && k.lon != null) { const p = document.createElement("p"); p.className = "loc"; p.textContent = "Locatie bewaard" + (k.acc != null ? " (\u00b1 " + Math.max(1, Math.round(k.acc)) + " m)" : ""); card.appendChild(p); }
-    if (k.tel) {
-      const p = document.createElement("p"); p.className = "muted";
-      const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel.replace(/[^0-9+]/g, "");
-      a.textContent = "Tel. " + k.tel; p.appendChild(a); card.appendChild(p);
-    }
-    if (k.mail) {
-      const p = document.createElement("p"); p.className = "muted";
-      const a = document.createElement("a"); a.className = "lnk"; a.href = "mailto:" + k.mail;
-      a.textContent = k.mail; p.appendChild(a); card.appendChild(p);
-    }
-    if (k.notitie) { const p = document.createElement("p"); p.className = "note"; p.textContent = k.notitie; card.appendChild(p); }
-    const btns = document.createElement("div");
-    btns.className = "btns";
-    if (adr || (k.lat != null && k.lon != null)) {
-      const b = document.createElement("button");
-      b.className = "kaart";
-      b.type = "button";
-      b.textContent = "Maps";
-      b.addEventListener("click", () => { window.location.href = kaartUrl(k); });
-      btns.appendChild(b);
-    }
-    const e = document.createElement("button");
-    e.type = "button";
-    e.textContent = "Bewerk";
-    e.addEventListener("click", () => openForm(k));
-    btns.appendChild(e);
-    const v = document.createElement("button");
-    v.type = "button";
-    v.className = "danger";
-    v.textContent = "Verwijder";
-    v.addEventListener("click", () => {
-      if (!confirm("Klant \"" + k.naam + "\" verwijderen?")) return;
-      klanten = klanten.filter(x => x.id !== k.id);
-      bewaar();
-      toon();
-      toast("Klant verwijderd.");
-    });
-    btns.appendChild(v);
-    card.appendChild(btns);
-    const btns2 = document.createElement("div");
-    btns2.className = "btns los";
-    const locBtn = document.createElement("button");
-    locBtn.type = "button";
-    locBtn.className = "locbtn";
-    locBtn.textContent = k.lat != null && k.lon != null ? "Locatie bijwerken" : "Locatie opslaan";
-    locBtn.addEventListener("click", () => bewaarLocatie(k, locBtn));
-    btns2.appendChild(locBtn);
-    const contactBtn = document.createElement("button");
-    contactBtn.type = "button";
-    contactBtn.className = "locbtn";
-    contactBtn.textContent = "Contact";
-    contactBtn.title = "Bewaar of stuur deze klant als contact";
-    contactBtn.addEventListener("click", () => bewaarContact(k));
-    btns2.appendChild(contactBtn);
-    card.appendChild(btns2);
+    const knop = document.createElement("button");
+    knop.type = "button";
+    knop.className = "naamknop";
+    const naam = document.createElement("span");
+    naam.textContent = k.naam;
+    const pijl = document.createElement("span");
+    pijl.className = "pijl";
+    pijl.setAttribute("aria-hidden", "true");
+    pijl.textContent = "\u203a";
+    knop.appendChild(naam);
+    knop.appendChild(pijl);
+    knop.addEventListener("click", () => openDetail(k.id));
+    card.appendChild(knop);
     wrap.appendChild(card);
   });
   toonLetters(lijst, wrap);
+  detailBijwerken();
+}
+let detailId = null;
+function detailBijwerken() {
+  if (detailId == null) return;
+  const k = klanten.find(x => x.id === detailId);
+  if (k) vulDetail(k); else sluitDetail();
+}
+function openDetail(id) {
+  const k = klanten.find(x => x.id === id);
+  if (!k) return;
+  detailId = id;
+  vulDetail(k);
+  const d = $("detail");
+  d.scrollTop = 0;
+  d.classList.add("open");
+  d.setAttribute("aria-hidden", "false");
+  document.body.classList.add("detail-open");
+}
+function sluitDetail() {
+  if (detailId == null) return;
+  detailId = null;
+  const d = $("detail");
+  d.classList.remove("open");
+  d.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("detail-open");
+}
+$("detailTerug").addEventListener("click", sluitDetail);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && detailId != null && !document.querySelector("dialog[open]")) sluitDetail();
+});
+function vulDetail(k) {
+  const wrap = $("detailInhoud");
+  wrap.textContent = "";
+  const card = document.createElement("article");
+  card.className = "klant";
+  const h = document.createElement("h2");
+  h.textContent = k.naam;
+  card.appendChild(h);
+  const adr = volAdres(k);
+  if (adr) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "adr2"; b.title = "Tik om het adres te kopi\u00ebren";
+    b.setAttribute("aria-label", "Adres van " + k.naam + " kopi\u00ebren");
+    const t = document.createElement("span"); t.textContent = adr; b.appendChild(t);
+    const ic = document.createElement("span"); ic.className = "kopieer-ic"; ic.setAttribute("aria-hidden", "true"); ic.textContent = "\u29c9";
+    b.appendChild(ic);
+    b.addEventListener("click", () => kopieer(adresTekst(k)));
+    card.appendChild(b);
+  }
+  const laag = laagAdres(k);
+  if (laag) { const p = document.createElement("p"); p.className = "muted"; p.textContent = laag; card.appendChild(p); }
+  if (k.lat != null && k.lon != null) { const p = document.createElement("p"); p.className = "loc"; p.textContent = "Locatie bewaard" + (k.acc != null ? " (\u00b1 " + Math.max(1, Math.round(k.acc)) + " m)" : ""); card.appendChild(p); }
+  if (k.tel) {
+    const p = document.createElement("p"); p.className = "muted";
+    const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel.replace(/[^0-9+]/g, "");
+    a.textContent = "Tel. " + k.tel; p.appendChild(a); card.appendChild(p);
+  }
+  if (k.mail) {
+    const p = document.createElement("p"); p.className = "muted";
+    const a = document.createElement("a"); a.className = "lnk"; a.href = "mailto:" + k.mail;
+    a.textContent = k.mail; p.appendChild(a); card.appendChild(p);
+  }
+  if (k.notitie) { const p = document.createElement("p"); p.className = "note"; p.textContent = k.notitie; card.appendChild(p); }
+  const btns = document.createElement("div");
+  btns.className = "btns";
+  if (adr || (k.lat != null && k.lon != null)) {
+    const b = document.createElement("button");
+    b.className = "kaart";
+    b.type = "button";
+    b.textContent = "Maps";
+    b.addEventListener("click", () => { window.location.href = kaartUrl(k); });
+    btns.appendChild(b);
+  }
+  const e = document.createElement("button");
+  e.type = "button";
+  e.textContent = "Bewerk";
+  e.addEventListener("click", () => openForm(k));
+  btns.appendChild(e);
+  const v = document.createElement("button");
+  v.type = "button";
+  v.className = "danger";
+  v.textContent = "Verwijder";
+  v.addEventListener("click", () => {
+    if (!confirm("Klant \"" + k.naam + "\" verwijderen?")) return;
+    klanten = klanten.filter(x => x.id !== k.id);
+    bewaar();
+    toon();
+    toast("Klant verwijderd.");
+  });
+  btns.appendChild(v);
+  card.appendChild(btns);
+  const btns2 = document.createElement("div");
+  btns2.className = "btns los";
+  const locBtn = document.createElement("button");
+  locBtn.type = "button";
+  locBtn.className = "locbtn";
+  locBtn.textContent = k.lat != null && k.lon != null ? "Locatie bijwerken" : "Locatie opslaan";
+  locBtn.addEventListener("click", () => bewaarLocatie(k, locBtn));
+  btns2.appendChild(locBtn);
+  const contactBtn = document.createElement("button");
+  contactBtn.type = "button";
+  contactBtn.className = "locbtn";
+  contactBtn.textContent = "Contact";
+  contactBtn.title = "Bewaar of stuur deze klant als contact";
+  contactBtn.addEventListener("click", () => bewaarContact(k));
+  btns2.appendChild(contactBtn);
+  card.appendChild(btns2);
+  wrap.appendChild(card);
 }
 const LOC_GOED = 20;
 const LOC_WACHT = 15000;
