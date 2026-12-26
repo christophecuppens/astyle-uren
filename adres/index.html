@@ -7,9 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Astyle adressen">
-<meta name="theme-color" content="#17365d">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#d70015">
+<link rel="manifest" href="manifest.webmanifest?v=2">
+<link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <title>Astyle adressen</title>
 <style>
@@ -59,11 +59,14 @@
   .klant button.adr2:active { transform: none; }
   #kaartDlg .muted { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
   #kaartMap { height: 58vh; border-radius: 12px; border: 1px solid var(--line); margin-top: 10px; }
+  .leaflet-tooltip.kaartnaam { background: rgba(255,255,255,.86); border: 0; box-shadow: none; padding: 1px 4px; border-radius: 4px;
+    font-size: 11px; font-weight: 600; line-height: 1.25; color: #14202e; white-space: nowrap; }
+  .leaflet-tooltip.kaartnaam::before { display: none; }
   .az { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; margin: 0 0 12px; }
   .az button { width: 100%; max-width: 32px; aspect-ratio: 1; height: auto; min-height: 0; padding: 0; border-radius: 50%;
-    justify-self: center; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+    justify-self: center; font-size: 14px; font-weight: 700; color: var(--danger); display: flex; align-items: center; justify-content: center; }
   @media (max-width: 360px) { .az { gap: 3px; } .az button { font-size: 12px; } }
-  .az button.uit { opacity: .3; }
+  .az button.uit { opacity: .35; color: var(--text); font-weight: 400; }
   .klant { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 12px); }
   .klant.flash { outline: 3px solid var(--navy); outline-offset: 2px; }
   @media (prefers-color-scheme: dark) { .klant.flash { outline-color: #7fb0ea; } }
@@ -114,20 +117,28 @@
     background: #111c2a; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0;
     pointer-events: none; transition: opacity .25s, transform .25s ease-out; max-width: 90%; text-align: center; z-index: 40; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .backups { margin-top: 18px; }
+  .backupknoppen { display: flex; gap: 8px; }
+  .backupknoppen button { flex: 1 1 0; min-width: 0; font-weight: 600; }
+  .backupknop.open { background: var(--navy); color: #fff; border-color: var(--navy); }
+  @media (prefers-color-scheme: dark) { .backupknop.open { background: #2c5a94; border-color: #2c5a94; } }
+  .backuppaneel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s cubic-bezier(.22,.8,.28,1); }
+  .backuppaneel.open { grid-template-rows: 1fr; }
+  .backuppaneel > .backupbinnen { overflow: hidden; min-height: 0; }
   .backup { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px;
-    margin-top: 18px; box-shadow: var(--shadow); }
+    margin-top: 10px; box-shadow: var(--shadow); }
   .backup h2 { margin: 0 0 6px; font-size: 16px; }
   .backup p { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
   .backup .btns { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
   .backup .btns button { width: 100%; }
   .backup input { margin: 4px 0 8px; font-size: 15px; }
   .backup label { display: block; font-size: 13px; color: var(--muted); margin-top: 8px; }
-  @media (prefers-reduced-motion: reduce) { button, .toast, .naamknop .pijl, .detailvak, .detailvak > .detailbinnen { transition: none; } button:active, .fab:active { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { button, .toast, .naamknop .pijl, .detailvak, .detailvak > .detailbinnen, .backuppaneel { transition: none; } button:active, .fab:active { transform: none; } }
 </style>
 </head>
 <body>
 <header>
-  <img src="icon-192.png" alt="" class="logo">
+  <img src="icon-192.png?v=2" alt="" class="logo">
   <h1>Astyle adressen</h1>
 </header>
 <main>
@@ -141,8 +152,13 @@
     <button type="button" id="kaartKnop" class="mini" hidden>Kaart</button>
   </div>
   <div id="list"></div>
+  <section class="backups">
+    <div class="backupknoppen">
+      <button type="button" class="backupknop" data-doel="backupPaneel" aria-expanded="false" aria-controls="backupPaneel">Back-up</button>
+      <button type="button" class="backupknop" data-doel="cloudPaneel" aria-expanded="false" aria-controls="cloudPaneel">Cloud-back-up</button>
+    </div>
+  <div class="backuppaneel" id="backupPaneel"><div class="backupbinnen">
   <div class="backup">
-    <h2>Back-up</h2>
     <p id="backupInfo">Nog geen automatische back-up.</p>
     <div class="btns">
       <button type="button" id="backupRestore" disabled>Nieuwste back-up herstellen</button>
@@ -154,8 +170,9 @@
     <p>De app bewaart bij elke wijziging een kopie van je adressen in de app. De nieuwste 6 kopieën blijven staan. Tik op &ldquo;Bewaar back-up als bestand&rdquo; om een kopie op je telefoon of in iCloud Drive te zetten.</p>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
   </div>
+  </div></div>
+  <div class="backuppaneel" id="cloudPaneel"><div class="backupbinnen">
   <div class="backup">
-    <h2>Cloud-back-up</h2>
     <p id="cloudInfo">Nog niet aan.</p>
     <div id="cloudAan">
       <label for="cloudUrl">Database-adres (van Firebase)</label>
@@ -174,6 +191,8 @@
     </div>
     <p>De app bewaart je adressen dan automatisch in je eigen Firebase-database. Iedereen met dit database-adres en deze sleutel kan je adressen lezen.</p>
   </div>
+  </div></div>
+  </section>
 </main>
 <button class="fab primary" id="nieuw">+ Klant toevoegen</button>
 
@@ -543,7 +562,8 @@ function openKaart() {
   met.forEach(k => {
     const ll = [k.lat, k.lon];
     pts.push(ll);
-    const m = L.circleMarker(ll, { radius: 8, weight: 2, color: "#17365d", fillColor: "#176b45", fillOpacity: .9 }).addTo(kaart);
+    const m = L.circleMarker(ll, { radius: 8, weight: 2, color: "#ffffff", fillColor: "#d70015", fillOpacity: 1 }).addTo(kaart);
+    m.bindTooltip(k.naam, { permanent: true, direction: "auto", offset: [8, 0], className: "kaartnaam" });
     const d = document.createElement("div");
     const b = document.createElement("b"); b.textContent = k.naam; d.appendChild(b);
     const a = volAdres(k);
@@ -897,6 +917,17 @@ $("form").addEventListener("submit", ev => {
 });
 $("zoek").addEventListener("input", toon);
 $("wis").addEventListener("click", () => { $("zoek").value = ""; toon(); $("zoek").focus(); });
+const backupKnoppen = Array.from(document.querySelectorAll(".backupknop"));
+backupKnoppen.forEach(b => b.addEventListener("click", () => {
+  const open = !b.classList.contains("open");
+  backupKnoppen.forEach(o => {
+    const aan = o === b && open;
+    o.classList.toggle("open", aan);
+    o.setAttribute("aria-expanded", aan ? "true" : "false");
+    $(o.dataset.doel).classList.toggle("open", aan);
+  });
+  if (open) setTimeout(() => b.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
+}));
 $("backupFile").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify({ app: "astyle-adressen", versie: 1, datum: new Date().toISOString(), klanten: klanten }, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
