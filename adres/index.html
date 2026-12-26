@@ -53,20 +53,21 @@
     justify-self: center; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
   @media (max-width: 360px) { .az { gap: 3px; } .az button { font-size: 12px; } }
   .az button.uit { opacity: .3; }
-  .klant { scroll-margin-top: 12px; }
+  .klant { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 12px); }
   .klant.flash { outline: 3px solid var(--navy); outline-offset: 2px; }
   @media (prefers-color-scheme: dark) { .klant.flash { outline-color: #7fb0ea; } }
-  .klant { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px;
-    margin-bottom: 12px; box-shadow: var(--shadow); }
-  .klant h2 { margin: 0 0 4px; font-size: 18px; overflow-wrap: anywhere; }
-  .klant p { margin: 2px 0; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
-  .klant .muted { color: var(--muted); font-size: 14px; }
-  .klant .note { margin-top: 6px; white-space: pre-wrap; }
-  .klant .adr2 { margin-top: 2px; }
-  .klant .loc { margin-top: 4px; color: var(--green); font-size: 13px; font-weight: 600; }
-  .klant .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .klant .btns button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 8px 6px; font-size: 15px; white-space: nowrap; }
+  .klant { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px;
+    margin-bottom: 8px; box-shadow: var(--shadow); }
+  .klant h2 { margin: 0 0 2px; font-size: 17px; overflow-wrap: anywhere; }
+  .klant p { margin: 1px 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+  .klant .muted { color: var(--muted); font-size: 13px; }
+  .klant .note { margin-top: 4px; white-space: pre-wrap; }
+  .klant .adr2 { margin-top: 1px; }
+  .klant .loc { margin-top: 2px; color: var(--green); font-size: 12px; font-weight: 600; }
+  .klant .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .klant .btns button { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 5px 6px; font-size: 14px; white-space: nowrap; }
   .klant .btns button.wide { flex: 1 0 100%; }
+  .klant .btns button.locbtn { flex: 0 0 auto; min-height: 30px; padding: 4px 12px; font-size: 13px; color: var(--muted); }
   .klant .btns button.kaart { color: var(--navy); border-color: var(--navy); font-weight: 600; }
   @media (prefers-color-scheme: dark) { .klant .btns button.kaart { color: #bcd8ff; border-color: #7fb0ea; } }
   .leeg { background: var(--card); border: 1px dashed var(--line); border-radius: var(--r); padding: 22px 16px;
@@ -419,15 +420,13 @@ function toon() {
       toast("Klant verwijderd.");
     });
     btns.appendChild(v);
-    card.appendChild(btns);
     const locBtn = document.createElement("button");
     locBtn.type = "button";
-    locBtn.className = "wide";
-    locBtn.style.marginTop = "8px";
-    locBtn.style.width = "100%";
+    locBtn.className = "locbtn";
     locBtn.textContent = k.lat != null && k.lon != null ? "Locatie bijwerken" : "Locatie opslaan";
     locBtn.addEventListener("click", () => bewaarLocatie(k, locBtn));
-    card.appendChild(locBtn);
+    btns.appendChild(locBtn);
+    card.appendChild(btns);
     wrap.appendChild(card);
   });
   toonLetters(lijst, wrap);
