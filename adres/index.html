@@ -32,6 +32,8 @@
     padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px; }
   .logo { width: 38px; height: 38px; border-radius: 9px; flex: none; }
   header h1 { margin: 0; font-size: 22px; letter-spacing: .2px; }
+  .versie { flex: none; align-self: flex-start; margin-top: 3px; padding: 2px 7px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; color: rgba(255,255,255,.85); background: rgba(255,255,255,.16); }
   .kopknop { margin-left: auto; min-height: 34px; padding: 6px 12px; font-size: 14px; font-weight: 600;
     background: rgba(255,255,255,.16); color: #fff; border-color: rgba(255,255,255,.4); flex: none; }
   main { max-width: 560px; margin: 0 auto; padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 110px); }
@@ -144,6 +146,7 @@
 <header>
   <img src="icon-192.png?v=2" alt="" class="logo">
   <h1>Astyle adressen</h1>
+  <span class="versie" id="versie" title="Versie van de app"></span>
   <button type="button" id="backupKnop" class="kopknop">Back-up</button>
 </header>
 <main>
@@ -268,12 +271,14 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
+const APP_VERSIE = "17";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
 let bewerkId = null;
 
 function $(id) { return document.getElementById(id); }
+$("versie").textContent = "v" + APP_VERSIE;
 function schoon(s, max) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, max || 200); }
 function schoonKlant(k) {
   if (!k || typeof k !== "object") return null;
