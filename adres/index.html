@@ -57,6 +57,12 @@
   button.mini { min-height: 30px; padding: 4px 12px; font-size: 13px; }
   .klant .lnk { color: var(--navy); text-decoration: none; }
   @media (prefers-color-scheme: dark) { .klant .lnk { color: #bcd8ff; } }
+  .klantkop { display: flex; align-items: center; gap: 8px; padding-right: 10px; }
+  .klantkop .naamknop { flex: 1 1 auto; min-width: 0; }
+  a.belknop { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 6px 16px;
+    border: 1px solid var(--navy); border-radius: 10px; color: var(--navy); font-size: 15px; font-weight: 600; text-decoration: none; }
+  a.belknop:active { transform: scale(.95); }
+  @media (prefers-color-scheme: dark) { a.belknop { color: #bcd8ff; border-color: #7fb0ea; } }
   .klant button.adr2 { display: inline-flex; align-items: baseline; gap: 6px; text-align: left; background: none; border: 0;
     padding: 0; min-height: 0; margin: 2px 0 0; font-size: 17px; line-height: 1.35; color: var(--text); border-radius: 6px; }
   .klant button.adr2 .kopieer-ic { color: var(--muted); font-size: 15px; }
@@ -312,7 +318,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "24";
+const APP_VERSIE = "25";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -990,7 +996,19 @@ function toon() {
     knop.appendChild(naam);
     knop.appendChild(pijl);
     knop.addEventListener("click", () => openDetail(k.id));
-    card.appendChild(knop);
+    const kop = document.createElement("div");
+    kop.className = "klantkop";
+    kop.appendChild(knop);
+    const belNr = (k.tel || k.tel2 || "").replace(/[^0-9+]/g, "");
+    if (belNr) {
+      const bel = document.createElement("a");
+      bel.className = "belknop";
+      bel.href = "tel:" + belNr;
+      bel.textContent = "Bel";
+      bel.setAttribute("aria-label", "Bel " + k.naam);
+      kop.appendChild(bel);
+    }
+    card.appendChild(kop);
     wrap.appendChild(card);
   });
   toonLetters(lijst, wrap);
@@ -1283,11 +1301,22 @@ function openForm(k) {
   $("f-notitie").value = k ? k.notitie : "";
   $("fout").textContent = "";
   $("locWis").hidden = !(k && k.lat != null && k.lon != null);
+  formBegin = JSON.stringify(formVelden());
   $("dlg").showModal();
   $("f-naam").focus();
 }
+let formBegin = "";
+function formVelden() {
+  return ["f-naam", "f-adres", "f-postcode", "f-gemeente", "f-urbanisatie", "f-blok", "f-verdieping", "f-appartement",
+    "f-poort", "f-alarm", "f-sleutelnr", "f-sleutel", "f-tel", "f-tel2", "f-mail", "f-notitie"].map(id => $(id).value);
+}
+function sluitForm() {
+  if (JSON.stringify(formVelden()) !== formBegin && !confirm("Je hebt iets ingevuld en niet bewaard. Toch sluiten?")) return;
+  $("dlg").close();
+}
 $("nieuw").addEventListener("click", () => openForm(null));
-$("annuleer").addEventListener("click", () => $("dlg").close());
+$("annuleer").addEventListener("click", sluitForm);
+$("dlg").addEventListener("cancel", ev => { ev.preventDefault(); sluitForm(); });
 $("locWis").addEventListener("click", () => {
   const k = klanten.find(x => x.id === bewerkId);
   if (!k) return;
