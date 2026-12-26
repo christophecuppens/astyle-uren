@@ -282,7 +282,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "19";
+const APP_VERSIE = "20";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -602,26 +602,29 @@ function deelMapUrl(k) {
   const adr = volAdres(k);
   return adr ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(adr) : "";
 }
-function fotoBestand(k) {
-  // De eerste foto van de klant, als bestand om mee te delen.
-  const f = (fotos.get(k.id) || [])[0];
-  if (!f || !f.data || f.data.indexOf("data:image/jpeg;base64,") !== 0) return null;
-  try {
-    const bin = atob(f.data.split(",")[1]);
-    const arr = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    const naam = schoon(k.naam, 40).replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase();
-    return new File([arr], "foto-" + (naam || "klant") + ".jpg", { type: "image/jpeg" });
-  } catch (e) { return null; }
+function fotoBestanden(k) {
+  // Alle foto's van de klant, als bestanden om mee te delen.
+  const uit = [];
+  const naam = schoon(k.naam, 40).replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase() || "klant";
+  (fotos.get(k.id) || []).forEach((f, i) => {
+    if (!f || !f.data || f.data.indexOf("data:image/jpeg;base64,") !== 0) return;
+    try {
+      const bin = atob(f.data.split(",")[1]);
+      const arr = new Uint8Array(bin.length);
+      for (let j = 0; j < bin.length; j++) arr[j] = bin.charCodeAt(j);
+      uit.push(new File([arr], "foto-" + naam + "-" + (i + 1) + ".jpg", { type: "image/jpeg" }));
+    } catch (e) {}
+  });
+  return uit;
 }
 function deelKlant(k) {
   // Elke gegevensregel apart, met een lege lijn ertussen. De foto gaat eronder mee.
   const tekst = [k.naam, adresTekst(k), k.tel && "Tel. " + k.tel, k.mail, k.notitie, deelMapUrl(k)].filter(Boolean).join("\n\n");
   const deel = data => navigator.share(data);
   if (navigator.share) {
-    const file = fotoBestand(k);
+    const bestanden = fotoBestanden(k);
     const data = { title: k.naam, text: tekst };
-    if (file && navigator.canShare && navigator.canShare({ files: [file] })) data.files = [file];
+    if (bestanden.length && navigator.canShare && navigator.canShare({ files: bestanden })) data.files = bestanden;
     deel(data).catch(err => {
       if (err && err.name === "AbortError") return;
       if (data.files) {
@@ -712,6 +715,15 @@ function maakFotoKlein(file) {
     img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("geen afbeelding")); };
     img.src = url;
   });
+}
+function wisFotosVan(klantId) {
+  const lijst = fotos.get(klantId) || [];
+  fotos.delete(klantId);
+  if (fotoOpen && fotoOpen.klantId === klantId) {
+    fotoOpen = null;
+    if ($("fotoDlg").open) $("fotoDlg").close();
+  }
+  lijst.forEach(f => wisFotoDb(klantId, f.id));
 }
 function kiesFoto(k) {
   if (!fotoDb) { toast("Foto's bewaren lukt niet op dit toestel."); return; }
@@ -1074,6 +1086,7 @@ function vulDetail(k, wrap) {
     if (!confirm("Klant \"" + k.naam + "\" verwijderen?")) return;
     const plek = klanten.findIndex(x => x.id === k.id);
     klanten = klanten.filter(x => x.id !== k.id);
+    wisFotosVan(k.id);
     bewaar();
     toon();
     toast("Klant verwijderd.", "Ongedaan maken", () => {
