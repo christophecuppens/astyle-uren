@@ -102,6 +102,8 @@
   .klant .fotos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .klant .fotos button { width: 68px; height: 68px; min-height: 0; padding: 0; flex: none; border-radius: 10px; overflow: hidden; }
   .klant .fotos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .waarschuwing { background: #fff4d6; color: #6b4e00; border: 1px solid #efc75e; border-radius: 10px; padding: 9px 12px; margin: 0 0 12px; font-size: 14px; line-height: 1.4; }
+  @media (prefers-color-scheme: dark) { .waarschuwing { background: #3a2f12; color: #ffe08a; border-color: #7a6320; } }
   #fotoGroot { width: 100%; max-height: 65vh; object-fit: contain; border-radius: 12px; background: #000; display: block; margin-top: 8px; }
   @media (prefers-color-scheme: dark) { .klant .btns button.kaart { color: #bcd8ff; border-color: #7fb0ea; } }
   .leeg { background: var(--card); border: 1px dashed var(--line); border-radius: var(--r); padding: 22px 16px;
@@ -154,6 +156,7 @@
   <button type="button" id="backupKnop" class="kopknop">Back-up</button>
 </header>
 <main>
+  <p class="waarschuwing" id="cloudWaarschuwing" role="status" hidden></p>
   <div class="search">
     <input id="zoek" type="search" placeholder="Zoek op naam, adres of plaats" autocomplete="off" autocapitalize="words" enterkeyhint="search" aria-label="Klant zoeken">
     <button id="wis" aria-label="Zoeken wissen" hidden>&#10005;</button>
@@ -251,6 +254,8 @@
     </div>
     <label for="f-tel">Telefoon</label>
     <input id="f-tel" type="tel" autocomplete="off">
+    <label for="f-tel2">Telefoon 2 (optioneel)</label>
+    <input id="f-tel2" type="tel" autocomplete="off">
     <label for="f-mail">E-mail</label>
     <input id="f-mail" type="email" autocomplete="off" autocapitalize="none" spellcheck="false">
     <label for="f-notitie">Notitie</label>
@@ -282,7 +287,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "21";
+const APP_VERSIE = "22";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -300,7 +305,7 @@ function schoonKlant(k) {
     naam: naam, adres: schoon(k.adres, 160), postcode: schoon(k.postcode, 12).toUpperCase(),
     gemeente: schoon(k.gemeente, 80), urbanisatie: schoon(k.urbanisatie, 120), blok: schoon(k.blok, 40),
     verdieping: schoon(k.verdieping, 40), appartement: schoon(k.appartement, 40),
-    tel: schoon(k.tel, 40), mail: schoon(k.mail, 120),
+    tel: schoon(k.tel, 40), tel2: schoon(k.tel2, 40), mail: schoon(k.mail, 120),
     notitie: String(k.notitie || "").trim().slice(0, 1000),
     lat: Number.isFinite(Number(k.lat)) && k.lat !== "" && k.lat != null ? Number(k.lat) : null,
     lon: Number.isFinite(Number(k.lon)) && k.lon !== "" && k.lon != null ? Number(k.lon) : null,
@@ -466,6 +471,7 @@ function nieuweSleutel() {
 }
 function toonCloudInfo(fout) {
   const info = $("cloudInfo");
+  toonCloudWaarschuwing();
   if (!cloudActief()) {
     info.textContent = "Nog niet aan. Met een cloud-back-up bewaart de app je adressen ook buiten deze telefoon.";
     $("cloudAan").hidden = false;
@@ -481,6 +487,16 @@ function toonCloudInfo(fout) {
   $("cloudHerstel").hidden = !wk;
   info.textContent = fout ? "Bewaren in de cloud is niet gelukt. Probeer het straks opnieuw."
     : sync.laatst ? "Laatst bewaard in de cloud: " + datumTekst(sync.laatst) + "." : "Nog niet bewaard in de cloud.";
+}
+const CLOUD_OUD_MS = 7 * 24 * 60 * 60 * 1000;
+function toonCloudWaarschuwing() {
+  const w = $("cloudWaarschuwing");
+  if (!w) return;
+  const oud = cloudActief() && (!sync.laatst || Date.now() - sync.laatst > CLOUD_OUD_MS);
+  w.hidden = !oud;
+  if (oud) w.textContent = sync.laatst
+    ? "Let op: je cloud-back-up is verouderd. Laatst bewaard: " + datumTekst(sync.laatst) + ". Open de app met internet om opnieuw te bewaren."
+    : "Let op: je adressen staan nog niet in de cloud. Open de app met internet om te bewaren.";
 }
 let cloudTimer = null;
 function cloudBewaar() {
@@ -619,7 +635,7 @@ function fotoBestanden(k) {
 }
 function deelKlant(k) {
   // Elke gegevensregel apart, met een lege lijn ertussen. De foto gaat eronder mee.
-  const tekst = [k.naam, adresTekst(k), k.tel && "Tel. " + k.tel, k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
+  const tekst = [k.naam, adresTekst(k), k.tel && "Tel. " + k.tel, k.tel2 && "Tel. 2 " + k.tel2, k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
   const deel = data => navigator.share(data);
   if (navigator.share) {
     const bestanden = fotoBestanden(k);
@@ -780,6 +796,7 @@ function vcard(k) {
   const esc = s => String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
   const regels = ["BEGIN:VCARD", "VERSION:3.0", "N:;" + esc(k.naam) + ";;;", "FN:" + esc(k.naam)];
   if (k.tel) regels.push("TEL;TYPE=CELL:" + esc(k.tel));
+  if (k.tel2) regels.push("TEL;TYPE=HOME:" + esc(k.tel2));
   if (k.mail) regels.push("EMAIL;TYPE=HOME:" + esc(k.mail));
   if (k.adres || k.postcode || k.gemeente) {
     regels.push("ADR;TYPE=HOME:;;" + esc(k.adres) + ";" + esc(k.gemeente) + ";;" + esc(k.postcode) + ";Belgi\u00eb");
@@ -1040,6 +1057,11 @@ function vulDetail(k, wrap) {
     const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel.replace(/[^0-9+]/g, "");
     a.textContent = "Tel. " + k.tel; p.appendChild(a); card.appendChild(p);
   }
+  if (k.tel2) {
+    const p = document.createElement("p"); p.className = "muted";
+    const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel2.replace(/[^0-9+]/g, "");
+    a.textContent = "Tel. 2 " + k.tel2; p.appendChild(a); card.appendChild(p);
+  }
   if (k.mail) {
     const p = document.createElement("p"); p.className = "muted";
     const a = document.createElement("a"); a.className = "lnk"; a.href = "mailto:" + k.mail;
@@ -1115,6 +1137,15 @@ function vulDetail(k, wrap) {
   contactBtn.title = "Bewaar of stuur deze klant als contact";
   contactBtn.addEventListener("click", () => bewaarContact(k));
   btns2.appendChild(contactBtn);
+  if (whatsappNummer(k)) {
+    const waBtn = document.createElement("button");
+    waBtn.type = "button";
+    waBtn.className = "locbtn";
+    waBtn.textContent = "WhatsApp";
+    waBtn.title = "Open een WhatsApp-gesprek met deze klant";
+    waBtn.addEventListener("click", () => openWhatsapp(k));
+    btns2.appendChild(waBtn);
+  }
   const fotoBtn = document.createElement("button");
   fotoBtn.type = "button";
   fotoBtn.className = "locbtn";
@@ -1131,6 +1162,19 @@ function vulDetail(k, wrap) {
   btns2.appendChild(deelBtn);
   card.appendChild(btns2);
   wrap.appendChild(card);
+}
+function whatsappNummer(k) {
+  const raw = (k.tel || k.tel2 || "").replace(/[^0-9+]/g, "").replace(/^\+/, "");
+  let d = raw;
+  if (d.indexOf("00") === 0) d = d.slice(2);
+  else if (d.indexOf("0") === 0) d = "32" + d.slice(1);
+  d = d.replace(/[^0-9]/g, "");
+  return d.length >= 8 ? d : "";
+}
+function openWhatsapp(k) {
+  const nr = whatsappNummer(k);
+  if (!nr) { toast("Deze klant heeft geen telefoonnummer."); return; }
+  window.open("https://wa.me/" + nr, "_blank", "noopener");
 }
 const LOC_GOED = 20;
 const LOC_WACHT = 15000;
@@ -1193,6 +1237,7 @@ function openForm(k) {
   $("f-verdieping").value = k ? k.verdieping : "";
   $("f-appartement").value = k ? k.appartement : "";
   $("f-tel").value = k ? k.tel : "";
+  $("f-tel2").value = k ? (k.tel2 || "") : "";
   $("f-mail").value = k ? k.mail : "";
   $("f-notitie").value = k ? k.notitie : "";
   $("fout").textContent = "";
@@ -1234,7 +1279,7 @@ $("form").addEventListener("submit", async ev => {
     gemeente: schoon($("f-gemeente").value, 80), urbanisatie: schoon($("f-urbanisatie").value, 120),
     blok: schoon($("f-blok").value, 40), verdieping: schoon($("f-verdieping").value, 40),
     appartement: schoon($("f-appartement").value, 40),
-    tel: schoon($("f-tel").value, 40), mail: schoon($("f-mail").value, 120), notitie: $("f-notitie").value.trim().slice(0, 1000)
+    tel: schoon($("f-tel").value, 40), tel2: schoon($("f-tel2").value, 40), mail: schoon($("f-mail").value, 120), notitie: $("f-notitie").value.trim().slice(0, 1000)
   };
   const dubbel = vindDubbel(data);
   if (dubbel) {
