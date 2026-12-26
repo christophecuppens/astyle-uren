@@ -282,7 +282,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "20";
+const APP_VERSIE = "21";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -619,7 +619,7 @@ function fotoBestanden(k) {
 }
 function deelKlant(k) {
   // Elke gegevensregel apart, met een lege lijn ertussen. De foto gaat eronder mee.
-  const tekst = [k.naam, adresTekst(k), k.tel && "Tel. " + k.tel, k.mail, k.notitie, deelMapUrl(k)].filter(Boolean).join("\n\n");
+  const tekst = [k.naam, adresTekst(k), k.tel && "Tel. " + k.tel, k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
   const deel = data => navigator.share(data);
   if (navigator.share) {
     const bestanden = fotoBestanden(k);
