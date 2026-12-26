@@ -282,7 +282,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "18";
+const APP_VERSIE = "19";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -602,13 +602,35 @@ function deelMapUrl(k) {
   const adr = volAdres(k);
   return adr ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(adr) : "";
 }
+function fotoBestand(k) {
+  // De eerste foto van de klant, als bestand om mee te delen.
+  const f = (fotos.get(k.id) || [])[0];
+  if (!f || !f.data || f.data.indexOf("data:image/jpeg;base64,") !== 0) return null;
+  try {
+    const bin = atob(f.data.split(",")[1]);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const naam = schoon(k.naam, 40).replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase();
+    return new File([arr], "foto-" + (naam || "klant") + ".jpg", { type: "image/jpeg" });
+  } catch (e) { return null; }
+}
 function deelKlant(k) {
-  const regels = [k.naam, adresTekst(k), k.tel && "Tel. " + k.tel, k.mail, k.notitie, deelMapUrl(k)].filter(Boolean);
-  const tekst = regels.join("\n");
+  // Elke gegevensregel apart, met een lege lijn ertussen. De foto gaat eronder mee.
+  const tekst = [k.naam, adresTekst(k), k.tel && "Tel. " + k.tel, k.mail, k.notitie, deelMapUrl(k)].filter(Boolean).join("\n\n");
+  const deel = data => navigator.share(data);
   if (navigator.share) {
-    navigator.share({ title: k.naam, text: tekst }).catch(err => {
+    const file = fotoBestand(k);
+    const data = { title: k.naam, text: tekst };
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) data.files = [file];
+    deel(data).catch(err => {
       if (err && err.name === "AbortError") return;
-      kopieer(tekst, "Klantgegevens gekopieerd.");
+      if (data.files) {
+        // Delen met foto lukt niet op dit toestel: probeer het zonder foto.
+        deel({ title: k.naam, text: tekst }).catch(err2 => {
+          if (err2 && err2.name === "AbortError") return;
+          kopieer(tekst, "Klantgegevens gekopieerd.");
+        });
+      } else kopieer(tekst, "Klantgegevens gekopieerd.");
     });
   } else kopieer(tekst, "Klantgegevens gekopieerd.");
 }
