@@ -276,8 +276,7 @@
     #afdruk .ak-fotos { display: flex; flex-wrap: wrap; gap: 3mm; margin-top: 1mm; }
     #afdruk .ak-fotos img { width: 52mm; height: 52mm; object-fit: cover; border: 0.2mm solid #ccc; }
     #afdruk .ak-voet { margin-top: 8mm; font-size: 8.5pt; color: #777; }
-    #afdruk .ak-item { border-bottom: 0.3mm solid #bbb; padding: 3mm 0 2.6mm; break-inside: avoid; }
-    #afdruk .ak-item:last-of-type { border-bottom: 0; }
+    #afdruk .ak-item { border: 0.3mm solid #b9c2cf; border-radius: 3mm; padding: 3mm 3.5mm 2.8mm; margin: 0 0 3mm; break-inside: avoid; }
     #afdruk .ak-item h3 { margin: 0 0 1.2mm; font-size: 13.5pt; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
     #afdruk .ak-item h3 .ak-bedrijf { font-size: 9.5pt; font-weight: 400; color: #444; margin-left: 2mm; }
     #afdruk .ak-item dl { grid-template-columns: 17mm 1fr; gap: 0.4mm 2.5mm; font-size: 9.5pt; line-height: 1.35; }
@@ -532,7 +531,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "49";
+const APP_VERSIE = "50";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
