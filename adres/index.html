@@ -272,10 +272,11 @@
     #afdruk .ak-fotos { display: flex; flex-wrap: wrap; gap: 3mm; margin-top: 1mm; }
     #afdruk .ak-fotos img { width: 52mm; height: 52mm; object-fit: cover; border: 0.2mm solid #ccc; }
     #afdruk .ak-voet { margin-top: 8mm; font-size: 8.5pt; color: #777; }
-    #afdruk .ak-item { border-bottom: 0.3mm solid #bbb; padding: 4.5mm 0 4mm; break-inside: avoid; }
+    #afdruk .ak-item { border-bottom: 0.3mm solid #bbb; padding: 3mm 0 2.6mm; break-inside: avoid; }
     #afdruk .ak-item:last-of-type { border-bottom: 0; }
-    #afdruk .ak-item h3 { margin: 0 0 2mm; font-size: 15pt; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
-    #afdruk .ak-item dl { grid-template-columns: 24mm 1fr; gap: 1mm 3mm; font-size: 10pt; }
+    #afdruk .ak-item h3 { margin: 0 0 1.2mm; font-size: 13.5pt; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+    #afdruk .ak-item h3 .ak-bedrijf { font-size: 9.5pt; font-weight: 400; color: #444; margin-left: 2mm; }
+    #afdruk .ak-item dl { grid-template-columns: 17mm 1fr; gap: 0.4mm 2.5mm; font-size: 9.5pt; line-height: 1.35; }
     #afdruk .ak-item dt { color: #555; }
     #afdruk .ak-item dd { font-weight: 400; }
     #afdruk .ak-item .ak-note { white-space: pre-wrap; }
@@ -527,7 +528,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "46";
+const APP_VERSIE = "47";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -2064,30 +2065,29 @@ function afdrukLijstHtml(lijst, zoek) {
     (zoekNet ? ' — zoekterm "' + escHtml(zoekNet) + '"' : "") +
     " — afgedrukt op " + afdrukDatum() + "</p>";
   lijst.forEach(k => {
-    // Alle gegevens van de klant, behalve koffie en drinkgeld. De naam staat vet en iets groter.
+    // Alle gegevens van de klant, behalve koffie en drinkgeld. Zo veel mogelijk op één regel per soort gegeven,
+    // zodat er veel klanten op één blad passen. De naam staat vet en iets groter.
     const rijen = [];
-    const rij = (label, waarde, klasse) => {
-      if (!waarde) return;
-      rijen.push("<dt>" + escHtml(label) + "</dt><dd" + (klasse ? ' class="' + klasse + '"' : "") + ">" + waarde + "</dd>");
+    const rij = (label, delen, klasse) => {
+      const tekst = delen.filter(Boolean).join(" · ");
+      if (!tekst) return;
+      rijen.push("<dt>" + escHtml(label) + "</dt><dd" + (klasse ? ' class="' + klasse + '"' : "") + ">" + tekst + "</dd>");
     };
-    const adresDelen = [k.adres, [k.postcode, k.gemeente].filter(Boolean).join(" ")].filter(Boolean).map(escHtml);
-    if (laagAdres(k)) adresDelen.push(escHtml(laagAdres(k)));
-    rij("Bedrijf", escHtml(k.bedrijf));
-    rij("Adres", adresDelen.join("<br>"));
-    const toegang = [["Poortcode", k.poort], ["Alarmcode", k.alarm], ["Sleutelnummer", k.sleutelnr], ["Sleutel ligt bij", k.sleutel]]
-      .filter(x => x[1]).map(x => x[0] + ": " + x[1]).map(escHtml).join(" · ");
-    rij("Toegang", toegang);
-    const tels = [
+    rij("Adres", [k.adres, [k.postcode, k.gemeente].filter(Boolean).join(" "), laagAdres(k)].map(escHtml));
+    rij("Toegang", [["Poortcode", k.poort], ["Alarmcode", k.alarm], ["Sleutelnummer", k.sleutelnr], ["Sleutel ligt bij", k.sleutel]]
+      .filter(x => x[1]).map(x => escHtml(x[0] + ": " + x[1])));
+    rij("Contact", [
       k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel),
       k.tel2 && "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2),
-      k.tel3 && "Tel. 3 " + (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3)
-    ].filter(Boolean).map(escHtml).join("<br>");
-    rij("Telefoon", tels);
-    rij("E-mail", escHtml(k.mail));
-    rij("Taal", escHtml(k.taal));
-    rij("Notitie", escHtml(k.notitie), "ak-note");
+      k.tel3 && "Tel. 3 " + (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3),
+      k.mail,
+      k.taal && "Taal: " + k.taal
+    ].filter(Boolean).map(escHtml));
+    rij("Notitie", [escHtml(k.notitie)], "ak-note");
     if (!rijen.length) rijen.push("<dt>Adres</dt><dd>&mdash;</dd>");
-    h += '<article class="ak-item"><h3>' + escHtml(k.naam) + "</h3><dl>" + rijen.join("") + "</dl></article>";
+    h += '<article class="ak-item"><h3>' + escHtml(k.naam) +
+      (k.bedrijf ? '<span class="ak-bedrijf">' + escHtml(k.bedrijf) + "</span>" : "") +
+      "</h3><dl>" + rijen.join("") + "</dl></article>";
   });
   return h;
 }
