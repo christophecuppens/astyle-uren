@@ -253,7 +253,12 @@
   .afdrukvink.uit { color: var(--muted); }
   .themaKies button[hidden] { display: none; }
   @media print {
-    @page { size: A4 portrait; margin: 15mm; }
+    @page {
+      size: A4 portrait; margin: 15mm;
+      /* Lege kop- en voetteksten: zo zet de browser geen datum, titel of adres boven en onder de pagina. */
+      @top-left { content: ""; } @top-center { content: ""; } @top-right { content: ""; }
+      @bottom-left { content: ""; } @bottom-center { content: ""; } @bottom-right { content: ""; }
+    }
     html, body { background: #fff !important; color: #111 !important; }
     body::before { display: none !important; }
     body > *:not(#afdruk) { display: none !important; }
@@ -528,7 +533,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "47";
+const APP_VERSIE = "48";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
