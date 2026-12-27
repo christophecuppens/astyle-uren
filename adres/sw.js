@@ -1,9 +1,11 @@
-const CACHE = "astyle-adressen-v30";
+const CACHE = "astyle-adressen-v31";
 const FILES = ["./", "./index.html", "./manifest.webmanifest?v=2", "./icon-180.png?v=2", "./icon-192.png?v=2", "./icon-512.png?v=2", "./vendor/leaflet.js", "./vendor/leaflet.css"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE)
-    .then(c => c.addAll(FILES.map(u => new Request(u, { cache: "reload" }))))
-    .then(() => self.skipWaiting()));
+    .then(c => c.addAll(FILES.map(u => new Request(u, { cache: "reload" })))));
+});
+self.addEventListener("message", e => {
+  if (e.data && e.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
