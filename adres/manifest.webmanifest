@@ -2,7 +2,7 @@
   "name": "Astyle adressen",
   "short_name": "Astyle adressen",
   "description": "Adressen van klanten beheren op de telefoon",
-  "id": "./index.html",
+  "id": "/index.html",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
