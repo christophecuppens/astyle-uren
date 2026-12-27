@@ -61,6 +61,7 @@
   .count { font-size: 13px; color: var(--muted); margin: 0; }
   button.mini { min-height: 30px; padding: 4px 12px; font-size: 13px; }
   .klant .lnk { color: var(--navy); text-decoration: none; }
+  .klant .note .lnk { text-decoration: underline; }
   @media (prefers-color-scheme: dark) { .klant .lnk { color: #bcd8ff; } }
   .klantkop { display: flex; align-items: center; gap: 8px; padding-right: 10px; }
   .klantkop .naamknop { flex: 1 1 auto; min-width: 0; }
@@ -342,6 +343,17 @@
       </div>
     </div>
     <div class="wieKies" data-doel="f-tel2label" role="group" aria-label="Van wie bij telefoon 2"></div>
+    <div class="row">
+      <div>
+        <label for="f-tel3">Telefoon 3 (optioneel)</label>
+        <input id="f-tel3" type="tel" autocomplete="off">
+      </div>
+      <div class="smal">
+        <label for="f-tel3label">Van wie</label>
+        <input id="f-tel3label" autocomplete="off" autocapitalize="words" maxlength="20" placeholder="bv. man of vrouw">
+      </div>
+    </div>
+    <div class="wieKies" data-doel="f-tel3label" role="group" aria-label="Van wie bij telefoon 3"></div>
     <label for="f-mail">E-mail</label>
     <input id="f-mail" type="email" autocomplete="off" autocapitalize="none" spellcheck="false">
     <label for="f-taal">Taal (optioneel)</label>
@@ -380,7 +392,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "32";
+const APP_VERSIE = "33";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -471,7 +483,8 @@ function schoonKlant(k) {
     taal: schoon(k.taal, 30),
     gemeente: schoon(k.gemeente, 80), urbanisatie: schoon(k.urbanisatie, 120), blok: schoon(k.blok, 40),
     verdieping: schoon(k.verdieping, 40), appartement: schoon(k.appartement, 40),
-    tel: schoon(k.tel, 40), telLabel: schoon(k.telLabel, 20), tel2: schoon(k.tel2, 40), tel2Label: schoon(k.tel2Label, 20), mail: schoon(k.mail, 120),
+    tel: schoon(k.tel, 40), telLabel: schoon(k.telLabel, 20), tel2: schoon(k.tel2, 40), tel2Label: schoon(k.tel2Label, 20),
+    tel3: schoon(k.tel3, 40), tel3Label: schoon(k.tel3Label, 20), mail: schoon(k.mail, 120),
     poort: schoon(k.poort, 40), alarm: schoon(k.alarm, 40), sleutelnr: schoon(k.sleutelnr, 40), sleutel: schoon(k.sleutel, 120),
     koffie: k.koffie === true, drinkgeld: k.drinkgeld === true,
     notitie: String(k.notitie || "").trim().slice(0, 1000),
@@ -828,7 +841,7 @@ function fotoBestanden(k) {
 }
 function deelKlant(k) {
   // Elke gegevensregel apart, met een lege lijn ertussen. De foto gaat eronder mee.
-  const tekst = [k.naam, k.bedrijf, k.taal, adresTekst(k), k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel), k.tel2 && "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2), k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
+  const tekst = [k.naam, k.bedrijf, k.taal, adresTekst(k), k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel), k.tel2 && "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2), k.tel3 && "Tel. 3 " + (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3), k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
   const deel = data => navigator.share(data);
   if (navigator.share) {
     const bestanden = fotoBestanden(k);
@@ -1082,6 +1095,10 @@ function vcard(k) {
     if (k.tel2Label) { regels.push("item2.TEL;TYPE=HOME:" + esc(k.tel2)); regels.push("item2.X-ABLabel:" + esc(k.tel2Label)); }
     else regels.push("TEL;TYPE=HOME:" + esc(k.tel2));
   }
+  if (k.tel3) {
+    if (k.tel3Label) { regels.push("item3.TEL;TYPE=WORK:" + esc(k.tel3)); regels.push("item3.X-ABLabel:" + esc(k.tel3Label)); }
+    else regels.push("TEL;TYPE=WORK:" + esc(k.tel3));
+  }
   if (k.mail) regels.push("EMAIL;TYPE=HOME:" + esc(k.mail));
   if (k.adres || k.postcode || k.gemeente) {
     regels.push("ADR;TYPE=HOME:;;" + esc(k.adres) + ";" + esc(k.gemeente) + ";;" + esc(k.postcode) + ";Belgi\u00eb");
@@ -1156,10 +1173,10 @@ function openKaart() {
     const b = document.createElement("b"); b.textContent = k.naam; d.appendChild(b);
     const a = volAdres(k);
     if (a) { const p = document.createElement("div"); p.textContent = a; d.appendChild(p); }
-    const belNr = (k.tel || k.tel2 || "").replace(/[^0-9+]/g, "");
+    const belNr = (k.tel || k.tel2 || k.tel3 || "").replace(/[^0-9+]/g, "");
     if (belNr) {
       const bel = document.createElement("a"); bel.href = "tel:" + belNr;
-      const wie = k.tel ? k.telLabel : k.tel2Label;
+      const wie = k.tel ? k.telLabel : k.tel2 ? k.tel2Label : k.tel3Label;
       bel.textContent = wie ? "Bel (" + wie + ")" : "Bel";
       bel.style.display = "block"; d.appendChild(bel);
     }
@@ -1309,7 +1326,7 @@ function toon() {
     const kop = document.createElement("div");
     kop.className = "klantkop";
     kop.appendChild(knop);
-    const belNr = (k.tel || k.tel2 || "").replace(/[^0-9+]/g, "");
+    const belNr = (k.tel || k.tel2 || k.tel3 || "").replace(/[^0-9+]/g, "");
     if (belNr) {
       const bel = document.createElement("a");
       bel.className = "belknop";
@@ -1447,12 +1464,17 @@ function vulDetail(k, wrap) {
     const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel2.replace(/[^0-9+]/g, "");
     a.textContent = "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2); p.appendChild(a); card.appendChild(p);
   }
+  if (k.tel3) {
+    const p = document.createElement("p"); p.className = "muted";
+    const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel3.replace(/[^0-9+]/g, "");
+    a.textContent = "Tel. 3 " + (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3); p.appendChild(a); card.appendChild(p);
+  }
   if (k.mail) {
     const p = document.createElement("p"); p.className = "muted";
     const a = document.createElement("a"); a.className = "lnk"; a.href = "mailto:" + k.mail;
     a.textContent = k.mail; p.appendChild(a); card.appendChild(p);
   }
-  if (k.notitie) { const p = document.createElement("p"); p.className = "note"; p.textContent = k.notitie; card.appendChild(p); }
+  if (k.notitie) { const p = document.createElement("p"); p.className = "note"; notitieLinks(p, k.notitie); card.appendChild(p); }
   const fotosVan = fotos.get(k.id) || [];
   if (fotosVan.length) {
     const rij = document.createElement("div");
@@ -1563,8 +1585,42 @@ function vulDetail(k, wrap) {
   card.appendChild(btns2);
   wrap.appendChild(card);
 }
+function notitieLinks(p, tekst) {
+  // Maakt telefoonnummers, e-mailadressen, links en adressen in de notitie aanklikbaar.
+  const re = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)|([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})|((?:\+|00)?\d(?:[\d \t.\/-]{5,}\d))|([A-Z\u00c0-\u00dd][A-Za-z\u00c0-\u00ff'\u2019\-]*(?:straat|laan|weg|plein|dreef|steenweg|baan|markt|kaai|kade|pad|berg|veld)\s+\d+[A-Za-z]?(?:[ ,]+\d{4}(?: +[A-Z\u00c0-\u00dd][A-Za-z\u00c0-\u00ff'\u2019\-]+){0,2})?)/g;
+  let laatst = 0, m;
+  while ((m = re.exec(tekst))) {
+    let eind = re.lastIndex;
+    let stuk = m[0];
+    let a = null;
+    if (m[1]) {
+      let url = stuk;
+      while (/[.,;:!?)\]]$/.test(url)) url = url.slice(0, -1);
+      stuk = url;
+      eind = m.index + url.length;
+      re.lastIndex = eind;
+      a = document.createElement("a");
+      a.href = /^https?:/i.test(url) ? url : "https://" + url;
+      a.target = "_blank"; a.rel = "noopener noreferrer";
+    } else if (m[2]) {
+      a = document.createElement("a"); a.href = "mailto:" + stuk;
+    } else if (m[3]) {
+      const cijfers = stuk.replace(/[^0-9]/g, "");
+      if (cijfers.length >= 8 && /^(\+|00|0)/.test(stuk)) { a = document.createElement("a"); a.href = "tel:" + stuk.replace(/[^0-9+]/g, ""); }
+    } else if (m[4]) {
+      a = document.createElement("a");
+      a.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(stuk);
+      a.target = "_blank"; a.rel = "noopener noreferrer";
+    }
+    if (m.index > laatst) p.appendChild(document.createTextNode(tekst.slice(laatst, m.index)));
+    if (a) { a.textContent = stuk; a.className = "lnk"; p.appendChild(a); }
+    else p.appendChild(document.createTextNode(stuk));
+    laatst = eind;
+  }
+  if (laatst < tekst.length) p.appendChild(document.createTextNode(tekst.slice(laatst)));
+}
 function whatsappNummer(k) {
-  const raw = (k.tel || k.tel2 || "").replace(/[^0-9+]/g, "").replace(/^\+/, "");
+  const raw = (k.tel || k.tel2 || k.tel3 || "").replace(/[^0-9+]/g, "").replace(/^\+/, "");
   let d = raw;
   if (d.indexOf("00") === 0) d = d.slice(2);
   else if (d.indexOf("0") === 0) d = "32" + d.slice(1);
@@ -1645,8 +1701,11 @@ function openForm(k) {
   $("f-tellabel").value = k ? (k.telLabel || "") : "";
   $("f-tel2").value = k ? (k.tel2 || "") : "";
   $("f-tel2label").value = k ? (k.tel2Label || "") : "";
+  $("f-tel3").value = k ? (k.tel3 || "") : "";
+  $("f-tel3label").value = k ? (k.tel3Label || "") : "";
   $("f-tellabel").dispatchEvent(new Event("input"));
   $("f-tel2label").dispatchEvent(new Event("input"));
+  $("f-tel3label").dispatchEvent(new Event("input"));
   $("f-mail").value = k ? k.mail : "";
   $("f-taal").value = k ? (k.taal || "") : "";
   $("f-taal").dispatchEvent(new Event("input"));
@@ -1660,7 +1719,7 @@ function openForm(k) {
 let formBegin = "";
 function formVelden() {
   return ["f-naam", "f-bedrijf", "f-adres", "f-postcode", "f-gemeente", "f-urbanisatie", "f-blok", "f-verdieping", "f-appartement",
-    "f-poort", "f-alarm", "f-sleutelnr", "f-sleutel", "f-tel", "f-tellabel", "f-tel2", "f-tel2label", "f-mail", "f-taal", "f-notitie"].map(id => $(id).value);
+    "f-poort", "f-alarm", "f-sleutelnr", "f-sleutel", "f-tel", "f-tellabel", "f-tel2", "f-tel2label", "f-tel3", "f-tel3label", "f-mail", "f-taal", "f-notitie"].map(id => $(id).value);
 }
 function sluitForm() {
   if (JSON.stringify(formVelden()) !== formBegin && !confirm("Je hebt iets ingevuld en niet bewaard. Toch sluiten?")) return;
@@ -1705,6 +1764,7 @@ $("form").addEventListener("submit", async ev => {
     poort: schoon($("f-poort").value, 40), alarm: schoon($("f-alarm").value, 40), sleutelnr: schoon($("f-sleutelnr").value, 40), sleutel: schoon($("f-sleutel").value, 120),
     tel: schoon($("f-tel").value, 40), telLabel: hoofdletters(schoon($("f-tellabel").value, 20)),
     tel2: schoon($("f-tel2").value, 40), tel2Label: hoofdletters(schoon($("f-tel2label").value, 20)),
+    tel3: schoon($("f-tel3").value, 40), tel3Label: hoofdletters(schoon($("f-tel3label").value, 20)),
     mail: schoon($("f-mail").value, 120), taal: hoofdletters(schoon($("f-taal").value, 30)),
     notitie: $("f-notitie").value.trim().slice(0, 1000)
   };
@@ -1713,12 +1773,12 @@ $("form").addEventListener("submit", async ev => {
     const zelfdeAdres = normTekst(dubbel.adres) !== "" && normTekst(dubbel.adres) === normTekst(data.adres);
     if (!confirm("Er bestaat al een klant \"" + dubbel.naam + "\"" + (zelfdeAdres ? " op hetzelfde adres" : " met dezelfde naam") + ". Toch bewaren?")) return;
   }
-  const nummers = [data.tel, data.tel2].map(nrSleutel).filter(Boolean);
+  const nummers = [data.tel, data.tel2, data.tel3].map(nrSleutel).filter(Boolean);
   if (nummers.length) {
-    const zelfdeNr = klanten.find(k => k.id !== bewerkId && [k.tel, k.tel2].map(nrSleutel).some(n => n && nummers.includes(n)));
+    const zelfdeNr = klanten.find(k => k.id !== bewerkId && [k.tel, k.tel2, k.tel3].map(nrSleutel).some(n => n && nummers.includes(n)));
     if (zelfdeNr && !confirm("Het telefoonnummer staat al bij klant \"" + zelfdeNr.naam + "\". Toch bewaren?")) return;
   }
-  const vreemd = [["f-tel", data.tel], ["f-tel2", data.tel2]].filter(x => nrGek(x[1]));
+  const vreemd = [["f-tel", data.tel], ["f-tel2", data.tel2], ["f-tel3", data.tel3]].filter(x => nrGek(x[1]));
   if (vreemd.length && !confirm("Het telefoonnummer \"" + vreemd[0][1] + "\" lijkt geen geldig nummer. Toch bewaren?")) { $(vreemd[0][0]).focus(); return; }
   const submitKnop = ev.submitter || $("form").querySelector("button[type=submit]");
   const oudLabel = submitKnop ? submitKnop.textContent : "";
@@ -2069,6 +2129,7 @@ laadSync();
 laadWeken();
 klanten = laad();
 toon();
+try { $("zoek").focus({ preventScroll: true }); } catch (e) {}
 laadFotos();
 toonBackupInfo();
 toonCloudInfo();
