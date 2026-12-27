@@ -115,6 +115,13 @@
   .waarschuwing { background: #fff4d6; color: #6b4e00; border: 1px solid #efc75e; border-radius: 10px; padding: 9px 12px; margin: 0 0 12px; font-size: 14px; line-height: 1.4; }
   @media (prefers-color-scheme: dark) { .waarschuwing { background: #3a2f12; color: #ffe08a; border-color: #7a6320; } }
   #fotoGroot { width: 100%; max-height: 65vh; object-fit: contain; border-radius: 12px; background: #000; display: block; margin-top: 8px; }
+  .fotokader { position: relative; touch-action: pan-y; }
+  .fotopijl { position: absolute; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; min-height: 0; padding: 0;
+    border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 26px; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center; }
+  .fotopijl:active { transform: translateY(-50%) scale(.94); }
+  .fotopijl.links { left: 8px; }
+  .fotopijl.rechts { right: 8px; }
   @media (prefers-color-scheme: dark) { .klant .btns button.kaart { color: #bcd8ff; border-color: #7fb0ea; } }
   .leeg { background: var(--card); border: 1px dashed var(--line); border-radius: var(--r); padding: 22px 16px;
     color: var(--muted); text-align: center; font-size: 14px; line-height: 1.45; }
@@ -303,7 +310,11 @@
 <dialog id="fotoDlg">
   <h2 id="fotoTitel">Foto</h2>
   <p class="muted" id="fotoDatum" style="margin:0;color:var(--muted);font-size:14px"></p>
-  <img id="fotoGroot" alt="">
+  <div class="fotokader" id="fotoKader">
+    <img id="fotoGroot" alt="">
+    <button type="button" class="fotopijl links" id="fotoVorige" aria-label="Vorige foto" hidden>&lsaquo;</button>
+    <button type="button" class="fotopijl rechts" id="fotoVolgende" aria-label="Volgende foto" hidden>&rsaquo;</button>
+  </div>
   <div class="acts"><button type="button" id="fotoWis" class="danger">Verwijder</button><button type="button" id="fotoSluit">Sluiten</button></div>
 </dialog>
 <dialog id="kaartDlg">
@@ -318,7 +329,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "25";
+const APP_VERSIE = "26";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -778,15 +789,32 @@ function kiesFoto(k) {
   fotoKlantId = k.id;
   $("fotoBestand").click();
 }
-function openFoto(klantId, fotoId) {
-  const f = (fotos.get(klantId) || []).find(x => x.id === fotoId);
+function toonFoto(klantId, fotoId) {
+  const lijst = fotos.get(klantId) || [];
+  const i = lijst.findIndex(x => x.id === fotoId);
   const k = klanten.find(x => x.id === klantId);
-  if (!f || !k) return;
+  if (i < 0 || !k) return;
+  const f = lijst[i];
   fotoOpen = { klantId, fotoId };
   $("fotoTitel").textContent = k.naam;
-  $("fotoDatum").textContent = "Foto van " + datumTekst(f.datum);
+  $("fotoDatum").textContent = "Foto van " + datumTekst(f.datum) + (lijst.length > 1 ? " \u00b7 " + (i + 1) + " van " + lijst.length : "");
   $("fotoGroot").src = f.data;
-  $("fotoDlg").showModal();
+  $("fotoVorige").hidden = lijst.length < 2;
+  $("fotoVolgende").hidden = lijst.length < 2;
+}
+function openFoto(klantId, fotoId) {
+  const k = klanten.find(x => x.id === klantId);
+  if (!k) return;
+  toonFoto(klantId, fotoId);
+  if (!$("fotoDlg").open) $("fotoDlg").showModal();
+}
+function stapFoto(richting) {
+  if (!fotoOpen) return;
+  const lijst = fotos.get(fotoOpen.klantId) || [];
+  const i = lijst.findIndex(x => x.id === fotoOpen.fotoId);
+  if (i < 0 || !lijst.length) return;
+  const nieuw = (i + richting + lijst.length) % lijst.length;
+  toonFoto(fotoOpen.klantId, lijst[nieuw].id);
 }
 function volAdres(k) {
   return [k.adres, [k.postcode, k.gemeente].filter(Boolean).join(" ")].filter(Boolean).join(", ");
@@ -826,7 +854,8 @@ function vindDubbel(data) {
 }
 function vcard(k) {
   const esc = s => String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
-  const regels = ["BEGIN:VCARD", "VERSION:3.0", "N:;" + esc(k.naam) + ";;;", "FN:" + esc(k.naam)];
+  const weergave = "klant - " + k.naam;
+  const regels = ["BEGIN:VCARD", "VERSION:3.0", "N:;" + esc(weergave) + ";;;", "FN:" + esc(weergave)];
   if (k.tel) regels.push("TEL;TYPE=CELL:" + esc(k.tel));
   if (k.tel2) regels.push("TEL;TYPE=HOME:" + esc(k.tel2));
   if (k.mail) regels.push("EMAIL;TYPE=HOME:" + esc(k.mail));
@@ -839,7 +868,7 @@ function vcard(k) {
   return regels.join("\r\n") + "\r\n";
 }
 function bewaarContact(k) {
-  const naam = (normTekst(k.naam).replace(/\s+/g, "-") || "klant").slice(0, 40) + ".vcf";
+  const naam = "klant-" + ((normTekst(k.naam).replace(/\s+/g, "-") || "contact").slice(0, 40)) + ".vcf";
   const tekst = vcard(k);
   const blob = new Blob([tekst], { type: "text/vcard" });
   const deel = () => {
@@ -1659,6 +1688,27 @@ $("fotoWis").addEventListener("click", () => {
   $("fotoDlg").close();
   detailBijwerken();
   toast("Foto verwijderd.");
+});
+$("fotoVorige").addEventListener("click", () => stapFoto(-1));
+$("fotoVolgende").addEventListener("click", () => stapFoto(1));
+let veegStart = null;
+$("fotoKader").addEventListener("touchstart", e => {
+  const t = e.changedTouches && e.changedTouches[0];
+  veegStart = t ? { x: t.clientX, y: t.clientY } : null;
+}, { passive: true });
+$("fotoKader").addEventListener("touchend", e => {
+  if (!veegStart) return;
+  const t = e.changedTouches && e.changedTouches[0];
+  const start = veegStart;
+  veegStart = null;
+  if (!t) return;
+  const dx = t.clientX - start.x, dy = t.clientY - start.y;
+  if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+  stapFoto(dx < 0 ? 1 : -1);
+}, { passive: true });
+$("fotoDlg").addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") { e.preventDefault(); stapFoto(-1); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); stapFoto(1); }
 });
 
 laadSync();
