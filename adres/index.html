@@ -20,9 +20,10 @@
     --shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 18px rgba(15,23,42,.06);
   }
   
-  html[data-thema="donker"] { --bg: #0e1620; --card: #17222f; --line: #2b3a4c; --text: #e8eef5; --muted: #93a4b8; --green: #5fd09a; --danger: #ff5c5c;
+  html[data-thema="donker"] { color-scheme: dark; --bg: #0e1620; --card: #17222f; --line: #2b3a4c; --text: #e8eef5; --muted: #93a4b8; --green: #5fd09a; --danger: #ff5c5c;
       --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 22px rgba(0,0,0,.28); }
 
+  html[data-thema="licht"] { color-scheme: light; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; font-size: 16px; -webkit-font-smoothing: antialiased; }
@@ -31,13 +32,21 @@
   header { display: flex; align-items: center; gap: 12px; background: var(--navy); color: #fff;
     padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px; }
   .logo { width: 38px; height: 38px; border-radius: 9px; flex: none; }
-  header h1 { margin: 0; font-size: 22px; letter-spacing: .2px; }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: .2px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .versie { flex: none; align-self: flex-start; margin-top: 3px; padding: 2px 7px; border-radius: 999px;
     font-size: 12px; font-weight: 600; color: rgba(255,255,255,.85); background: rgba(255,255,255,.16); }
   .kopknop.kopicoon { width: 38px; padding: 0; font-size: 17px; line-height: 1; }
   .kopknop + .kopknop { margin-left: 0; }
   .kopknop { margin-left: auto; min-height: 34px; padding: 6px 12px; font-size: 14px; font-weight: 600;
     background: rgba(255,255,255,.16); color: #fff; border-color: rgba(255,255,255,.4); flex: none; }
+  @media (max-width: 380px) {
+    header { gap: 6px; padding-left: 12px; padding-right: 12px; }
+    header h1 { font-size: 18px; }
+    .logo { width: 32px; height: 32px; }
+    .versie { font-size: 11px; padding: 2px 5px; }
+    .kopknop { padding: 6px 8px; font-size: 13px; }
+    .kopknop.kopicoon { width: 32px; }
+  }
   main { max-width: 560px; margin: 0 auto; padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 110px); }
   button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
     border-radius: var(--r-sm); padding: 10px 14px; min-height: 44px; transition: transform .12s ease; }
@@ -182,6 +191,8 @@
   dialog .acts button { flex: 1 1 auto; }
   #dlg form .acts { position: sticky; bottom: -18px; z-index: 3; background: var(--card); padding: 10px 0 6px; margin-top: 12px;
     border-top: 1px solid var(--line); }
+  .teller { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
+  .teller[hidden] { display: none; }
   .hint { color: var(--danger); font-size: 13px; margin: 4px 0 0; }
   .hint[hidden] { display: none; }
   .themaKies { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
@@ -313,65 +324,65 @@
   <form id="form" novalidate>
     <h2 id="dTitel">Klant toevoegen</h2>
     <label for="f-naam">Naam</label>
-    <input id="f-naam" autocomplete="off" autocapitalize="words" required>
+    <input id="f-naam" autocomplete="off" autocapitalize="words" maxlength="120" required>
     <p class="hint" id="naamHint" hidden></p>
     <label for="f-bedrijf">Bedrijf (optioneel)</label>
-    <input id="f-bedrijf" autocomplete="off" autocapitalize="words">
+    <input id="f-bedrijf" autocomplete="off" autocapitalize="words" maxlength="120">
     <p class="formkop">Adres</p>
-    <label for="f-adres">Adres</label>
-    <input id="f-adres" autocomplete="off" autocapitalize="words" placeholder="Straat en huisnummer">
+    <label for="f-adres">Straat en huisnummer</label>
+    <input id="f-adres" autocomplete="off" autocapitalize="words" maxlength="160" placeholder="Straat en huisnummer">
     <div class="row">
       <div>
         <label for="f-postcode">Postcode</label>
-        <input id="f-postcode" autocomplete="off" autocapitalize="characters" inputmode="numeric">
+        <input id="f-postcode" autocomplete="off" autocapitalize="characters" inputmode="numeric" maxlength="12">
       </div>
       <div>
         <label for="f-gemeente">Gemeente</label>
-        <input id="f-gemeente" autocomplete="off" autocapitalize="words">
+        <input id="f-gemeente" autocomplete="off" autocapitalize="words" maxlength="80">
       </div>
     </div>
     <label for="f-urbanisatie">Urbanisatie</label>
-    <input id="f-urbanisatie" autocomplete="off" autocapitalize="words">
+    <input id="f-urbanisatie" autocomplete="off" autocapitalize="words" maxlength="120">
     <div class="row">
       <div>
         <label for="f-blok">Blok</label>
-        <input id="f-blok" autocomplete="off" autocapitalize="characters">
+        <input id="f-blok" autocomplete="off" autocapitalize="characters" maxlength="40">
       </div>
       <div>
         <label for="f-verdieping">Verdieping</label>
-        <input id="f-verdieping" autocomplete="off" autocapitalize="characters">
+        <input id="f-verdieping" autocomplete="off" autocapitalize="characters" maxlength="40">
       </div>
       <div>
         <label for="f-appartement">Appartement</label>
-        <input id="f-appartement" autocomplete="off" autocapitalize="characters">
+        <input id="f-appartement" autocomplete="off" autocapitalize="characters" maxlength="40">
       </div>
     </div>
     <p class="formkop">Toegang (optioneel)</p>
     <div class="row">
       <div>
         <label for="f-poort">Poortcode</label>
-        <input id="f-poort" autocomplete="off" autocapitalize="characters" inputmode="numeric">
+        <input id="f-poort" autocomplete="off" autocapitalize="characters" inputmode="numeric" maxlength="40">
       </div>
       <div>
         <label for="f-alarm">Alarmcode</label>
-        <input id="f-alarm" autocomplete="off" autocapitalize="characters" inputmode="numeric">
+        <input id="f-alarm" autocomplete="off" autocapitalize="characters" inputmode="numeric" maxlength="40">
       </div>
     </div>
     <div class="row">
       <div>
         <label for="f-sleutelnr">Sleutelnummer</label>
-        <input id="f-sleutelnr" autocomplete="off" autocapitalize="characters" inputmode="numeric">
+        <input id="f-sleutelnr" autocomplete="off" autocapitalize="characters" inputmode="numeric" maxlength="40">
       </div>
       <div>
         <label for="f-sleutel">Sleutel ligt bij</label>
-        <input id="f-sleutel" autocomplete="off" autocapitalize="words">
+        <input id="f-sleutel" autocomplete="off" autocapitalize="words" maxlength="120">
       </div>
     </div>
     <p class="formkop">Contact</p>
     <div class="row">
       <div>
         <label for="f-tel">Telefoon</label>
-        <input id="f-tel" type="tel" autocomplete="off">
+        <input id="f-tel" type="tel" autocomplete="off" maxlength="40">
       </div>
       <div class="smal">
         <label for="f-tellabel">Van wie</label>
@@ -402,13 +413,14 @@
     </div>
     <div class="wieKies" data-doel="f-tel3label" role="group" aria-label="Van wie bij telefoon 3"></div>
     <label for="f-mail">E-mail</label>
-    <input id="f-mail" type="email" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <input id="f-mail" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120">
     <label for="f-taal">Taal (optioneel)</label>
     <input id="f-taal" autocomplete="off" autocapitalize="words" maxlength="30" placeholder="bv. Nederlands, Frans of Engels">
     <div class="wieKies" data-doel="f-taal" data-keuzes="Nederlands|Frans|Engels" role="group" aria-label="Taal van de klant"></div>
     <p class="formkop">Extra</p>
     <label for="f-notitie">Notitie</label>
-    <textarea id="f-notitie"></textarea>
+    <textarea id="f-notitie" maxlength="1000"></textarea>
+    <p class="teller" id="notitieTeller" hidden></p>
     <div class="err" id="fout" role="alert"></div>
     <div class="acts">
       <button type="button" id="locWis" hidden>Locatie wissen</button>
@@ -434,13 +446,13 @@
   <p class="muted" id="kaartLeeg" hidden>Nog geen locaties bewaard. Tik bij een klant op &ldquo;Locatie opslaan&rdquo;.</p>
   <div class="acts"><button type="button" id="kaartLoc">Mijn locatie</button><button type="button" id="kaartAlle">Alle klanten</button><button type="button" id="kaartSluit">Sluiten</button></div>
 </dialog>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="vendor/leaflet.js"></script>
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "35";
+const APP_VERSIE = "36";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -778,7 +790,7 @@ function cloudHaal(stil) {
       if (lokaal === sync.hash || klanten.length === 0) {
         klanten = rk;
         sync.laatst = remote.t || Date.now(); sync.hash = nieuw; bewaarSyncInstellingen();
-        bewaar(); toon(); toonCloudInfo();
+        bewaar(); toon(); wisWeesFotos(); toonCloudInfo();
         if (remote.oud) cloudUpload(false);
         if (!stil) toast("Adressen uit de cloud geladen.");
         return;
@@ -788,7 +800,7 @@ function cloudHaal(stil) {
       if (confirm(vraag)) {
         klanten = rk;
         sync.laatst = remote.t || Date.now(); sync.hash = nieuw; bewaarSyncInstellingen();
-        bewaar(); toon(); toonCloudInfo();
+        bewaar(); toon(); wisWeesFotos(); toonCloudInfo();
         toast("Adressen uit de cloud geladen.");
       } else {
         cloudUpload(true);
@@ -957,6 +969,7 @@ function laadFotos() {
     });
   }).then(alle => {
     alle.forEach(voegFotoGeheugen);
+    wisWeesFotos();
     detailBijwerken();
   }).catch(() => { fotoDb = null; });
 }
@@ -1008,6 +1021,11 @@ function wisFotosVan(klantId) {
     if ($("fotoDlg").open) $("fotoDlg").close();
   }
   lijst.forEach(f => wisFotoDb(klantId, f.id));
+}
+function wisWeesFotos() {
+  // Wis foto's van klanten die niet meer in de lijst staan.
+  const ids = new Set(klanten.map(k => k.id));
+  Array.from(fotos.keys()).forEach(id => { if (!ids.has(id)) wisFotosVan(id); });
 }
 function kiesFoto(k) {
   if (!fotoDb) { toast("Foto's bewaren lukt niet op dit toestel."); return; }
@@ -1426,6 +1444,8 @@ function detailBijwerken() {
   vulOpen(card, k, true);
 }
 function openDetail(id, altijdOpen) {
+  const z = $("zoek").value.trim();
+  if (z && normTekst(z).length >= 2) onthoudZoek(z);
   if (detailId === id) { if (altijdOpen) { const k0 = kaartVan(id); if (k0) k0.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; } sluitDetail(); return; }
   if (detailId != null) closeKaart(kaartVan(detailId));
   const k = klanten.find(x => x.id === id);
@@ -1600,10 +1620,14 @@ function vulDetail(k, wrap) {
     if (!confirm("Klant \"" + k.naam + "\"" + (nFotos ? " en " + nFotos + (nFotos === 1 ? " foto" : " foto's") : "") + " verwijderen?")) return;
     const plek = klanten.findIndex(x => x.id === k.id);
     klanten = klanten.filter(x => x.id !== k.id);
-    wisFotosVan(k.id);
+    // De foto's blijven nog even staan, zodat "Ongedaan maken" ze ook terugzet.
+    const wisTimer = setTimeout(() => {
+      if (!klanten.some(x => x.id === k.id)) wisFotosVan(k.id);
+    }, 8000);
     bewaar();
     toon();
     toast("Klant verwijderd.", "Ongedaan maken", () => {
+      clearTimeout(wisTimer);
       if (klanten.some(x => x.id === k.id)) return;
       klanten.splice(Math.min(Math.max(plek, 0), klanten.length), 0, k);
       detailId = k.id;
@@ -1789,6 +1813,7 @@ function openForm(k) {
   $("f-taal").value = k ? (k.taal || "") : "";
   $("f-taal").dispatchEvent(new Event("input"));
   $("f-notitie").value = k ? k.notitie : "";
+  const beginVelden = formVelden();
   const klad = leesKlad();
   if (klad && (klad.id || null) === (bewerkId || null) && klad.velden.some(v => String(v).trim())
       && JSON.stringify(klad.velden) !== JSON.stringify(formVelden())
@@ -1797,9 +1822,10 @@ function openForm(k) {
     ["f-tellabel", "f-tel2label", "f-tel3label", "f-taal"].forEach(id => $(id).dispatchEvent(new Event("input")));
   }
   naamHint();
+  notitieTeller();
   $("fout").textContent = "";
   $("locWis").hidden = !(k && k.lat != null && k.lon != null);
-  formBegin = JSON.stringify(formVelden());
+  formBegin = JSON.stringify(beginVelden);
   openVenster($("dlg"));
   $("f-naam").focus();
 }
@@ -1835,7 +1861,17 @@ function kladBewaar() {
     try { localStorage.setItem(KLAD_KEY, JSON.stringify({ id: bewerkId || null, velden: velden, t: Date.now() })); } catch (e) {}
   }, 400);
 }
-$("form").addEventListener("input", () => { kladBewaar(); naamHint(); });
+function notitieTeller() {
+  const t = $("f-notitie");
+  const h = $("notitieTeller");
+  if (!t || !h) return;
+  const n = t.value.length;
+  if (n >= 900) {
+    h.hidden = false;
+    h.textContent = n >= 1000 ? "De notitie is vol (1000 tekens)." : "Nog " + (1000 - n) + " tekens.";
+  } else { h.hidden = true; h.textContent = ""; }
+}
+$("form").addEventListener("input", () => { kladBewaar(); naamHint(); notitieTeller(); });
 function sluitForm() {
   if (JSON.stringify(formVelden()) !== formBegin && !confirm("Je hebt iets ingevuld en niet bewaard. Toch sluiten?")) return;
   wisKlad();
@@ -1968,15 +2004,9 @@ function toonZoekHist() {
   w.addEventListener("click", () => { try { localStorage.removeItem(ZOEK_KEY); } catch (e) {} toonZoekHist(); });
   vak.appendChild(w);
 }
-let zoekTimer = null;
-$("zoek").addEventListener("input", () => {
-  toon();
-  clearTimeout(zoekTimer);
-  const t = $("zoek").value.trim();
-  if (normTekst(t).length >= 2) zoekTimer = setTimeout(() => onthoudZoek(t), 1500);
-});
-$("zoek").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(zoekTimer); onthoudZoek($("zoek").value); } });
-$("zoek").addEventListener("search", () => { clearTimeout(zoekTimer); onthoudZoek($("zoek").value); });
+$("zoek").addEventListener("input", toon);
+$("zoek").addEventListener("keydown", e => { if (e.key === "Enter") onthoudZoek($("zoek").value); });
+$("zoek").addEventListener("search", () => onthoudZoek($("zoek").value));
 $("wis").addEventListener("click", () => { $("zoek").value = ""; toon(); $("zoek").focus(); });
 const backupKnoppen = Array.from(document.querySelectorAll(".backupknop"));
 backupKnoppen.forEach(b => b.addEventListener("click", () => {
@@ -2051,7 +2081,7 @@ $("cloudKoppel").addEventListener("click", () => {
       if (remote && remote.oud) sync.oud = true;
       if (rk.length) {
         if (!klanten.length || confirm("De cloud heeft al " + rk.length + " klanten. Wil je die laden en je huidige lijst vervangen?")) {
-          klanten = rk; bewaar(); toon();
+          klanten = rk; bewaar(); toon(); wisWeesFotos();
         } else {
           cloudUpload(true);
         }
@@ -2082,6 +2112,7 @@ $("cloudHerstel").addEventListener("click", () => {
   klanten = wk.klanten.map(k => Object.assign({}, k));
   bewaar();
   toon();
+  wisWeesFotos();
   toast("Weekback-up teruggezet.");
 });
 $("cloudKopieer").addEventListener("click", () => kopieer(sync.code, "Sleutel gekopieerd."));
@@ -2106,12 +2137,14 @@ $("restoreFile").addEventListener("change", () => {
       data = JSON.parse(String(r.result));
       nieuw = schoonLijst(Array.isArray(data) ? data : (data && data.klanten));
     } catch (e) { toast("Dit bestand is geen geldige back-up."); return; }
+    if (data && !Array.isArray(data) && data.app !== "astyle-adressen") { toast("Dit bestand is geen back-up van deze app."); return; }
     if (!nieuw || !nieuw.length) { toast("Dit bestand bevat geen klanten."); return; }
     const vraag = "De huidige " + klanten.length + (klanten.length === 1 ? " klant" : " klanten") + " wordt vervangen door " + nieuw.length + " klanten uit het bestand. Doorgaan?";
     if (!confirm(vraag)) return;
     klanten = nieuw;
     bewaar();
     toon();
+    wisWeesFotos();
     toast(nieuw.length + " klanten teruggezet.");
   };
   r.onerror = () => toast("Het bestand kon niet gelezen worden.");
@@ -2224,6 +2257,7 @@ $("backupRestore").addEventListener("click", () => {
   klanten = b[0].klanten.map(k => Object.assign({}, k));
   bewaar();
   toon();
+  wisWeesFotos();
   toast("Back-up teruggezet.");
 });
 
