@@ -533,7 +533,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "51";
+const APP_VERSIE = "52";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -2147,12 +2147,22 @@ function notitieLinks(p, tekst) {
   if (laatst < tekst.length) p.appendChild(document.createTextNode(tekst.slice(laatst)));
 }
 function whatsappNummer(k) {
-  const raw = (k.tel || k.tel2 || k.tel3 || "").replace(/[^0-9+]/g, "").replace(/^\+/, "");
-  let d = raw;
-  if (d.indexOf("00") === 0) d = d.slice(2);
-  else if (d.indexOf("0") === 0) d = "32" + d.slice(1);
+  // Internationaal nummer voor wa.me: altijd met landcode, zonder + of nul vooraan.
+  let d = String(k.tel || k.tel2 || k.tel3 || "").replace(/[^0-9+]/g, "");
+  let internationaal = false;
+  if (d.indexOf("+") === 0) { internationaal = true; d = d.slice(1); }
+  d = d.replace(/\+/g, "");
+  if (!internationaal && d.indexOf("00") === 0) { internationaal = true; d = d.slice(2); }
+  if (!internationaal) {
+    // Geen landcode: die halen we uit de postcode van de klant (België 32, Spanje 34).
+    const land = landVan(k);
+    let landcode = land === "Spanje" ? "34" : "32";
+    if (!land && /^[67]\d{8}$/.test(d)) landcode = "34";
+    if (d.indexOf("0") === 0) d = landcode + d.slice(1);
+    else if (d.length <= 9) d = landcode + d;
+  }
   d = d.replace(/[^0-9]/g, "");
-  return d.length >= 8 ? d : "";
+  return d.length >= 10 ? d : "";
 }
 function openWhatsapp(k) {
   const nr = whatsappNummer(k);
