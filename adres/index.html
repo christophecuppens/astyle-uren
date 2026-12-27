@@ -86,6 +86,10 @@
   .klant .note .lnk { text-decoration: underline; }
   
   html[data-thema="donker"] .klant .lnk { color: #bcd8ff; }
+  .klant button.adrklant { display: inline; background: none; border: 0; padding: 0; min-height: 0; font: inherit;
+    color: var(--navy); text-decoration: underline; cursor: pointer; }
+  html[data-thema="donker"] .klant button.adrklant { color: #bcd8ff; }
+  .klant button.adrklant:active { transform: none; }
 
   .klantkop { display: flex; align-items: center; gap: 8px; padding-right: 10px; }
   .klantkop .naamknop { flex: 1 1 auto; min-width: 0; }
@@ -274,10 +278,11 @@
       <button type="button" id="restoreFileBtn">Herstel uit bestand&hellip;</button>
       <button type="button" id="contactVoeg">Contacten uit bestand toevoegen&hellip;</button>
       <button type="button" id="contactAlles">Alle klanten als contacten</button>
+      <button type="button" id="contactNieuw">Alleen nieuwe klanten als contacten</button>
       <button type="button" id="testVoeg">50 testklanten toevoegen</button>
       <button type="button" id="testWis" hidden>Testklanten verwijderen</button>
     </div>
-    <p>De app bewaart bij elke wijziging een kopie van je adressen in de app. De nieuwste 6 kopieën blijven staan. Tik op &ldquo;Bewaar back-up als bestand&rdquo; om een kopie op je telefoon of in iCloud Drive te zetten. Met &ldquo;Contacten uit bestand&rdquo; lees je een .vcf-bestand met contacten in.</p>
+    <p>De app bewaart bij elke wijziging een kopie van je adressen in de app. De nieuwste 6 kopieën blijven staan. Tik op &ldquo;Bewaar back-up als bestand&rdquo; om een kopie op je telefoon of in iCloud Drive te zetten. Met &ldquo;Contacten uit bestand&rdquo; lees je een .vcf-bestand met contacten in. &ldquo;Alleen nieuwe klanten&rdquo; zet alleen klanten in het bestand die nog niet eerder in een contactbestand zaten, zodat je geen dubbele contacten krijgt.</p>
     <p>iPhone kiest zelf in welk account contacten komen. Wil je de klanten apart van je privécontacten? Zet dan in Instellingen &rsaquo; Apps &rsaquo; Contacten &rsaquo; Standaardaccount een apart account, zoals &ldquo;Op mijn iPhone&rdquo; of een apart Google-account. Open daarna het bestand en tik op &ldquo;Voeg alle contacten toe&rdquo;.</p>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
     <input type="file" id="contactBestand" accept=".vcf,.vcard,text/vcard,text/x-vcard,text/plain" hidden>
@@ -454,7 +459,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "38";
+const APP_VERSIE = "39";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -917,7 +922,7 @@ function fotoBestanden(k) {
 }
 function deelKlant(k) {
   // Elke gegevensregel apart, met een lege lijn ertussen. De foto gaat eronder mee.
-  const tekst = [k.naam, k.bedrijf, k.taal, adresTekst(k), k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel), k.tel2 && "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2), k.tel3 && "Tel. 3 " + (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3), k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
+  const tekst = [k.naam, k.bedrijf, k.taal, adresTekst(k), k.poort && "Poortcode: " + k.poort, k.alarm && "Alarmcode: " + k.alarm, k.sleutelnr && "Sleutelnummer: " + k.sleutelnr, k.sleutel && "Sleutel ligt bij: " + k.sleutel, k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel), k.tel2 && "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2), k.tel3 && "Tel. 3 " + (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3), k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
   const deel = data => navigator.share(data);
   if (navigator.share) {
     const bestanden = fotoBestanden(k);
@@ -1220,11 +1225,34 @@ function bewaarContact(k) {
     toast("Contactbestand bewaard. Open het om " + k.naam + " aan je Contacten toe te voegen.");
   });
 }
-function bewaarAlleContacten() {
-  // Een bestand met alle klanten als contact. Zonder foto's, zodat het bestand niet te groot wordt.
-  if (!klanten.length) { toast("Er zijn nog geen klanten."); return; }
-  const n = klanten.length;
-  const tekst = klanten.map(k => vcard(k, true)).join("");
+// Onthoudt welke klanten al in een contactbestand zaten, zodat je ze niet nog eens toevoegt.
+const CONTACT_KEY = "astyle-adressen.contacten.v1";
+function leesContactIds() {
+  try {
+    const j = JSON.parse(localStorage.getItem(CONTACT_KEY) || "[]");
+    return new Set(Array.isArray(j) ? j.filter(x => typeof x === "string") : []);
+  } catch (e) { return new Set(); }
+}
+function onthoudContactIds(ids) {
+  const bekend = leesContactIds();
+  ids.forEach(id => bekend.add(id));
+  const over = Array.from(bekend).filter(id => klanten.some(k => k.id === id));
+  try { localStorage.setItem(CONTACT_KEY, JSON.stringify(over)); } catch (e) {}
+  toonContactKnoppen();
+}
+function toonContactKnoppen() {
+  const b = $("contactNieuw");
+  if (!b) return;
+  const bekend = leesContactIds();
+  const n = klanten.filter(k => !bekend.has(k.id)).length;
+  b.textContent = "Alleen nieuwe klanten als contacten" + (n ? " (" + n + ")" : "");
+}
+function bewaarContacten(lijst) {
+  // Een bestand met klanten als contact. Zonder foto's, zodat het bestand niet te groot wordt.
+  const n = lijst.length;
+  const ids = lijst.map(k => k.id);
+  const klaar = () => onthoudContactIds(ids);
+  const tekst = lijst.map(k => vcard(k, true)).join("");
   const blob = new Blob([tekst], { type: "text/vcard" });
   const d = new Date(), p = x => String(x).padStart(2, "0");
   const naam = "astyle-klanten-" + d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + ".vcf";
@@ -1234,7 +1262,8 @@ function bewaarAlleContacten() {
     a.href = url; a.download = naam;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-    toast("Contactbestand bewaard. Open het om alle " + n + " klanten aan je Contacten toe te voegen.");
+    klaar();
+    toast("Contactbestand bewaard. Open het om " + (n === klanten.length ? "alle " + n + " klanten" : (n === 1 ? "de nieuwe klant" : "de " + n + " nieuwe klanten")) + " aan je Contacten toe te voegen.");
   };
   try {
     const bestand = new File([blob], naam, { type: "text/vcard" });
@@ -1244,7 +1273,7 @@ function bewaarAlleContacten() {
         deel = navigator.share({ files: [bestand], title: "Astyle klanten" });
       } catch (e) { bewaar(); return; }
       if (!deel || typeof deel.then !== "function") return;
-      deel.then(() => {}, err => {
+      deel.then(() => klaar(), err => {
         // Geannuleerd: niets bewaren en geen melding.
         if (err && err.name === "AbortError") return;
         bewaar();
@@ -1253,6 +1282,16 @@ function bewaarAlleContacten() {
     }
   } catch (e) {}
   bewaar();
+}
+function bewaarAlleContacten() {
+  if (!klanten.length) { toast("Er zijn nog geen klanten."); return; }
+  bewaarContacten(klanten.slice());
+}
+function bewaarNieuweContacten() {
+  const bekend = leesContactIds();
+  const nieuw = klanten.filter(k => !bekend.has(k.id));
+  if (!nieuw.length) { toast("Alle klanten staan al in je contactbestand."); return; }
+  bewaarContacten(nieuw);
 }
 let kaart = null;
 let eigenStip = null, eigenKring = null;
@@ -1395,6 +1434,7 @@ function toon() {
   $("wis").hidden = !zoek;
   toonZoekHist();
   $("testWis").hidden = testAantal() === 0;
+  toonContactKnoppen();
   toonBestandWaarschuwing();
   // Zoek op alle velden. Hoofdletters, accenten en de volgorde van de woorden maken niet uit.
   const woorden = normTekst(zoek).split(" ").filter(Boolean);
@@ -1481,6 +1521,17 @@ function detailBijwerken() {
   if (!card) { detailId = null; return; }
   vulOpen(card, k, true);
 }
+function openKlant(id) {
+  // Open de klant, ook als een zoekterm hem nu verbergt. Licht hem kort op.
+  if (!kaartVan(id)) { $("zoek").value = ""; toon(); }
+  openDetail(id, true);
+  const c = kaartVan(id);
+  if (!c) return;
+  c.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  c.classList.add("flash");
+  clearTimeout(c._flash);
+  c._flash = setTimeout(() => c.classList.remove("flash"), 1400);
+}
 function openDetail(id, altijdOpen) {
   const z = $("zoek").value.trim();
   if (z && normTekst(z).length >= 2) onthoudZoek(z);
@@ -1556,7 +1607,20 @@ function vulDetail(k, wrap) {
   const nAdr = normTekst(k.adres);
   if (nAdr) {
     const zelfdeAdr = klanten.filter(x => x.id !== k.id && normTekst(x.adres) === nAdr && (!normTekst(x.postcode) || !normTekst(k.postcode) || normTekst(x.postcode) === normTekst(k.postcode)));
-    if (zelfdeAdr.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Zelfde adres als: " + zelfdeAdr.map(x => x.naam).join(", "); card.appendChild(p); }
+    if (zelfdeAdr.length) {
+      const p = document.createElement("p"); p.className = "muted";
+      p.appendChild(document.createTextNode("Zelfde adres als: "));
+      zelfdeAdr.forEach((x, i) => {
+        if (i) p.appendChild(document.createTextNode(", "));
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "adrklant"; b.textContent = x.naam;
+        b.title = "Open " + x.naam;
+        b.setAttribute("aria-label", "Open klant " + x.naam + " op hetzelfde adres");
+        b.addEventListener("click", () => openKlant(x.id));
+        p.appendChild(b);
+      });
+      card.appendChild(p);
+    }
   }
   const laag = laagAdres(k);
   if (laag) { const p = document.createElement("p"); p.className = "muted"; p.textContent = laag; card.appendChild(p); }
@@ -1990,16 +2054,20 @@ $("form").addEventListener("submit", async ev => {
     const vraag = "Het adres \"" + volAdres(data) + "\" is niet gevonden. Controleer straat, nummer en postcode. Toch bewaren?";
     if (!confirm(vraag)) { $("f-adres").focus(); return; }
   }
+  let nieuwId = null;
   if (bewerkId) {
     const k = klanten.find(x => x.id === bewerkId);
     if (k) Object.assign(k, data);
   } else {
-    klanten.push(Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), lat: null, lon: null, koffie: false, drinkgeld: false }, data));
+    nieuwId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    klanten.push(Object.assign({ id: nieuwId, lat: null, lon: null, koffie: false, drinkgeld: false }, data));
   }
   bewaar();
   wisKlad();
   $("dlg").close();
+  if (nieuwId) $("zoek").value = "";
   toon();
+  if (nieuwId) openKlant(nieuwId);
   toast(bewerkId ? "Klant bewaard." : "Klant toegevoegd.");
 });
 const ZOEK_KEY = "astyle-adressen.zoek.v1";
@@ -2256,6 +2324,7 @@ function bestaatAl(k) {
 }
 $("contactVoeg").addEventListener("click", () => { $("contactBestand").value = ""; $("contactBestand").click(); });
 $("contactAlles").addEventListener("click", bewaarAlleContacten);
+$("contactNieuw").addEventListener("click", bewaarNieuweContacten);
 $("contactBestand").addEventListener("change", () => {
   const f = $("contactBestand").files && $("contactBestand").files[0];
   if (!f) return;
