@@ -149,8 +149,14 @@
   dialog .row > div { flex: 1; min-width: 0; }
   dialog .row > div.smal { flex: 0 1 46%; }
   dialog .err { color: var(--danger); font-size: 13px; min-height: 0; margin-top: 8px; }
-  dialog .acts { display: flex; gap: 8px; margin-top: 16px; }
-  dialog .acts button { flex: 1; }
+  dialog .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  dialog .acts button { flex: 1 1 auto; }
+  .wieKies { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .wieKies button { min-height: 32px; padding: 4px 11px; font-size: 13px; border-radius: 999px; }
+  .wieKies button.aan { background: var(--navy); color: #fff; border-color: var(--navy); }
+  @media (prefers-color-scheme: dark) { .wieKies button.aan { background: #2c5a94; border-color: #2c5a94; } }
+  .klant .fotos .fotodag { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .klant .fotos .fotodag span { font-size: 11px; color: var(--muted); line-height: 1; }
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); transform: translate(-50%, 16px);
     background: #111c2a; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0;
     pointer-events: none; transition: opacity .25s, transform .25s ease-out; max-width: 92%; text-align: center; z-index: 40;
@@ -253,6 +259,8 @@
     <h2 id="dTitel">Klant toevoegen</h2>
     <label for="f-naam">Naam</label>
     <input id="f-naam" autocomplete="off" autocapitalize="words" required>
+    <label for="f-bedrijf">Bedrijf (optioneel)</label>
+    <input id="f-bedrijf" autocomplete="off" autocapitalize="words">
     <label for="f-adres">Adres</label>
     <input id="f-adres" autocomplete="off" autocapitalize="words" placeholder="Straat en huisnummer">
     <div class="row">
@@ -312,6 +320,7 @@
         <input id="f-tellabel" autocomplete="off" autocapitalize="words" maxlength="20" placeholder="bv. man of vrouw">
       </div>
     </div>
+    <div class="wieKies" data-doel="f-tellabel" role="group" aria-label="Van wie bij telefoon"></div>
     <div class="row">
       <div>
         <label for="f-tel2">Telefoon 2 (optioneel)</label>
@@ -322,6 +331,7 @@
         <input id="f-tel2label" autocomplete="off" autocapitalize="words" maxlength="20" placeholder="bv. man of vrouw">
       </div>
     </div>
+    <div class="wieKies" data-doel="f-tel2label" role="group" aria-label="Van wie bij telefoon 2"></div>
     <label for="f-mail">E-mail</label>
     <input id="f-mail" type="email" autocomplete="off" autocapitalize="none" spellcheck="false">
     <label for="f-notitie">Notitie</label>
@@ -343,13 +353,13 @@
     <button type="button" class="fotopijl links" id="fotoVorige" aria-label="Vorige foto" hidden>&lsaquo;</button>
     <button type="button" class="fotopijl rechts" id="fotoVolgende" aria-label="Volgende foto" hidden>&rsaquo;</button>
   </div>
-  <div class="acts"><button type="button" id="fotoDraai">Draai</button><button type="button" id="fotoWis" class="danger">Verwijder</button><button type="button" id="fotoSluit">Sluiten</button></div>
+  <div class="acts"><button type="button" id="fotoDeel">Deel</button><button type="button" id="fotoDraai">Draai</button><button type="button" id="fotoWis" class="danger">Verwijder</button><button type="button" id="fotoSluit">Sluiten</button></div>
 </dialog>
 <dialog id="kaartDlg">
   <h2>Kaart van de klanten</h2>
   <div id="kaartMap"></div>
   <p class="muted" id="kaartLeeg" hidden>Nog geen locaties bewaard. Tik bij een klant op &ldquo;Locatie opslaan&rdquo;.</p>
-  <div class="acts"><button type="button" id="kaartLoc">Mijn locatie</button><button type="button" id="kaartSluit">Sluiten</button></div>
+  <div class="acts"><button type="button" id="kaartLoc">Mijn locatie</button><button type="button" id="kaartAlle">Alle klanten</button><button type="button" id="kaartSluit">Sluiten</button></div>
 </dialog>
 <div class="toast" id="toast"></div>
 
@@ -357,7 +367,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "29";
+const APP_VERSIE = "30";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -390,6 +400,31 @@ function nrGek(s) {
   const d = String(s).replace(/[^0-9]/g, "");
   return /[^0-9+()\-.\s\/]/.test(s) || d.length < 8;
 }
+function nrSleutel(s) {
+  // Nummer in één vaste vorm, om twee nummers te vergelijken.
+  let d = String(s || "").replace(/[^0-9+]/g, "").replace(/^\+/, "");
+  if (d.indexOf("00") === 0) d = d.slice(2);
+  else if (d.indexOf("0") === 0) d = "32" + d.slice(1);
+  d = d.replace(/[^0-9]/g, "");
+  return d.length >= 8 ? d : "";
+}
+const WIE_KEUZES = ["Man", "Vrouw", "Zoon", "Dochter", "Poetsvrouw", "Sleutelbeheer"];
+document.querySelectorAll(".wieKies").forEach(box => {
+  const doel = $(box.dataset.doel);
+  WIE_KEUZES.forEach(keuze => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = keuze;
+    b.addEventListener("click", () => {
+      doel.value = doel.value === keuze ? "" : keuze;
+      box.querySelectorAll("button").forEach(x => x.classList.toggle("aan", x === b && doel.value === keuze));
+    });
+    box.appendChild(b);
+  });
+  if (doel) doel.addEventListener("input", () => {
+    box.querySelectorAll("button").forEach(x => x.classList.toggle("aan", x.textContent === doel.value));
+  });
+});
 let geschiedenisBezig = false;
 function openVenster(dlg) {
   if (dlg.open) return;
@@ -418,7 +453,7 @@ function schoonKlant(k) {
   if (!naam) return null;
   const out = {
     id: schoon(k.id, 40) || Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
-    naam: naam, adres: schoon(k.adres, 160), postcode: schoon(k.postcode, 12).toUpperCase(),
+    naam: naam, bedrijf: schoon(k.bedrijf, 120), adres: schoon(k.adres, 160), postcode: schoon(k.postcode, 12).toUpperCase(),
     gemeente: schoon(k.gemeente, 80), urbanisatie: schoon(k.urbanisatie, 120), blok: schoon(k.blok, 40),
     verdieping: schoon(k.verdieping, 40), appartement: schoon(k.appartement, 40),
     tel: schoon(k.tel, 40), telLabel: schoon(k.telLabel, 20), tel2: schoon(k.tel2, 40), tel2Label: schoon(k.tel2Label, 20), mail: schoon(k.mail, 120),
@@ -753,7 +788,7 @@ function fotoBestanden(k) {
 }
 function deelKlant(k) {
   // Elke gegevensregel apart, met een lege lijn ertussen. De foto gaat eronder mee.
-  const tekst = [k.naam, adresTekst(k), k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel), k.tel2 && "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2), k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
+  const tekst = [k.naam, k.bedrijf, adresTekst(k), k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel), k.tel2 && "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2), k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
   const deel = data => navigator.share(data);
   if (navigator.share) {
     const bestanden = fotoBestanden(k);
@@ -879,6 +914,33 @@ function toonFoto(klantId, fotoId) {
   $("fotoVorige").hidden = lijst.length < 2;
   $("fotoVolgende").hidden = lijst.length < 2;
 }
+function datumKort(t) {
+  const d = new Date(t), p = n => String(n).padStart(2, "0");
+  return p(d.getDate()) + "-" + p(d.getMonth() + 1) + "-" + d.getFullYear();
+}
+function deelFoto() {
+  if (!fotoOpen) return;
+  const { klantId, fotoId } = fotoOpen;
+  const k = klanten.find(x => x.id === klantId);
+  const f = (fotos.get(klantId) || []).find(x => x.id === fotoId);
+  if (!k || !f || !f.data) return;
+  const naam = "foto-" + ((normTekst(k.naam).replace(/\s+/g, "-") || "klant").slice(0, 40)) + "-" + datumKort(f.datum) + ".jpg";
+  let bestand = null;
+  try {
+    const bin = atob(f.data.split(",")[1]);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    bestand = new File([arr], naam, { type: "image/jpeg" });
+  } catch (e) {}
+  if (bestand && navigator.share && navigator.canShare && navigator.canShare({ files: [bestand] })) {
+    navigator.share({ files: [bestand], title: k.naam }).catch(() => {});
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = f.data; a.download = naam;
+  document.body.appendChild(a); a.click(); a.remove();
+  toast("Foto bewaard.");
+}
 function openFoto(klantId, fotoId) {
   const k = klanten.find(x => x.id === klantId);
   if (!k) return;
@@ -971,8 +1033,15 @@ function vcard(k) {
   const esc = s => String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
   const weergave = "klant - " + k.naam;
   const regels = ["BEGIN:VCARD", "VERSION:3.0", "N:;" + esc(weergave) + ";;;", "FN:" + esc(weergave)];
-  if (k.tel) regels.push("TEL;TYPE=CELL:" + esc(k.tel));
-  if (k.tel2) regels.push("TEL;TYPE=HOME:" + esc(k.tel2));
+  if (k.bedrijf) regels.push("ORG:" + esc(k.bedrijf));
+  if (k.tel) {
+    if (k.telLabel) { regels.push("item1.TEL;TYPE=CELL:" + esc(k.tel)); regels.push("item1.X-ABLabel:" + esc(k.telLabel)); }
+    else regels.push("TEL;TYPE=CELL:" + esc(k.tel));
+  }
+  if (k.tel2) {
+    if (k.tel2Label) { regels.push("item2.TEL;TYPE=HOME:" + esc(k.tel2)); regels.push("item2.X-ABLabel:" + esc(k.tel2Label)); }
+    else regels.push("TEL;TYPE=HOME:" + esc(k.tel2));
+  }
   if (k.mail) regels.push("EMAIL;TYPE=HOME:" + esc(k.mail));
   if (k.adres || k.postcode || k.gemeente) {
     regels.push("ADR;TYPE=HOME:;;" + esc(k.adres) + ";" + esc(k.gemeente) + ";;" + esc(k.postcode) + ";Belgi\u00eb");
@@ -1036,15 +1105,25 @@ function openKaart() {
     const b = document.createElement("b"); b.textContent = k.naam; d.appendChild(b);
     const a = volAdres(k);
     if (a) { const p = document.createElement("div"); p.textContent = a; d.appendChild(p); }
+    const belNr = (k.tel || k.tel2 || "").replace(/[^0-9+]/g, "");
+    if (belNr) {
+      const bel = document.createElement("a"); bel.href = "tel:" + belNr;
+      const wie = k.tel ? k.telLabel : k.tel2Label;
+      bel.textContent = wie ? "Bel (" + wie + ")" : "Bel";
+      bel.style.display = "block"; d.appendChild(bel);
+    }
     const link = document.createElement("a"); link.href = kaartUrl(k); link.textContent = "Open in Maps"; d.appendChild(link);
     const glink = document.createElement("a"); glink.href = deelMapUrl(k); glink.textContent = "Open in Google Maps"; glink.style.display = "block"; d.appendChild(glink);
     m.bindPopup(d);
   });
-  setTimeout(() => {
-    kaart.invalidateSize();
-    if (pts.length === 1) kaart.setView(pts[0], 16);
-    else kaart.fitBounds(pts, { padding: [30, 30], maxZoom: 16 });
-  }, 80);
+  setTimeout(kaartPas, 80);
+}
+function kaartPas() {
+  if (!kaart) return;
+  const pts = klanten.filter(k => k.lat != null && k.lon != null).map(k => [k.lat, k.lon]);
+  kaart.invalidateSize();
+  if (pts.length === 1) kaart.setView(pts[0], 16);
+  else if (pts.length) kaart.fitBounds(pts, { padding: [30, 30], maxZoom: 16 });
 }
 $("backupKnop").addEventListener("click", () => openVenster($("backupDlg")));
 $("backupSluit").addEventListener("click", () => $("backupDlg").close());
@@ -1074,6 +1153,7 @@ function toonEigenLocatie() {
   }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
 }
 $("kaartLoc").addEventListener("click", toonEigenLocatie);
+$("kaartAlle").addEventListener("click", kaartPas);
 function letterVan(naam) {
   const m = String(naam || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().match(/[A-Z]/);
   return m ? m[0] : "";
@@ -1128,7 +1208,7 @@ function toon() {
   // Zoek op alle velden. Hoofdletters, accenten en de volgorde van de woorden maken niet uit.
   const woorden = normTekst(zoek).split(" ").filter(Boolean);
   const lijst = klanten.filter(k => !woorden.length || woorden.every(w => normTekst([k.naam, k.adres, k.postcode, k.gemeente,
-    k.urbanisatie, k.blok, k.verdieping, k.appartement, k.tel, k.mail, k.notitie].join(" ")).includes(w)))
+    k.urbanisatie, k.blok, k.verdieping, k.appartement, k.tel, k.mail, k.bedrijf, k.notitie].join(" ")).includes(w)))
     .slice().sort((a, b) => a.naam.localeCompare(b.naam, "nl", { sensitivity: "base" }));
   $("count").textContent = klanten.length === 0 ? "" : zoek
     ? lijst.length + " van " + klanten.length + (klanten.length === 1 ? " klant" : " klanten")
@@ -1257,6 +1337,7 @@ function vulDetail(k, wrap) {
   const h = document.createElement("h2");
   h.textContent = k.naam;
   card.appendChild(h);
+  if (k.bedrijf) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Bedrijf: " + k.bedrijf; card.appendChild(p); }
   const adr = volAdres(k);
   if (adr) {
     const b = document.createElement("button");
@@ -1321,6 +1402,8 @@ function vulDetail(k, wrap) {
     const rij = document.createElement("div");
     rij.className = "fotos";
     fotosVan.forEach(f => {
+      const vak = document.createElement("div");
+      vak.className = "fotodag";
       const b = document.createElement("button");
       b.type = "button";
       b.title = "Foto bekijken";
@@ -1329,7 +1412,11 @@ function vulDetail(k, wrap) {
       im.src = f.data; im.alt = "";
       b.appendChild(im);
       b.addEventListener("click", () => openFoto(k.id, f.id));
-      rij.appendChild(b);
+      vak.appendChild(b);
+      const dag = document.createElement("span");
+      dag.textContent = datumKort(f.datum);
+      vak.appendChild(dag);
+      rij.appendChild(vak);
     });
     card.appendChild(rij);
   }
@@ -1486,6 +1573,7 @@ function openForm(k) {
   bewerkId = k ? k.id : null;
   $("dTitel").textContent = k ? "Klant bewerken" : "Klant toevoegen";
   $("f-naam").value = k ? k.naam : "";
+  $("f-bedrijf").value = k ? (k.bedrijf || "") : "";
   $("f-adres").value = k ? k.adres : "";
   $("f-postcode").value = k ? k.postcode : "";
   $("f-gemeente").value = k ? k.gemeente : "";
@@ -1501,6 +1589,8 @@ function openForm(k) {
   $("f-tellabel").value = k ? (k.telLabel || "") : "";
   $("f-tel2").value = k ? (k.tel2 || "") : "";
   $("f-tel2label").value = k ? (k.tel2Label || "") : "";
+  $("f-tellabel").dispatchEvent(new Event("input"));
+  $("f-tel2label").dispatchEvent(new Event("input"));
   $("f-mail").value = k ? k.mail : "";
   $("f-notitie").value = k ? k.notitie : "";
   $("fout").textContent = "";
@@ -1511,7 +1601,7 @@ function openForm(k) {
 }
 let formBegin = "";
 function formVelden() {
-  return ["f-naam", "f-adres", "f-postcode", "f-gemeente", "f-urbanisatie", "f-blok", "f-verdieping", "f-appartement",
+  return ["f-naam", "f-bedrijf", "f-adres", "f-postcode", "f-gemeente", "f-urbanisatie", "f-blok", "f-verdieping", "f-appartement",
     "f-poort", "f-alarm", "f-sleutelnr", "f-sleutel", "f-tel", "f-tellabel", "f-tel2", "f-tel2label", "f-mail", "f-notitie"].map(id => $(id).value);
 }
 function sluitForm() {
@@ -1549,7 +1639,8 @@ $("form").addEventListener("submit", async ev => {
   if (!naam) { $("fout").textContent = "Vul een naam in."; $("f-naam").focus(); return; }
   const postcode = schoon($("f-postcode").value, 12).toUpperCase();
   const data = {
-    naam: hoofdletters(naam), adres: hoofdletters(schoon($("f-adres").value, 160)), postcode: postcode,
+    naam: hoofdletters(naam), bedrijf: hoofdletters(schoon($("f-bedrijf").value, 120)),
+    adres: hoofdletters(schoon($("f-adres").value, 160)), postcode: postcode,
     gemeente: hoofdletters(schoon($("f-gemeente").value, 80)), urbanisatie: hoofdletters(schoon($("f-urbanisatie").value, 120)),
     blok: schoon($("f-blok").value, 40), verdieping: schoon($("f-verdieping").value, 40),
     appartement: schoon($("f-appartement").value, 40),
@@ -1562,6 +1653,11 @@ $("form").addEventListener("submit", async ev => {
   if (dubbel) {
     const zelfdeAdres = normTekst(dubbel.adres) !== "" && normTekst(dubbel.adres) === normTekst(data.adres);
     if (!confirm("Er bestaat al een klant \"" + dubbel.naam + "\"" + (zelfdeAdres ? " op hetzelfde adres" : " met dezelfde naam") + ". Toch bewaren?")) return;
+  }
+  const nummers = [data.tel, data.tel2].map(nrSleutel).filter(Boolean);
+  if (nummers.length) {
+    const zelfdeNr = klanten.find(k => k.id !== bewerkId && [k.tel, k.tel2].map(nrSleutel).some(n => n && nummers.includes(n)));
+    if (zelfdeNr && !confirm("Het telefoonnummer staat al bij klant \"" + zelfdeNr.naam + "\". Toch bewaren?")) return;
   }
   const vreemd = [["f-tel", data.tel], ["f-tel2", data.tel2]].filter(x => nrGek(x[1]));
   if (vreemd.length && !confirm("Het telefoonnummer \"" + vreemd[0][1] + "\" lijkt geen geldig nummer. Toch bewaren?")) { $(vreemd[0][0]).focus(); return; }
@@ -1812,7 +1908,7 @@ $("contactBestand").addEventListener("change", () => {
     nieuw.forEach(k => {
       klanten.push({
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
-        naam: k.naam, adres: k.adres, postcode: k.postcode, gemeente: k.gemeente,
+        naam: k.naam, bedrijf: "", adres: k.adres, postcode: k.postcode, gemeente: k.gemeente,
         urbanisatie: "", blok: "", verdieping: "", appartement: "",
         tel: k.tel, mail: k.mail, notitie: k.notitie, lat: null, lon: null, acc: null
       });
@@ -1872,6 +1968,7 @@ $("fotoWis").addEventListener("click", () => {
 $("fotoVorige").addEventListener("click", () => stapFoto(-1));
 $("fotoVolgende").addEventListener("click", () => stapFoto(1));
 $("fotoDraai").addEventListener("click", draaiFoto);
+$("fotoDeel").addEventListener("click", deelFoto);
 $("fotoGroot").addEventListener("dblclick", ev => {
   const img = $("fotoGroot");
   if (img.classList.contains("zoom")) { img.classList.remove("zoom"); img.style.transformOrigin = ""; return; }
