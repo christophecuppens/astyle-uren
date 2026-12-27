@@ -528,7 +528,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "43";
+const APP_VERSIE = "44";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -1264,6 +1264,13 @@ function vindDubbel(data) {
     return !!nAdr && normTekst(k.adres) === nAdr && (!nPost || normTekst(k.postcode) === nPost);
   });
 }
+function landVan(k) {
+  // Belgische postcodes hebben 4 cijfers, Spaanse 5. Een urbanisatie hoort bij Spanje.
+  const pc = String(k.postcode || "").trim();
+  if (/^\d{4}$/.test(pc)) return "Belgi\u00eb";
+  if (/^\d{5}$/.test(pc) || k.urbanisatie) return "Spanje";
+  return "";
+}
 function vcard(k, zonderFoto) {
   const esc = s => String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
   const weergave = "klant - " + k.naam;
@@ -1283,7 +1290,7 @@ function vcard(k, zonderFoto) {
   }
   if (k.mail) regels.push("EMAIL;TYPE=HOME:" + esc(k.mail));
   if (k.adres || k.postcode || k.gemeente) {
-    regels.push("ADR;TYPE=HOME:;;" + esc(k.adres) + ";" + esc(k.gemeente) + ";;" + esc(k.postcode) + ";Belgi\u00eb");
+    regels.push("ADR;TYPE=HOME:;;" + esc(k.adres) + ";" + esc(k.gemeente) + ";;" + esc(k.postcode) + ";" + esc(landVan(k)));
   }
   const note = [laagAdres(k), k.notitie].filter(Boolean).join("\n");
   if (note) regels.push("NOTE:" + esc(note));
@@ -2280,10 +2287,12 @@ $("locWis").addEventListener("click", () => {
 function adresBestaat(data) {
   // Controleert het adres bij OpenStreetMap. Lukt de controle niet, dan bewaren we gewoon.
   if (!data.adres || !(data.postcode || data.gemeente)) return Promise.resolve(true);
-  const q = [data.adres, [data.postcode, data.gemeente].filter(Boolean).join(" "), "België"].join(", ");
+  const land = landVan(data) || "België";
+  const code = land === "Spanje" ? "es" : "be";
+  const q = [data.adres, [data.postcode, data.gemeente].filter(Boolean).join(" "), land].join(", ");
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 6000);
-  return fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=be&q=" + encodeURIComponent(q), { signal: ctrl.signal, headers: { Accept: "application/json" } })
+  return fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=" + code + "&q=" + encodeURIComponent(q), { signal: ctrl.signal, headers: { Accept: "application/json" } })
     .then(r => r.ok ? r.json() : null)
     .then(j => { clearTimeout(timer); return Array.isArray(j) ? j.length > 0 : true; })
     .catch(() => { clearTimeout(timer); return true; });
