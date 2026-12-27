@@ -141,6 +141,7 @@
   dialog label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
   dialog .row { display: flex; gap: 8px; }
   dialog .row > div { flex: 1; min-width: 0; }
+  dialog .row > div.smal { flex: 0 1 46%; }
   dialog .err { color: var(--danger); font-size: 13px; min-height: 0; margin-top: 8px; }
   dialog .acts { display: flex; gap: 8px; margin-top: 16px; }
   dialog .acts button { flex: 1; }
@@ -294,10 +295,26 @@
         <input id="f-sleutel" autocomplete="off" autocapitalize="words">
       </div>
     </div>
-    <label for="f-tel">Telefoon</label>
-    <input id="f-tel" type="tel" autocomplete="off">
-    <label for="f-tel2">Telefoon 2 (optioneel)</label>
-    <input id="f-tel2" type="tel" autocomplete="off">
+    <div class="row">
+      <div>
+        <label for="f-tel">Telefoon</label>
+        <input id="f-tel" type="tel" autocomplete="off">
+      </div>
+      <div class="smal">
+        <label for="f-tellabel">Van wie</label>
+        <input id="f-tellabel" autocomplete="off" autocapitalize="words" maxlength="20" placeholder="bv. man of vrouw">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="f-tel2">Telefoon 2 (optioneel)</label>
+        <input id="f-tel2" type="tel" autocomplete="off">
+      </div>
+      <div class="smal">
+        <label for="f-tel2label">Van wie</label>
+        <input id="f-tel2label" autocomplete="off" autocapitalize="words" maxlength="20" placeholder="bv. man of vrouw">
+      </div>
+    </div>
     <label for="f-mail">E-mail</label>
     <input id="f-mail" type="email" autocomplete="off" autocapitalize="none" spellcheck="false">
     <label for="f-notitie">Notitie</label>
@@ -333,7 +350,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "27";
+const APP_VERSIE = "28";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -351,7 +368,7 @@ function schoonKlant(k) {
     naam: naam, adres: schoon(k.adres, 160), postcode: schoon(k.postcode, 12).toUpperCase(),
     gemeente: schoon(k.gemeente, 80), urbanisatie: schoon(k.urbanisatie, 120), blok: schoon(k.blok, 40),
     verdieping: schoon(k.verdieping, 40), appartement: schoon(k.appartement, 40),
-    tel: schoon(k.tel, 40), tel2: schoon(k.tel2, 40), mail: schoon(k.mail, 120),
+    tel: schoon(k.tel, 40), telLabel: schoon(k.telLabel, 20), tel2: schoon(k.tel2, 40), tel2Label: schoon(k.tel2Label, 20), mail: schoon(k.mail, 120),
     poort: schoon(k.poort, 40), alarm: schoon(k.alarm, 40), sleutelnr: schoon(k.sleutelnr, 40), sleutel: schoon(k.sleutel, 120),
     koffie: k.koffie === true, drinkgeld: k.drinkgeld === true,
     notitie: String(k.notitie || "").trim().slice(0, 1000),
@@ -683,7 +700,7 @@ function fotoBestanden(k) {
 }
 function deelKlant(k) {
   // Elke gegevensregel apart, met een lege lijn ertussen. De foto gaat eronder mee.
-  const tekst = [k.naam, adresTekst(k), k.tel && "Tel. " + k.tel, k.tel2 && "Tel. 2 " + k.tel2, k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
+  const tekst = [k.naam, adresTekst(k), k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + k.tel, k.tel2 && "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + k.tel2, k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
   const deel = data => navigator.share(data);
   if (navigator.share) {
     const bestanden = fotoBestanden(k);
@@ -1162,12 +1179,12 @@ function vulDetail(k, wrap) {
   if (k.tel) {
     const p = document.createElement("p"); p.className = "muted";
     const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel.replace(/[^0-9+]/g, "");
-    a.textContent = "Tel. " + k.tel; p.appendChild(a); card.appendChild(p);
+    a.textContent = "Tel. " + (k.telLabel ? k.telLabel + " " : "") + k.tel; p.appendChild(a); card.appendChild(p);
   }
   if (k.tel2) {
     const p = document.createElement("p"); p.className = "muted";
     const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel2.replace(/[^0-9+]/g, "");
-    a.textContent = "Tel. 2 " + k.tel2; p.appendChild(a); card.appendChild(p);
+    a.textContent = "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + k.tel2; p.appendChild(a); card.appendChild(p);
   }
   if (k.mail) {
     const p = document.createElement("p"); p.className = "muted";
@@ -1348,7 +1365,9 @@ function openForm(k) {
   $("f-sleutelnr").value = k ? (k.sleutelnr || "") : "";
   $("f-sleutel").value = k ? (k.sleutel || "") : "";
   $("f-tel").value = k ? k.tel : "";
+  $("f-tellabel").value = k ? (k.telLabel || "") : "";
   $("f-tel2").value = k ? (k.tel2 || "") : "";
+  $("f-tel2label").value = k ? (k.tel2Label || "") : "";
   $("f-mail").value = k ? k.mail : "";
   $("f-notitie").value = k ? k.notitie : "";
   $("fout").textContent = "";
@@ -1360,7 +1379,7 @@ function openForm(k) {
 let formBegin = "";
 function formVelden() {
   return ["f-naam", "f-adres", "f-postcode", "f-gemeente", "f-urbanisatie", "f-blok", "f-verdieping", "f-appartement",
-    "f-poort", "f-alarm", "f-sleutelnr", "f-sleutel", "f-tel", "f-tel2", "f-mail", "f-notitie"].map(id => $(id).value);
+    "f-poort", "f-alarm", "f-sleutelnr", "f-sleutel", "f-tel", "f-tellabel", "f-tel2", "f-tel2label", "f-mail", "f-notitie"].map(id => $(id).value);
 }
 function sluitForm() {
   if (JSON.stringify(formVelden()) !== formBegin && !confirm("Je hebt iets ingevuld en niet bewaard. Toch sluiten?")) return;
@@ -1402,7 +1421,9 @@ $("form").addEventListener("submit", async ev => {
     blok: schoon($("f-blok").value, 40), verdieping: schoon($("f-verdieping").value, 40),
     appartement: schoon($("f-appartement").value, 40),
     poort: schoon($("f-poort").value, 40), alarm: schoon($("f-alarm").value, 40), sleutelnr: schoon($("f-sleutelnr").value, 40), sleutel: schoon($("f-sleutel").value, 120),
-    tel: schoon($("f-tel").value, 40), tel2: schoon($("f-tel2").value, 40), mail: schoon($("f-mail").value, 120), notitie: $("f-notitie").value.trim().slice(0, 1000)
+    tel: schoon($("f-tel").value, 40), telLabel: schoon($("f-tellabel").value, 20),
+    tel2: schoon($("f-tel2").value, 40), tel2Label: schoon($("f-tel2label").value, 20),
+    mail: schoon($("f-mail").value, 120), notitie: $("f-notitie").value.trim().slice(0, 1000)
   };
   const dubbel = vindDubbel(data);
   if (dubbel) {
