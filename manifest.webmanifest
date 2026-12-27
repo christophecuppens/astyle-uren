@@ -2,7 +2,7 @@
   "name": "Astyle uren",
   "short_name": "Astyle uren",
   "description": "Werkuren, klanten en aankopen invoeren op de telefoon",
-  "id": "./index.html",
+  "id": "/astyle-uren/",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
