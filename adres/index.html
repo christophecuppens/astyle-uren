@@ -454,7 +454,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "37";
+const APP_VERSIE = "38";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -1239,7 +1239,13 @@ function bewaarAlleContacten() {
   try {
     const bestand = new File([blob], naam, { type: "text/vcard" });
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [bestand] })) {
-      navigator.share({ files: [bestand], title: "Astyle klanten" }).then(bewaar, err => {
+      let deel;
+      try {
+        deel = navigator.share({ files: [bestand], title: "Astyle klanten" });
+      } catch (e) { bewaar(); return; }
+      if (!deel || typeof deel.then !== "function") return;
+      deel.then(() => {}, err => {
+        // Geannuleerd: niets bewaren en geen melding.
         if (err && err.name === "AbortError") return;
         bewaar();
       });
