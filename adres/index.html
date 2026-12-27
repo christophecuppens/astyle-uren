@@ -32,14 +32,14 @@
   header { display: flex; align-items: center; gap: 12px; background: var(--navy); color: #fff;
     padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px; }
   .logo { width: 38px; height: 38px; border-radius: 9px; flex: none; }
-  header h1 { margin: 0; font-size: 22px; letter-spacing: .2px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: .2px; min-width: 0; line-height: 1.15; overflow-wrap: break-word; }
   .versie { flex: none; align-self: flex-start; margin-top: 3px; padding: 2px 7px; border-radius: 999px;
     font-size: 12px; font-weight: 600; color: rgba(255,255,255,.85); background: rgba(255,255,255,.16); }
   .kopknop.kopicoon { width: 38px; padding: 0; font-size: 17px; line-height: 1; }
   .kopknop + .kopknop { margin-left: 0; }
   .kopknop { margin-left: auto; min-height: 34px; padding: 6px 12px; font-size: 14px; font-weight: 600;
     background: rgba(255,255,255,.16); color: #fff; border-color: rgba(255,255,255,.4); flex: none; }
-  @media (max-width: 380px) {
+  @media (max-width: 430px) {
     header { gap: 6px; padding-left: 12px; padding-right: 12px; }
     header h1 { font-size: 18px; }
     .logo { width: 32px; height: 32px; }
@@ -481,7 +481,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "41";
+const APP_VERSIE = "42";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
