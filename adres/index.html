@@ -246,6 +246,41 @@
   .backup .btns button { width: 100%; }
   .backup input { margin: 4px 0 8px; font-size: 15px; }
   .backup label { display: block; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  /* Afdrukken: alleen de afdrukpagina (#afdruk) gaat naar de printer. */
+  #afdruk { display: none; }
+  .afdrukvink { display: flex; align-items: center; gap: 9px; margin: 14px 0 0; font-size: 15px; color: var(--text); }
+  .afdrukvink input { width: 20px; height: 20px; margin: 0; padding: 0; flex: none; accent-color: var(--navy); }
+  .afdrukvink.uit { color: var(--muted); }
+  .themaKies button[hidden] { display: none; }
+  @media print {
+    @page { size: A4 portrait; margin: 15mm; }
+    html, body { background: #fff !important; color: #111 !important; }
+    body::before { display: none !important; }
+    body > *:not(#afdruk) { display: none !important; }
+    #afdruk { display: block !important; font-family: Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 1.4; color: #111; }
+    #afdruk h1 { margin: 0; font-size: 20pt; line-height: 1.15; overflow-wrap: anywhere; }
+    #afdruk .ak-merk { font-size: 9pt; letter-spacing: 1.5px; text-transform: uppercase; color: #555; margin-bottom: 2mm; }
+    #afdruk .ak-sub { margin: 1mm 0 0; font-size: 10pt; color: #444; overflow-wrap: anywhere; }
+    #afdruk h2 { margin: 6mm 0 1.5mm; font-size: 10pt; letter-spacing: 1px; text-transform: uppercase; color: #555;
+      border-bottom: 0.3mm solid #999; padding-bottom: 1mm; break-after: avoid; }
+    #afdruk p { margin: 0 0 1.5mm; overflow-wrap: anywhere; }
+    #afdruk .ak-groot { font-size: 14pt; line-height: 1.35; }
+    #afdruk dl { display: grid; grid-template-columns: 42mm 1fr; gap: 1.2mm 4mm; margin: 0; }
+    #afdruk dt { color: #555; }
+    #afdruk dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+    #afdruk .ak-note { white-space: pre-wrap; }
+    #afdruk .ak-fotos { display: flex; flex-wrap: wrap; gap: 3mm; margin-top: 1mm; }
+    #afdruk .ak-fotos img { width: 52mm; height: 52mm; object-fit: cover; border: 0.2mm solid #ccc; }
+    #afdruk .ak-voet { margin-top: 8mm; font-size: 8.5pt; color: #777; }
+    #afdruk table { width: 100%; border-collapse: collapse; margin-top: 5mm; }
+    #afdruk thead { display: table-header-group; }
+    #afdruk th, #afdruk td { border-bottom: 0.25mm solid #bbb; padding: 1.6mm 2mm; text-align: left; vertical-align: top;
+      font-size: 10pt; overflow-wrap: anywhere; }
+    #afdruk th { background: #eee; font-size: 9pt; text-transform: uppercase; letter-spacing: .5px; }
+    #afdruk tr { break-inside: avoid; }
+    #afdruk td.naam { font-weight: 600; }
+    #afdruk .ak-bedrijf { font-weight: 400; color: #555; font-size: 9pt; }
+  }
   @media (prefers-reduced-motion: reduce) { button, .toast, .naamknop .pijl, .detailvak, .detailvak > .detailbinnen, .backuppaneel { transition: none; } button:active, .fab:active { transform: none; } }
 </style>
 </head>
@@ -273,6 +308,7 @@
     <div class="knoppen">
       <button type="button" id="fotosKnop" class="mini">Foto's</button>
       <button type="button" id="kaartKnop" class="mini">Kaart</button>
+      <button type="button" id="afdrukKnop" class="mini">Afdrukken</button>
     </div>
   </div>
   <div id="list"></div>
@@ -339,6 +375,16 @@
     <button type="button" data-thema="auto">Volgens toestel</button>
   </div>
   <div class="acts"><button type="button" id="themaSluit">Sluiten</button></div>
+</dialog>
+<dialog id="afdrukDlg">
+  <h2>Afdrukken</h2>
+  <p style="margin:0;color:var(--muted);font-size:14px">Kies wat je wil afdrukken.</p>
+  <div class="themaKies" role="group" aria-label="Wat afdrukken">
+    <button type="button" id="afdrukKlantKies" data-afdruk="klant">Deze klant</button>
+    <button type="button" id="afdrukLijstKies" data-afdruk="lijst">De lijst</button>
+  </div>
+  <label class="afdrukvink" id="afdrukFotosLabel" for="afdrukFotos"><input type="checkbox" id="afdrukFotos"> Foto's meenemen</label>
+  <div class="acts"><button type="button" id="afdrukAnnuleer">Annuleer</button><button type="button" id="afdrukStart" class="primary">Afdrukken</button></div>
 </dialog>
 <button class="fab primary" id="nieuw">+ Klant toevoegen</button>
 <button type="button" class="naarboven" id="naarBoven" aria-label="Terug naar boven" hidden>&uarr;</button>
@@ -476,12 +522,13 @@
   <div class="acts"><button type="button" id="fotoAlleSluit">Sluiten</button></div>
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="afdruk" aria-hidden="true"></div>
 
 <script src="vendor/leaflet.js"></script>
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "42";
+const APP_VERSIE = "43";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -1534,13 +1581,7 @@ function kaartUrl(k) {
     ? "https://maps.apple.com/?address=" + encodeURIComponent(adr)
     : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(adr);
 }
-function toon() {
-  const zoek = $("zoek").value.toLowerCase().replace(/\s+/g, " ").trim();
-  $("wis").hidden = !zoek;
-  toonZoekHist();
-  $("testWis").hidden = !TEST_MODUS || testAantal() === 0;
-  toonContactKnoppen();
-  toonBestandWaarschuwing();
+function zichtbaar(zoek) {
   // Zoek op alle velden. Hoofdletters, accenten en de volgorde van de woorden maken niet uit.
   const woorden = normTekst(zoek).split(" ").filter(Boolean);
   const tekstVan = k => normTekst([k.naam, k.adres, k.postcode, k.gemeente,
@@ -1558,7 +1599,16 @@ function toon() {
       });
     });
   }
-  lijst = lijst.slice().sort((a, b) => a.naam.localeCompare(b.naam, "nl", { sensitivity: "base" }));
+  return lijst.slice().sort((a, b) => a.naam.localeCompare(b.naam, "nl", { sensitivity: "base" }));
+}
+function toon() {
+  const zoek = $("zoek").value.toLowerCase().replace(/\s+/g, " ").trim();
+  $("wis").hidden = !zoek;
+  toonZoekHist();
+  $("testWis").hidden = !TEST_MODUS || testAantal() === 0;
+  toonContactKnoppen();
+  toonBestandWaarschuwing();
+  const lijst = zichtbaar(zoek);
   $("count").textContent = klanten.length === 0 ? "" : zoek
     ? lijst.length + " van " + klanten.length + (klanten.length === 1 ? " klant" : " klanten")
     : klanten.length + (klanten.length === 1 ? " klant" : " klanten");
@@ -1915,9 +1965,114 @@ function vulDetail(k, wrap) {
   deelBtn.title = "Stuur de klantgegevens door";
   deelBtn.addEventListener("click", () => deelKlant(k));
   btns2.appendChild(deelBtn);
+  const afdrukBtn = document.createElement("button");
+  afdrukBtn.type = "button";
+  afdrukBtn.className = "locbtn";
+  afdrukBtn.textContent = "Afdrukken";
+  afdrukBtn.title = "Druk de gegevens van deze klant af";
+  afdrukBtn.addEventListener("click", () => openAfdruk(k.id, "klant"));
+  btns2.appendChild(afdrukBtn);
   card.appendChild(btns2);
   wrap.appendChild(card);
 }
+// ---------- Afdrukken: klantblad en klantenlijst ----------
+function escHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function afdrukDatum() {
+  const d = new Date();
+  return d.getDate() + "-" + (d.getMonth() + 1) + "-" + d.getFullYear();
+}
+let afdrukKlantId = null;
+let afdrukKeuze = "lijst";
+function afdrukKies(k) {
+  afdrukKeuze = k;
+  document.querySelectorAll("#afdrukDlg [data-afdruk]").forEach(b => {
+    const aan = b.dataset.afdruk === k;
+    b.classList.toggle("aan", aan);
+    b.setAttribute("aria-pressed", aan ? "true" : "false");
+  });
+  const klant = klanten.find(x => x.id === afdrukKlantId);
+  const fotosAan = k === "klant" && !!klant && (fotos.get(klant.id) || []).length > 0;
+  $("afdrukFotos").disabled = !fotosAan;
+  if (!fotosAan) $("afdrukFotos").checked = false;
+  $("afdrukFotosLabel").classList.toggle("uit", !fotosAan);
+}
+function openAfdruk(klantId, voorkeur) {
+  // Vanuit een klantkaart staat die klant klaar. Vanuit de lijst staat de lijst die nu op het scherm staat klaar.
+  const k = klantId ? klanten.find(x => x.id === klantId) : null;
+  afdrukKlantId = k ? k.id : null;
+  const klantKnop = $("afdrukKlantKies");
+  klantKnop.hidden = !k;
+  klantKnop.textContent = k ? "Deze klant: " + schoon(k.naam, 28) : "Deze klant";
+  const n = zichtbaar($("zoek").value.toLowerCase().replace(/\s+/g, " ").trim()).length;
+  $("afdrukLijstKies").textContent = "De lijst (" + n + (n === 1 ? " klant" : " klanten") + ")";
+  $("afdrukLijstKies").disabled = n === 0;
+  $("afdrukFotos").checked = false;
+  afdrukKies(voorkeur === "klant" && k ? "klant" : "lijst");
+  openVenster($("afdrukDlg"));
+}
+function afdrukKlantHtml(k, metFotos) {
+  const rijen = paren => paren.filter(x => x[1])
+    .map(x => "<dt>" + escHtml(x[0]) + "</dt><dd>" + escHtml(x[1]) + "</dd>").join("");
+  const contact = rijen([
+    ["Telefoon", k.tel && ((k.telLabel ? k.telLabel + " " : "") + netNr(k.tel))],
+    ["Telefoon 2", k.tel2 && ((k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2))],
+    ["Telefoon 3", k.tel3 && ((k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3))],
+    ["E-mail", k.mail], ["Taal", k.taal]
+  ]);
+  const toegang = rijen([["Poortcode", k.poort], ["Alarmcode", k.alarm], ["Sleutelnummer", k.sleutelnr], ["Sleutel ligt bij", k.sleutel]]);
+  const adres = [k.adres, [k.postcode, k.gemeente].filter(Boolean).join(" "), laagAdres(k)].filter(Boolean).map(escHtml).join("<br>");
+  const extra = [k.koffie && "Koffie", k.drinkgeld && "Drinkgeld"].filter(Boolean).join(", ");
+  let h = '<div class="ak-merk">Astyle adressen</div><h1>' + escHtml(k.naam) + "</h1>";
+  if (k.bedrijf) h += '<p class="ak-sub">' + escHtml(k.bedrijf) + "</p>";
+  if (adres) h += '<h2>Adres</h2><p class="ak-groot">' + adres + "</p>";
+  if (contact) h += "<h2>Contact</h2><dl>" + contact + "</dl>";
+  if (toegang) h += "<h2>Toegang</h2><dl>" + toegang + "</dl>";
+  if (extra) h += "<h2>Extra</h2><p>" + escHtml(extra) + "</p>";
+  if (k.notitie) h += '<h2>Notitie</h2><p class="ak-note">' + escHtml(k.notitie) + "</p>";
+  if (metFotos) {
+    const fotosHtml = (fotos.get(k.id) || []).filter(f => f && f.data)
+      .map(f => '<img src="' + escHtml(f.data) + '" alt="">').join("");
+    if (fotosHtml) h += "<h2>Foto's</h2><div class=\"ak-fotos\">" + fotosHtml + "</div>";
+  }
+  h += '<p class="ak-voet">Afgedrukt op ' + afdrukDatum() + "</p>";
+  return h;
+}
+function afdrukLijstHtml(lijst, zoek) {
+  const zoekNet = String(zoek || "").trim();
+  let h = '<div class="ak-merk">Astyle adressen</div><h1>Klantenlijst</h1><p class="ak-sub">' +
+    lijst.length + (lijst.length === 1 ? " klant" : " klanten") +
+    (zoekNet ? ' — zoekterm "' + escHtml(zoekNet) + '"' : "") +
+    " — afgedrukt op " + afdrukDatum() + "</p>";
+  h += "<table><thead><tr><th>Naam</th><th>Adres</th><th>Plaats</th><th>Telefoon</th></tr></thead><tbody>";
+  lijst.forEach(k => {
+    const plaats = [k.postcode, k.gemeente].filter(Boolean).join(" ");
+    const adres = [k.adres, laagAdres(k)].filter(Boolean).join(" · ");
+    const tel = [k.tel, k.tel2, k.tel3].filter(Boolean).map(netNr).join(" / ");
+    h += '<tr><td class="naam">' + escHtml(k.naam) +
+      (k.bedrijf ? '<br><span class="ak-bedrijf">' + escHtml(k.bedrijf) + "</span>" : "") +
+      "</td><td>" + escHtml(adres) + "</td><td>" + escHtml(plaats) + "</td><td>" + escHtml(tel) + "</td></tr>";
+  });
+  h += "</tbody></table>";
+  return h;
+}
+function startAfdruk() {
+  const zoek = $("zoek").value.toLowerCase().replace(/\s+/g, " ").trim();
+  const doel = $("afdruk");
+  if (afdrukKeuze === "klant") {
+    const k = klanten.find(x => x.id === afdrukKlantId);
+    if (!k) { toast("Deze klant bestaat niet meer."); $("afdrukDlg").close(); return; }
+    doel.innerHTML = afdrukKlantHtml(k, $("afdrukFotos").checked);
+  } else {
+    const lijst = zichtbaar(zoek);
+    if (!lijst.length) { toast("Er zijn geen klanten om af te drukken."); $("afdrukDlg").close(); return; }
+    doel.innerHTML = afdrukLijstHtml(lijst, zoek);
+  }
+  $("afdrukDlg").close();
+  window.print();
+}
+window.addEventListener("afterprint", () => { $("afdruk").innerHTML = ""; });
 function notitieLinks(p, tekst) {
   // Maakt telefoonnummers, e-mailadressen, links en adressen in de notitie aanklikbaar.
   const re = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)|([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})|((?:\+|00)?\d(?:[\d \t.\/-]{5,}\d))|([A-Z\u00c0-\u00dd][A-Za-z\u00c0-\u00ff'\u2019\-]*(?:straat|laan|weg|plein|dreef|steenweg|baan|markt|kaai|kade|pad|berg|veld)\s+\d+[A-Za-z]?(?:[ ,]+\d{4}(?: +[A-Z\u00c0-\u00dd][A-Za-z\u00c0-\u00ff'\u2019\-]+){0,2})?)/g;
@@ -2604,6 +2759,10 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) { cl
 window.addEventListener("online", () => { toonOffline(); cloudHaal(true); cloudUpload(false); });
 $("themaKnop").addEventListener("click", () => { themaPas(); openVenster($("themaDlg")); });
 $("themaSluit").addEventListener("click", () => $("themaDlg").close());
+$("afdrukKnop").addEventListener("click", () => openAfdruk(detailId, "lijst"));
+document.querySelectorAll("#afdrukDlg [data-afdruk]").forEach(b => b.addEventListener("click", () => afdrukKies(b.dataset.afdruk)));
+$("afdrukAnnuleer").addEventListener("click", () => $("afdrukDlg").close());
+$("afdrukStart").addEventListener("click", startAfdruk);
 document.querySelectorAll("#themaDlg [data-thema]").forEach(b => b.addEventListener("click", () => {
   try {
     if (b.dataset.thema === "auto") localStorage.removeItem(THEMA_KEY);
