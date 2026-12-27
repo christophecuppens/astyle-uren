@@ -484,8 +484,8 @@
     <label for="f-mail">E-mail</label>
     <input id="f-mail" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120">
     <label for="f-taal">Taal (optioneel)</label>
-    <input id="f-taal" autocomplete="off" autocapitalize="words" maxlength="30" placeholder="bv. Nederlands, Frans of Engels">
-    <div class="wieKies" data-doel="f-taal" data-keuzes="Nederlands|Frans|Engels" role="group" aria-label="Taal van de klant"></div>
+    <input id="f-taal" autocomplete="off" autocapitalize="words" maxlength="60" placeholder="Kies een of meer talen">
+    <div class="wieKies" data-doel="f-taal" data-meer="1" data-keuzes="Nederlands|Frans|Engels|Duits|Spaans|Russisch" role="group" aria-label="Talen van de klant"></div>
     <p class="formkop">Extra</p>
     <label for="f-notitie">Notitie</label>
     <textarea id="f-notitie" maxlength="1000"></textarea>
@@ -528,7 +528,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "44";
+const APP_VERSIE = "45";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -590,19 +590,31 @@ const WIE_KEUZES = ["Man", "Vrouw", "Zoon", "Dochter", "Poetsvrouw", "Sleutelbeh
 document.querySelectorAll(".wieKies").forEach(box => {
   const doel = $(box.dataset.doel);
   const keuzes = box.dataset.keuzes ? box.dataset.keuzes.split("|") : WIE_KEUZES;
+  const meer = box.dataset.meer === "1";
+  const lijst = () => meer ? doel.value.split(",").map(s => s.trim()).filter(Boolean) : [];
+  const tekenAan = () => {
+    const nu = meer ? lijst().map(x => x.toLowerCase()) : [ doel.value ];
+    box.querySelectorAll("button").forEach(x => x.classList.toggle("aan", nu.includes(x.textContent.toLowerCase())));
+  };
   keuzes.forEach(keuze => {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = keuze;
     b.addEventListener("click", () => {
-      doel.value = doel.value === keuze ? "" : keuze;
-      box.querySelectorAll("button").forEach(x => x.classList.toggle("aan", x === b && doel.value === keuze));
+      if (!meer) {
+        doel.value = doel.value === keuze ? "" : keuze;
+      } else {
+        // Meerdere talen: elke klik zet de taal erbij of haalt ze weg.
+        const nu = lijst();
+        const i = nu.findIndex(x => x.toLowerCase() === keuze.toLowerCase());
+        if (i >= 0) nu.splice(i, 1); else nu.push(keuze);
+        doel.value = nu.join(", ");
+      }
+      tekenAan();
     });
     box.appendChild(b);
   });
-  if (doel) doel.addEventListener("input", () => {
-    box.querySelectorAll("button").forEach(x => x.classList.toggle("aan", x.textContent === doel.value));
-  });
+  if (doel) doel.addEventListener("input", tekenAan);
 });
 let geschiedenisBezig = false;
 function openVenster(dlg) {
@@ -633,7 +645,7 @@ function schoonKlant(k) {
   const out = {
     id: schoon(k.id, 40) || Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
     naam: naam, bedrijf: schoon(k.bedrijf, 120), adres: schoon(k.adres, 160), postcode: schoon(k.postcode, 12).toUpperCase(),
-    taal: schoon(k.taal, 30),
+    taal: schoon(k.taal, 60),
     gemeente: schoon(k.gemeente, 80), urbanisatie: schoon(k.urbanisatie, 120), blok: schoon(k.blok, 40),
     verdieping: schoon(k.verdieping, 40), appartement: schoon(k.appartement, 40),
     tel: schoon(k.tel, 40), telLabel: schoon(k.telLabel, 20), tel2: schoon(k.tel2, 40), tel2Label: schoon(k.tel2Label, 20),
@@ -2314,7 +2326,7 @@ $("form").addEventListener("submit", async ev => {
     tel: schoon($("f-tel").value, 40), telLabel: hoofdletters(schoon($("f-tellabel").value, 20)),
     tel2: schoon($("f-tel2").value, 40), tel2Label: hoofdletters(schoon($("f-tel2label").value, 20)),
     tel3: schoon($("f-tel3").value, 40), tel3Label: hoofdletters(schoon($("f-tel3label").value, 20)),
-    mail: schoon($("f-mail").value, 120), taal: hoofdletters(schoon($("f-taal").value, 30)),
+    mail: schoon($("f-mail").value, 120), taal: hoofdletters(schoon($("f-taal").value, 60)),
     notitie: $("f-notitie").value.trim().slice(0, 1000)
   };
   const dubbel = vindDubbel(data);
