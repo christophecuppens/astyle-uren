@@ -207,7 +207,7 @@
   <nav class="az" id="az" aria-label="Ga naar een letter" hidden></nav>
   <div class="toprow">
     <p class="count" id="count"></p>
-    <button type="button" id="kaartKnop" class="mini" hidden>Kaart</button>
+    <button type="button" id="kaartKnop" class="mini">Kaart</button>
   </div>
   <div id="list"></div>
 </main>
@@ -380,7 +380,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "31";
+const APP_VERSIE = "32";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -1124,7 +1124,18 @@ let eigenStip = null, eigenKring = null;
 function openKaart() {
   const met = klanten.filter(k => k.lat != null && k.lon != null);
   openVenster($("kaartDlg"));
-  if (!met.length) { $("kaartMap").style.display = "none"; $("kaartLeeg").hidden = false; return; }
+  if (!met.length) {
+    $("kaartMap").style.display = "none";
+    $("kaartLeeg").hidden = false;
+    $("kaartLeeg").textContent = klanten.length
+      ? "Nog geen locaties bewaard. Tik bij een klant op \u201cLocatie opslaan\u201d."
+      : "Nog geen klanten.";
+    $("kaartLoc").hidden = true;
+    $("kaartAlle").hidden = true;
+    return;
+  }
+  $("kaartLoc").hidden = false;
+  $("kaartAlle").hidden = false;
   if (!window.L) { $("kaartMap").style.display = "none"; $("kaartLeeg").hidden = false; $("kaartLeeg").textContent = "De kaart kon niet geladen worden."; return; }
   $("kaartLeeg").hidden = true;
   $("kaartMap").style.display = "";
@@ -1248,7 +1259,6 @@ function toon() {
   const zoek = $("zoek").value.toLowerCase().replace(/\s+/g, " ").trim();
   $("wis").hidden = !zoek;
   $("testWis").hidden = testAantal() === 0;
-  $("kaartKnop").hidden = !klanten.some(k => k.lat != null && k.lon != null);
   toonBestandWaarschuwing();
   // Zoek op alle velden. Hoofdletters, accenten en de volgorde van de woorden maken niet uit.
   const woorden = normTekst(zoek).split(" ").filter(Boolean);
