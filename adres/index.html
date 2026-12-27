@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Astyle adressen">
 <meta name="theme-color" content="#d70015">
-<link rel="manifest" href="manifest.webmanifest?v=2">
+<link rel="manifest" href="manifest.webmanifest?v=3">
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <title>Astyle adressen</title>
@@ -19,10 +19,10 @@
     --r: 16px; --r-sm: 12px;
     --shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 18px rgba(15,23,42,.06);
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0e1620; --card: #17222f; --line: #2b3a4c; --text: #e8eef5; --muted: #93a4b8; --green: #5fd09a; --danger: #ff5c5c;
+  
+  html[data-thema="donker"] { --bg: #0e1620; --card: #17222f; --line: #2b3a4c; --text: #e8eef5; --muted: #93a4b8; --green: #5fd09a; --danger: #ff5c5c;
       --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 22px rgba(0,0,0,.28); }
-  }
+
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; font-size: 16px; -webkit-font-smoothing: antialiased; }
@@ -34,6 +34,8 @@
   header h1 { margin: 0; font-size: 22px; letter-spacing: .2px; }
   .versie { flex: none; align-self: flex-start; margin-top: 3px; padding: 2px 7px; border-radius: 999px;
     font-size: 12px; font-weight: 600; color: rgba(255,255,255,.85); background: rgba(255,255,255,.16); }
+  .kopknop.kopicoon { width: 38px; padding: 0; font-size: 17px; line-height: 1; }
+  .kopknop + .kopknop { margin-left: 0; }
   .kopknop { margin-left: auto; min-height: 34px; padding: 6px 12px; font-size: 14px; font-weight: 600;
     background: rgba(255,255,255,.16); color: #fff; border-color: rgba(255,255,255,.4); flex: none; }
   main { max-width: 560px; margin: 0 auto; padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 110px); }
@@ -41,12 +43,16 @@
     border-radius: var(--r-sm); padding: 10px 14px; min-height: 44px; transition: transform .12s ease; }
   button:active { transform: scale(.95) translateY(1px); }
   button.primary { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
-  @media (prefers-color-scheme: dark) { button.primary { background: #2c5a94; border-color: #2c5a94; } }
+  
+  html[data-thema="donker"] button.primary { background: #2c5a94; border-color: #2c5a94; }
+
   button.danger { color: var(--danger); }
   input, textarea { width: 100%; font: inherit; font-size: 17px; border: 1px solid var(--line); border-radius: 10px;
     padding: 10px 12px; background: var(--bg); color: var(--text); }
   input:focus, textarea:focus { outline: 2px solid var(--navy); outline-offset: 0; }
-  @media (prefers-color-scheme: dark) { input:focus, textarea:focus { outline-color: #7fb0ea; } }
+  
+  html[data-thema="donker"] input:focus, html[data-thema="donker"] textarea:focus { outline-color: #7fb0ea; }
+
   textarea { min-height: 72px; resize: vertical; }
   .search { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 12; display: flex; gap: 8px; align-items: center;
     background: var(--bg); padding: 8px 0 10px; margin: -8px 0 12px; }
@@ -69,13 +75,17 @@
   button.mini { min-height: 30px; padding: 4px 12px; font-size: 13px; }
   .klant .lnk { color: var(--navy); text-decoration: none; }
   .klant .note .lnk { text-decoration: underline; }
-  @media (prefers-color-scheme: dark) { .klant .lnk { color: #bcd8ff; } }
+  
+  html[data-thema="donker"] .klant .lnk { color: #bcd8ff; }
+
   .klantkop { display: flex; align-items: center; gap: 8px; padding-right: 10px; }
   .klantkop .naamknop { flex: 1 1 auto; min-width: 0; }
   a.belknop { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 6px 16px;
     border: 1px solid var(--navy); border-radius: 10px; color: var(--navy); font-size: 15px; font-weight: 600; text-decoration: none; }
   a.belknop:active { transform: scale(.95); }
-  @media (prefers-color-scheme: dark) { a.belknop { color: #bcd8ff; border-color: #7fb0ea; } }
+  
+  html[data-thema="donker"] a.belknop { color: #bcd8ff; border-color: #7fb0ea; }
+
   .klant button.adr2 { display: inline-flex; align-items: baseline; gap: 6px; text-align: left; background: none; border: 0;
     padding: 0; min-height: 0; margin: 2px 0 0; font-size: 17px; line-height: 1.35; color: var(--text); border-radius: 6px; }
   .klant button.adr2 .kopieer-ic { color: var(--muted); font-size: 15px; }
@@ -92,7 +102,9 @@
   .az button.uit { opacity: .35; color: var(--text); font-weight: 400; }
   .klant { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 12px); }
   .klant.flash { outline: 3px solid var(--navy); outline-offset: 2px; }
-  @media (prefers-color-scheme: dark) { .klant.flash { outline-color: #7fb0ea; } }
+  
+  html[data-thema="donker"] .klant.flash { outline-color: #7fb0ea; }
+
   .klant { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 0;
     margin-bottom: 8px; box-shadow: var(--shadow); }
   .naamknop { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px;
@@ -130,7 +142,9 @@
   .klant .fotos button { width: 68px; height: 68px; min-height: 0; padding: 0; flex: none; border-radius: 10px; overflow: hidden; }
   .klant .fotos img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .waarschuwing { background: #fff4d6; color: #6b4e00; border: 1px solid #efc75e; border-radius: 10px; padding: 9px 12px; margin: 0 0 12px; font-size: 14px; line-height: 1.4; }
-  @media (prefers-color-scheme: dark) { .waarschuwing { background: #3a2f12; color: #ffe08a; border-color: #7a6320; } }
+  
+  html[data-thema="donker"] .waarschuwing { background: #3a2f12; color: #ffe08a; border-color: #7a6320; }
+
   #fotoGroot { width: 100%; max-height: 65vh; object-fit: contain; border-radius: 12px; background: #000; display: block; margin-top: 8px; }
   .fotokader { position: relative; touch-action: pan-y; }
   .fotopijl { position: absolute; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; min-height: 0; padding: 0;
@@ -141,7 +155,9 @@
   .fotopijl.rechts { right: 8px; }
   #fotoGroot.zoom { transform: scale(2.5); cursor: zoom-out; }
   .fotokader.zoom { overflow: hidden; }
-  @media (prefers-color-scheme: dark) { .klant .btns button.kaart { color: #bcd8ff; border-color: #7fb0ea; } }
+  
+  html[data-thema="donker"] .klant .btns button.kaart { color: #bcd8ff; border-color: #7fb0ea; }
+
   .leeg { background: var(--card); border: 1px dashed var(--line); border-radius: var(--r); padding: 22px 16px;
     color: var(--muted); text-align: center; font-size: 14px; line-height: 1.45; }
   .leeg b { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
@@ -166,10 +182,17 @@
   dialog .acts button { flex: 1 1 auto; }
   #dlg form .acts { position: sticky; bottom: -18px; z-index: 3; background: var(--card); padding: 10px 0 6px; margin-top: 12px;
     border-top: 1px solid var(--line); }
+  .hint { color: var(--danger); font-size: 13px; margin: 4px 0 0; }
+  .hint[hidden] { display: none; }
+  .themaKies { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .themaKies button.aan { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
+  html[data-thema="donker"] .themaKies button.aan { background: #2c5a94; border-color: #2c5a94; }
   .wieKies { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .wieKies button { min-height: 32px; padding: 4px 11px; font-size: 13px; border-radius: 999px; }
   .wieKies button.aan { background: var(--navy); color: #fff; border-color: var(--navy); }
-  @media (prefers-color-scheme: dark) { .wieKies button.aan { background: #2c5a94; border-color: #2c5a94; } }
+  
+  html[data-thema="donker"] .wieKies button.aan { background: #2c5a94; border-color: #2c5a94; }
+
   .klant .fotos .fotodag { display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .klant .fotos .fotodag span { font-size: 11px; color: var(--muted); line-height: 1; }
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); transform: translate(-50%, 16px);
@@ -182,7 +205,9 @@
   .backupknoppen { display: flex; gap: 8px; }
   .backupknoppen button { flex: 1 1 0; min-width: 0; font-weight: 600; }
   .backupknop.open { background: var(--navy); color: #fff; border-color: var(--navy); }
-  @media (prefers-color-scheme: dark) { .backupknop.open { background: #2c5a94; border-color: #2c5a94; } }
+  
+  html[data-thema="donker"] .backupknop.open { background: #2c5a94; border-color: #2c5a94; }
+
   .backuppaneel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s cubic-bezier(.22,.8,.28,1); }
   .backuppaneel.open { grid-template-rows: 1fr; }
   .backuppaneel > .backupbinnen { overflow: hidden; min-height: 0; }
@@ -202,6 +227,7 @@
   <img src="icon-192.png?v=2" alt="" class="logo">
   <h1>Astyle adressen</h1>
   <span class="versie" id="versie" title="Versie van de app"></span>
+  <button type="button" id="themaKnop" class="kopknop kopicoon" aria-label="Weergave" title="Weergave">&#9680;</button>
   <button type="button" id="backupKnop" class="kopknop">Back-up</button>
 </header>
 <button type="button" id="nieuwVersie" class="updbalk" hidden>Nieuwe versie staat klaar. Tik om te herladen.</button>
@@ -270,6 +296,16 @@
   </section>
   <div class="acts"><button type="button" id="backupSluit">Sluiten</button></div>
 </dialog>
+<dialog id="themaDlg">
+  <h2>Weergave</h2>
+  <p style="margin:0;color:var(--muted);font-size:14px">Kies hoe de app eruitziet.</p>
+  <div class="themaKies" role="group" aria-label="Weergave">
+    <button type="button" data-thema="licht">Licht</button>
+    <button type="button" data-thema="donker">Donker</button>
+    <button type="button" data-thema="auto">Volgens toestel</button>
+  </div>
+  <div class="acts"><button type="button" id="themaSluit">Sluiten</button></div>
+</dialog>
 <button class="fab primary" id="nieuw">+ Klant toevoegen</button>
 <button type="button" class="naarboven" id="naarBoven" aria-label="Terug naar boven" hidden>&uarr;</button>
 
@@ -278,6 +314,7 @@
     <h2 id="dTitel">Klant toevoegen</h2>
     <label for="f-naam">Naam</label>
     <input id="f-naam" autocomplete="off" autocapitalize="words" required>
+    <p class="hint" id="naamHint" hidden></p>
     <label for="f-bedrijf">Bedrijf (optioneel)</label>
     <input id="f-bedrijf" autocomplete="off" autocapitalize="words">
     <p class="formkop">Adres</p>
@@ -286,7 +323,7 @@
     <div class="row">
       <div>
         <label for="f-postcode">Postcode</label>
-        <input id="f-postcode" autocomplete="off" autocapitalize="characters">
+        <input id="f-postcode" autocomplete="off" autocapitalize="characters" inputmode="numeric">
       </div>
       <div>
         <label for="f-gemeente">Gemeente</label>
@@ -313,17 +350,17 @@
     <div class="row">
       <div>
         <label for="f-poort">Poortcode</label>
-        <input id="f-poort" autocomplete="off" autocapitalize="characters">
+        <input id="f-poort" autocomplete="off" autocapitalize="characters" inputmode="numeric">
       </div>
       <div>
         <label for="f-alarm">Alarmcode</label>
-        <input id="f-alarm" autocomplete="off" autocapitalize="characters">
+        <input id="f-alarm" autocomplete="off" autocapitalize="characters" inputmode="numeric">
       </div>
     </div>
     <div class="row">
       <div>
         <label for="f-sleutelnr">Sleutelnummer</label>
-        <input id="f-sleutelnr" autocomplete="off" autocapitalize="characters">
+        <input id="f-sleutelnr" autocomplete="off" autocapitalize="characters" inputmode="numeric">
       </div>
       <div>
         <label for="f-sleutel">Sleutel ligt bij</label>
@@ -403,7 +440,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "34";
+const APP_VERSIE = "35";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -411,6 +448,20 @@ let bewerkId = null;
 
 function $(id) { return document.getElementById(id); }
 $("versie").textContent = "v" + APP_VERSIE;
+const THEMA_KEY = "astyle-adressen.thema.v1";
+function leesThema() {
+  try { const t = localStorage.getItem(THEMA_KEY); return t === "licht" || t === "donker" ? t : "auto"; }
+  catch (e) { return "auto"; }
+}
+function themaPas() {
+  const t = leesThema();
+  const donker = t === "donker" || (t === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.setAttribute("data-thema", donker ? "donker" : "licht");
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute("content", donker ? "#0e1620" : "#d70015");
+  Array.from(document.querySelectorAll("#themaDlg [data-thema]")).forEach(b => b.classList.toggle("aan", b.dataset.thema === t));
+}
+themaPas();
 function schoon(s, max) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, max || 200); }
 const KLEINWOORD = /^(van|de|der|den|ter|ten|te|la|le|du|di|da|dos|das|von|'t|'s|in|op|aan|bij|uit|over)$/i;
 function hoofdletters(s) {
@@ -1545,7 +1596,8 @@ function vulDetail(k, wrap) {
   v.className = "danger";
   v.textContent = "Verwijder";
   v.addEventListener("click", () => {
-    if (!confirm("Klant \"" + k.naam + "\" verwijderen?")) return;
+    const nFotos = (fotos.get(k.id) || []).length;
+    if (!confirm("Klant \"" + k.naam + "\"" + (nFotos ? " en " + nFotos + (nFotos === 1 ? " foto" : " foto's") : "") + " verwijderen?")) return;
     const plek = klanten.findIndex(x => x.id === k.id);
     klanten = klanten.filter(x => x.id !== k.id);
     wisFotosVan(k.id);
@@ -1737,6 +1789,14 @@ function openForm(k) {
   $("f-taal").value = k ? (k.taal || "") : "";
   $("f-taal").dispatchEvent(new Event("input"));
   $("f-notitie").value = k ? k.notitie : "";
+  const klad = leesKlad();
+  if (klad && (klad.id || null) === (bewerkId || null) && klad.velden.some(v => String(v).trim())
+      && JSON.stringify(klad.velden) !== JSON.stringify(formVelden())
+      && confirm("Je begon eerder met invullen. Verder invullen?")) {
+    FORM_IDS.forEach((id, i) => { const el = $(id); if (el) el.value = klad.velden[i] || ""; });
+    ["f-tellabel", "f-tel2label", "f-tel3label", "f-taal"].forEach(id => $(id).dispatchEvent(new Event("input")));
+  }
+  naamHint();
   $("fout").textContent = "";
   $("locWis").hidden = !(k && k.lat != null && k.lon != null);
   formBegin = JSON.stringify(formVelden());
@@ -1744,12 +1804,41 @@ function openForm(k) {
   $("f-naam").focus();
 }
 let formBegin = "";
-function formVelden() {
-  return ["f-naam", "f-bedrijf", "f-adres", "f-postcode", "f-gemeente", "f-urbanisatie", "f-blok", "f-verdieping", "f-appartement",
-    "f-poort", "f-alarm", "f-sleutelnr", "f-sleutel", "f-tel", "f-tellabel", "f-tel2", "f-tel2label", "f-tel3", "f-tel3label", "f-mail", "f-taal", "f-notitie"].map(id => $(id).value);
+const FORM_IDS = ["f-naam", "f-bedrijf", "f-adres", "f-postcode", "f-gemeente", "f-urbanisatie", "f-blok", "f-verdieping", "f-appartement",
+  "f-poort", "f-alarm", "f-sleutelnr", "f-sleutel", "f-tel", "f-tellabel", "f-tel2", "f-tel2label", "f-tel3", "f-tel3label", "f-mail", "f-taal", "f-notitie"];
+function formVelden() { return FORM_IDS.map(id => $(id).value); }
+function naamHint() {
+  const h = $("naamHint");
+  if (!h) return;
+  const n = normTekst($("f-naam").value);
+  const dubbel = n.length >= 2 ? klanten.find(k => k.id !== bewerkId && normTekst(k.naam) === n) : null;
+  h.hidden = !dubbel;
+  h.textContent = dubbel ? "Let op: er bestaat al een klant \"" + dubbel.naam + "\"." : "";
 }
+const KLAD_KEY = "astyle-adressen.klad.v1";
+let kladTimer = null;
+function leesKlad() {
+  try { const j = JSON.parse(localStorage.getItem(KLAD_KEY) || "null"); return j && Array.isArray(j.velden) ? j : null; }
+  catch (e) { return null; }
+}
+function wisKlad() {
+  clearTimeout(kladTimer);
+  try { localStorage.removeItem(KLAD_KEY); } catch (e) {}
+}
+function kladBewaar() {
+  if (!$("dlg").open) return;
+  clearTimeout(kladTimer);
+  kladTimer = setTimeout(() => {
+    if (!$("dlg").open) return;
+    const velden = formVelden();
+    if (!velden.some(v => String(v).trim())) { try { localStorage.removeItem(KLAD_KEY); } catch (e) {} return; }
+    try { localStorage.setItem(KLAD_KEY, JSON.stringify({ id: bewerkId || null, velden: velden, t: Date.now() })); } catch (e) {}
+  }, 400);
+}
+$("form").addEventListener("input", () => { kladBewaar(); naamHint(); });
 function sluitForm() {
   if (JSON.stringify(formVelden()) !== formBegin && !confirm("Je hebt iets ingevuld en niet bewaard. Toch sluiten?")) return;
+  wisKlad();
   $("dlg").close();
 }
 window.addEventListener("beforeunload", ev => {
@@ -1834,6 +1923,7 @@ $("form").addEventListener("submit", async ev => {
     klanten.push(Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), lat: null, lon: null, koffie: false, drinkgeld: false }, data));
   }
   bewaar();
+  wisKlad();
   $("dlg").close();
   toon();
   toast(bewerkId ? "Klant bewaard." : "Klant toegevoegd.");
@@ -2220,6 +2310,24 @@ toonCloudInfo();
 cloudHaal(true);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { cloudHaal(true); cloudUpload(false); } });
 window.addEventListener("online", () => { cloudHaal(true); cloudUpload(false); });
+$("themaKnop").addEventListener("click", () => { themaPas(); openVenster($("themaDlg")); });
+$("themaSluit").addEventListener("click", () => $("themaDlg").close());
+document.querySelectorAll("#themaDlg [data-thema]").forEach(b => b.addEventListener("click", () => {
+  try {
+    if (b.dataset.thema === "auto") localStorage.removeItem(THEMA_KEY);
+    else localStorage.setItem(THEMA_KEY, b.dataset.thema);
+  } catch (e) {}
+  themaPas();
+}));
+if (window.matchMedia) { try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themaPas); } catch (e) {} }
+try {
+  const actie = new URLSearchParams(location.search).get("actie");
+  if (actie === "nieuw" || actie === "kaart") {
+    history.replaceState(null, "", location.pathname);
+    if (actie === "nieuw") openForm(null);
+    else openKaart();
+  }
+} catch (e) {}
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     let wachtende = null, herlaad = false;

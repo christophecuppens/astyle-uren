@@ -1,7 +1,7 @@
-const CACHE = "astyle-adressen-v34";
+const CACHE = "astyle-adressen-v35";
 const TEGEL_CACHE = "astyle-tegels-v1";
 const TEGEL_MAX = 500;
-const FILES = ["./", "./index.html", "./manifest.webmanifest?v=2", "./icon-180.png?v=2", "./icon-192.png?v=2", "./icon-512.png?v=2", "./vendor/leaflet.js", "./vendor/leaflet.css"];
+const FILES = ["./", "./index.html", "./manifest.webmanifest?v=3", "./icon-180.png?v=2", "./icon-192.png?v=2", "./icon-512.png?v=2", "./vendor/leaflet.js", "./vendor/leaflet.css"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE)
     .then(c => c.addAll(FILES.map(u => new Request(u, { cache: "reload" })))));
