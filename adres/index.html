@@ -80,8 +80,11 @@
   .letterkop { font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: .5px; margin: 14px 4px 6px; }
   .letterkop:first-child { margin-top: 2px; }
   .toprow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 10px; min-height: 30px; }
+  .toprow .knoppen { display: flex; gap: 6px; flex: none; }
   .count { font-size: 13px; color: var(--muted); margin: 0; }
   button.mini { min-height: 30px; padding: 4px 12px; font-size: 13px; }
+  .contactvinkje { margin-left: 6px; color: var(--green); font-size: 14px; font-weight: 700; }
+  .contactvink { color: var(--green); font-size: 14px; font-weight: 600; margin: 2px 0; }
   .klant .lnk { color: var(--navy); text-decoration: none; }
   .klant .note .lnk { text-decoration: underline; }
   
@@ -105,6 +108,15 @@
   .klant button.adr2:active { transform: none; }
   #kaartDlg .muted { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
   #kaartMap { height: 58vh; border-radius: 12px; border: 1px solid var(--line); margin-top: 10px; }
+  #kaartDlg[open].vol { inset: 0; width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; border-radius: 0;
+    padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px calc(env(safe-area-inset-bottom, 0px) + 14px); display: flex; flex-direction: column; }
+  #kaartDlg[open].vol #kaartMap { flex: 1 1 auto; height: auto; min-height: 0; }
+  #fotoAlleLijst { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-top: 10px; max-height: 58vh; overflow: auto; }
+  #fotoAlleLijst button { display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; min-height: 0; text-align: left; }
+  #fotoAlleLijst button:active { transform: none; }
+  #fotoAlleLijst img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; background: var(--bg); }
+  #fotoAlleLijst .naam { font-size: 13px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+  #fotoAlleLijst .dag { font-size: 12px; color: var(--muted); line-height: 1.1; }
   .leaflet-tooltip.kaartnaam { background: rgba(255,255,255,.86); border: 0; box-shadow: none; padding: 1px 4px; border-radius: 4px;
     font-size: 11px; font-weight: 600; line-height: 1.25; color: #14202e; white-space: nowrap; }
   .leaflet-tooltip.kaartnaam::before { display: none; }
@@ -249,6 +261,7 @@
 <main>
   <p class="waarschuwing" id="cloudWaarschuwing" role="status" hidden></p>
   <p class="waarschuwing" id="bestandWaarschuwing" role="status" hidden></p>
+  <p class="waarschuwing" id="offlineWaarschuwing" role="status" hidden></p>
   <div class="search">
     <input id="zoek" type="search" placeholder="Zoek op naam, adres of plaats" autocomplete="off" autocapitalize="words" enterkeyhint="search" aria-label="Klant zoeken">
     <button id="wis" aria-label="Zoeken wissen" hidden>&#10005;</button>
@@ -257,7 +270,10 @@
   <nav class="az" id="az" aria-label="Ga naar een letter" hidden></nav>
   <div class="toprow">
     <p class="count" id="count"></p>
-    <button type="button" id="kaartKnop" class="mini">Kaart</button>
+    <div class="knoppen">
+      <button type="button" id="fotosKnop" class="mini">Foto's</button>
+      <button type="button" id="kaartKnop" class="mini">Kaart</button>
+    </div>
   </div>
   <div id="list"></div>
 </main>
@@ -451,7 +467,13 @@
   <h2>Kaart van de klanten</h2>
   <div id="kaartMap"></div>
   <p class="muted" id="kaartLeeg" hidden>Nog geen locaties bewaard. Tik bij een klant op &ldquo;Locatie opslaan&rdquo;.</p>
-  <div class="acts"><button type="button" id="kaartLoc">Mijn locatie</button><button type="button" id="kaartAlle">Alle klanten</button><button type="button" id="kaartSluit">Sluiten</button></div>
+  <div class="acts"><button type="button" id="kaartGroot" aria-pressed="false">Groter</button><button type="button" id="kaartLoc">Mijn locatie</button><button type="button" id="kaartAlle">Alle klanten</button><button type="button" id="kaartSluit">Sluiten</button></div>
+</dialog>
+<dialog id="fotoAlleDlg">
+  <h2>Alle foto's</h2>
+  <p class="muted" id="fotoAlleLeeg" hidden style="margin:0;color:var(--muted);font-size:14px">Nog geen foto's.</p>
+  <div id="fotoAlleLijst"></div>
+  <div class="acts"><button type="button" id="fotoAlleSluit">Sluiten</button></div>
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -459,7 +481,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "39";
+const APP_VERSIE = "40";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -645,7 +667,7 @@ function laadWeken() {
     cloudWeken = Array.isArray(raw) ? raw.map(w => ({ t: Number(w && w.t) || 0, klanten: schoonLijst(w && w.klanten) })).filter(w => w.t > 0).slice(0, 4) : [];
   } catch (e) { cloudWeken = []; }
 }
-function bewaarWeken() { try { localStorage.setItem(WEKEN_KEY, JSON.stringify(cloudWeken)); } catch (e) {} }
+function bewaarWeken() { try { localStorage.setItem(WEKEN_KEY, JSON.stringify(cloudWeken)); } catch (e) { opslagVol(); } }
 function weekBijwerken() {
   const nu = Date.now();
   if (!cloudWeken.length || nu - cloudWeken[0].t >= WEEK_MS) {
@@ -661,7 +683,7 @@ function laadSync() {
     sync = { url: schoon(s.url, 300).replace(/\/+$/, ""), code: schoon(s.code, 60), laatst: Number(s.laatst) || 0, hash: String(s.hash || ""), oud: !!s.oud };
   } catch (e) { sync = { url: "", code: "", laatst: 0, hash: "", oud: false }; }
 }
-function bewaarSyncInstellingen() { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch (e) {} }
+function bewaarSyncInstellingen() { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch (e) { opslagVol(); } }
 function cloudActief() { return !!(sync.url && sync.code); }
 function cloudKlaar() { return !!(window.crypto && window.crypto.subtle && window.TextEncoder && window.TextDecoder && window.btoa && window.atob); }
 function b64Van(buf) { const a = new Uint8Array(buf); let s = ""; for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
@@ -872,11 +894,18 @@ function bewaarBackup() {
   if (lijst.length && JSON.stringify(lijst[0].klanten) === tekst) return;
   lijst.unshift({ t: Date.now(), klanten: JSON.parse(tekst) });
   while (lijst.length > KEEP_BACKUPS) lijst.pop();
-  try { localStorage.setItem(BACKUP_KEY, JSON.stringify(lijst)); } catch (e) {}
+  try { localStorage.setItem(BACKUP_KEY, JSON.stringify(lijst)); } catch (e) { opslagVol(); }
+}
+let opslagVolTimer = null;
+function opslagVol() {
+  // Een keer melden, niet bij elke tik. Anders wordt het te druk.
+  if (opslagVolTimer) return;
+  opslagVolTimer = setTimeout(() => { opslagVolTimer = null; }, 12000);
+  toast("Opslaan op dit toestel is niet gelukt. De opslag van de telefoon is vol.");
 }
 function bewaar() {
   try { localStorage.setItem(KEY, JSON.stringify(klanten)); }
-  catch (e) { toast("Opslaan is niet gelukt. De opslag van de telefoon is vol."); }
+  catch (e) { opslagVol(); }
   bewaarBackup();
   toonBackupInfo();
   cloudBewaar();
@@ -1216,12 +1245,14 @@ function bewaarContact(k) {
     return Promise.resolve(false);
   };
   deel().then(gelukt => {
-    if (gelukt) return;
+    if (gelukt) { onthoudContactIds([k.id]); toon(); return; }
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = naam;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
+    onthoudContactIds([k.id]);
+    toon();
     toast("Contactbestand bewaard. Open het om " + k.naam + " aan je Contacten toe te voegen.");
   });
 }
@@ -1237,7 +1268,7 @@ function onthoudContactIds(ids) {
   const bekend = leesContactIds();
   ids.forEach(id => bekend.add(id));
   const over = Array.from(bekend).filter(id => klanten.some(k => k.id === id));
-  try { localStorage.setItem(CONTACT_KEY, JSON.stringify(over)); } catch (e) {}
+  try { localStorage.setItem(CONTACT_KEY, JSON.stringify(over)); } catch (e) { opslagVol(); }
   toonContactKnoppen();
 }
 function toonContactKnoppen() {
@@ -1295,8 +1326,19 @@ function bewaarNieuweContacten() {
 }
 let kaart = null;
 let eigenStip = null, eigenKring = null;
+let kaartVol = false;
+function kaartGrootPas() {
+  const dlg = $("kaartDlg");
+  dlg.classList.toggle("vol", kaartVol);
+  const b = $("kaartGroot");
+  b.textContent = kaartVol ? "Kleiner" : "Groter";
+  b.setAttribute("aria-pressed", kaartVol ? "true" : "false");
+  if (kaart) setTimeout(() => { kaart.invalidateSize(); kaartPas(); }, 80);
+}
 function openKaart() {
   const met = klanten.filter(k => k.lat != null && k.lon != null);
+  kaartVol = false;
+  kaartGrootPas();
   openVenster($("kaartDlg"));
   if (!met.length) {
     $("kaartMap").style.display = "none";
@@ -1306,8 +1348,10 @@ function openKaart() {
       : "Nog geen klanten.";
     $("kaartLoc").hidden = true;
     $("kaartAlle").hidden = true;
+    $("kaartGroot").hidden = true;
     return;
   }
+  $("kaartGroot").hidden = !window.L;
   $("kaartLoc").hidden = false;
   $("kaartAlle").hidden = false;
   if (!window.L) { $("kaartMap").style.display = "none"; $("kaartLeeg").hidden = false; $("kaartLeeg").textContent = "De kaart kon niet geladen worden."; return; }
@@ -1381,8 +1425,50 @@ function toonEigenLocatie() {
     toast("Locatie ophalen is niet gelukt. Probeer het buiten of bij een raam.");
   }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
 }
+$("kaartGroot").addEventListener("click", () => { kaartVol = !kaartVol; kaartGrootPas(); });
+$("kaartDlg").addEventListener("close", () => { if (kaartVol) { kaartVol = false; kaartGrootPas(); } });
 $("kaartLoc").addEventListener("click", toonEigenLocatie);
 $("kaartAlle").addEventListener("click", kaartPas);
+function openAlleFotos() {
+  const lijst = [];
+  klanten.forEach(k => (fotos.get(k.id) || []).forEach(f => { if (f && f.data) lijst.push({ k: k, f: f }); }));
+  lijst.sort((a, b) => a.k.naam.localeCompare(b.k.naam, "nl", { sensitivity: "base" }) || (a.f.datum || 0) - (b.f.datum || 0));
+  const wrap = $("fotoAlleLijst");
+  wrap.textContent = "";
+  $("fotoAlleLeeg").hidden = lijst.length > 0;
+  lijst.forEach(x => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.title = "Foto van " + x.k.naam + " bekijken";
+    b.setAttribute("aria-label", "Foto van " + x.k.naam + " bekijken");
+    const im = document.createElement("img");
+    im.src = x.f.data; im.alt = "";
+    b.appendChild(im);
+    const n = document.createElement("span"); n.className = "naam"; n.textContent = x.k.naam;
+    b.appendChild(n);
+    const d = document.createElement("span"); d.className = "dag"; d.textContent = datumKort(x.f.datum);
+    b.appendChild(d);
+    b.addEventListener("click", () => {
+      const dlg = $("fotoAlleDlg");
+      const metHist = !!dlg._hist;
+      let klaar = false;
+      const open = () => {
+        if (klaar) return;
+        klaar = true;
+        window.removeEventListener("popstate", open);
+        setTimeout(() => openFoto(x.k.id, x.f.id), 20);
+      };
+      if (metHist) window.addEventListener("popstate", open);
+      dlg.close();
+      // Wacht tot de terugknop-geschiedenis klaar is, anders sluit de foto direct weer.
+      if (metHist) setTimeout(open, 250); else open();
+    });
+    wrap.appendChild(b);
+  });
+  openVenster($("fotoAlleDlg"));
+}
+$("fotosKnop").addEventListener("click", openAlleFotos);
+$("fotoAlleSluit").addEventListener("click", () => $("fotoAlleDlg").close());
 function letterVan(naam) {
   const m = String(naam || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().match(/[A-Z]/);
   return m ? m[0] : "";
@@ -1464,6 +1550,7 @@ function toon() {
     detailBijwerken();
     return;
   }
+  const bekendContact = leesContactIds();
   let vorigeLetter = null;
   lijst.forEach(k => {
     const L = letterVan(k.naam);
@@ -1485,6 +1572,14 @@ function toon() {
     knop.setAttribute("aria-expanded", detailId === k.id ? "true" : "false");
     const naam = document.createElement("span");
     naam.textContent = k.naam;
+    if (bekendContact.has(k.id)) {
+      const vk = document.createElement("span");
+      vk.className = "contactvinkje";
+      vk.textContent = "\u2713";
+      vk.title = "Staat al in je contacten";
+      vk.setAttribute("aria-label", "Staat al in je contacten");
+      naam.appendChild(vk);
+    }
     const pijl = document.createElement("span");
     pijl.className = "pijl";
     pijl.setAttribute("aria-hidden", "true");
@@ -1591,6 +1686,7 @@ function vulDetail(k, wrap) {
   const h = document.createElement("h2");
   h.textContent = k.naam;
   card.appendChild(h);
+  if (leesContactIds().has(k.id)) { const p = document.createElement("p"); p.className = "contactvink"; p.textContent = "\u2713 Staat al in je contacten"; card.appendChild(p); }
   if (k.bedrijf) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Bedrijf: " + k.bedrijf; card.appendChild(p); }
   if (k.taal) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Taal: " + k.taal; card.appendChild(p); }
   const adr = volAdres(k);
@@ -1960,7 +2056,7 @@ function kladBewaar() {
     if (!$("dlg").open) return;
     const velden = formVelden();
     if (!velden.some(v => String(v).trim())) { try { localStorage.removeItem(KLAD_KEY); } catch (e) {} return; }
-    try { localStorage.setItem(KLAD_KEY, JSON.stringify({ id: bewerkId || null, velden: velden, t: Date.now() })); } catch (e) {}
+    try { localStorage.setItem(KLAD_KEY, JSON.stringify({ id: bewerkId || null, velden: velden, t: Date.now() })); } catch (e) { opslagVol(); }
   }, 400);
 }
 function notitieTeller() {
@@ -2081,7 +2177,7 @@ function onthoudZoek(term) {
   const t = String(term || "").trim();
   if (normTekst(t).length < 2) return;
   const nieuw = [t, ...leesZoekHist().filter(x => normTekst(x) !== normTekst(t))].slice(0, 5);
-  try { localStorage.setItem(ZOEK_KEY, JSON.stringify(nieuw)); } catch (e) {}
+  try { localStorage.setItem(ZOEK_KEY, JSON.stringify(nieuw)); } catch (e) { opslagVol(); }
   toonZoekHist();
 }
 function toonZoekHist() {
@@ -2441,7 +2537,18 @@ function toonNaarBoven() { naarBoven.hidden = window.scrollY < 500; }
 window.addEventListener("scroll", toonNaarBoven, { passive: true });
 naarBoven.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 toonNaarBoven();
+function toonOffline() {
+  const w = $("offlineWaarschuwing");
+  const uit = navigator.onLine === false;
+  w.hidden = !uit;
+  if (uit) w.textContent = cloudActief()
+    ? "Geen internet. Wijzigingen blijven op dit toestel en gaan later naar de cloud."
+    : "Geen internet. Wijzigingen blijven op dit toestel.";
+}
+window.addEventListener("online", toonOffline);
+window.addEventListener("offline", toonOffline);
 laadSync();
+toonOffline();
 laadWeken();
 klanten = laad();
 toon();
@@ -2451,7 +2558,7 @@ toonBackupInfo();
 toonCloudInfo();
 cloudHaal(true);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { cloudHaal(true); cloudUpload(false); } });
-window.addEventListener("online", () => { cloudHaal(true); cloudUpload(false); });
+window.addEventListener("online", () => { toonOffline(); cloudHaal(true); cloudUpload(false); });
 $("themaKnop").addEventListener("click", () => { themaPas(); openVenster($("themaDlg")); });
 $("themaSluit").addEventListener("click", () => $("themaDlg").close());
 document.querySelectorAll("#themaDlg [data-thema]").forEach(b => b.addEventListener("click", () => {
