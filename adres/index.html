@@ -102,6 +102,10 @@
   .klant .toegang { margin: 6px 0 2px; padding: 7px 10px; border-radius: 10px; background: var(--bg); border: 1px dashed var(--line); }
   .klant .toegang p { margin: 1px 0; font-size: 15px; }
   .klant .toegang b { font-weight: 600; }
+  .klant .vinkjes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .klant .vinkjes label { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 5px 12px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--bg); font-size: 15px; cursor: pointer; }
+  .klant .vinkjes input { width: 20px; height: 20px; margin: 0; padding: 0; accent-color: var(--green); flex: none; }
   dialog .formkop { font-size: 13px; font-weight: 700; color: var(--muted); margin: 16px 0 0; }
   .klant .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .klant .btns button { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 6px 6px; font-size: 15px; white-space: nowrap; }
@@ -329,7 +333,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "26";
+const APP_VERSIE = "27";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -349,6 +353,7 @@ function schoonKlant(k) {
     verdieping: schoon(k.verdieping, 40), appartement: schoon(k.appartement, 40),
     tel: schoon(k.tel, 40), tel2: schoon(k.tel2, 40), mail: schoon(k.mail, 120),
     poort: schoon(k.poort, 40), alarm: schoon(k.alarm, 40), sleutelnr: schoon(k.sleutelnr, 40), sleutel: schoon(k.sleutel, 120),
+    koffie: k.koffie === true, drinkgeld: k.drinkgeld === true,
     notitie: String(k.notitie || "").trim().slice(0, 1000),
     lat: Number.isFinite(Number(k.lat)) && k.lat !== "" && k.lat != null ? Number(k.lat) : null,
     lon: Number.isFinite(Number(k.lon)) && k.lon !== "" && k.lon != null ? Number(k.lon) : null,
@@ -1135,6 +1140,24 @@ function vulDetail(k, wrap) {
     });
     card.appendChild(box);
   }
+  const vinkjes = document.createElement("div");
+  vinkjes.className = "vinkjes";
+  [["koffie", "Koffie"], ["drinkgeld", "Drinkgeld"]].forEach(([veld, label]) => {
+    const lab = document.createElement("label");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = !!k[veld];
+    cb.addEventListener("change", () => {
+      const k2 = klanten.find(x => x.id === k.id);
+      if (!k2) return;
+      k2[veld] = cb.checked;
+      bewaar();
+    });
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode(label));
+    vinkjes.appendChild(lab);
+  });
+  card.appendChild(vinkjes);
   if (k.lat != null && k.lon != null) { const p = document.createElement("p"); p.className = "loc"; p.textContent = "Locatie bewaard" + (k.acc != null ? " (\u00b1 " + Math.max(1, Math.round(k.acc)) + " m)" : ""); card.appendChild(p); }
   if (k.tel) {
     const p = document.createElement("p"); p.className = "muted";
@@ -1401,7 +1424,7 @@ $("form").addEventListener("submit", async ev => {
     const k = klanten.find(x => x.id === bewerkId);
     if (k) Object.assign(k, data);
   } else {
-    klanten.push(Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), lat: null, lon: null }, data));
+    klanten.push(Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), lat: null, lon: null, koffie: false, drinkgeld: false }, data));
   }
   bewaar();
   $("dlg").close();
