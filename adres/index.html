@@ -127,6 +127,8 @@
   .az button.uit { opacity: .35; color: var(--text); font-weight: 400; }
   .klant { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 12px); }
   .klant.flash { outline: 3px solid var(--navy); outline-offset: 2px; }
+  .klant.gekozen { outline: 2px solid var(--navy); outline-offset: 2px; }
+  html[data-thema="donker"] .klant.gekozen { outline-color: #7fb0ea; }
   
   html[data-thema="donker"] .klant.flash { outline-color: #7fb0ea; }
 
@@ -389,6 +391,7 @@
     <button type="button" id="afdrukLijstKies" data-afdruk="lijst">De lijst</button>
   </div>
   <label class="afdrukvink" id="afdrukFotosLabel" for="afdrukFotos"><input type="checkbox" id="afdrukFotos"> Foto's meenemen</label>
+  <label class="afdrukvink" id="afdrukCodesLabel" for="afdrukCodes"><input type="checkbox" id="afdrukCodes"> Zonder codes (poort, alarm, sleutelnummer)</label>
   <div class="acts"><button type="button" id="afdrukAnnuleer">Annuleer</button><button type="button" id="afdrukStart" class="primary">Afdrukken</button></div>
 </dialog>
 <button class="fab primary" id="nieuw">+ Klant toevoegen</button>
@@ -533,7 +536,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "52";
+const APP_VERSIE = "53";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -570,13 +573,34 @@ function hoofdletters(s) {
   }).join(" ");
 }
 function netNr(s) {
-  // Belgisch nummer netjes tonen: 0470 12 34 56 of +32 470 12 34 56.
+  // Belgisch of Spaans nummer netjes tonen: 0470 12 34 56, +32 470 12 34 56 of +34 697 83 39 32.
   const d = String(s || "").replace(/[^0-9+]/g, "");
   let m = d.match(/^(?:\+|00)32(\d{9})$/);
   if (m) { const n = m[1]; return "+32 " + n.slice(0, 3) + " " + n.slice(3, 5) + " " + n.slice(5, 7) + " " + n.slice(7); }
+  m = d.match(/^(?:\+|00)34(\d{9})$/);
+  if (m) { const n = m[1]; return "+34 " + n.slice(0, 3) + " " + n.slice(3, 5) + " " + n.slice(5, 7) + " " + n.slice(7); }
   m = d.match(/^0(\d{9})$/);
   if (m) { const n = m[1]; return "0" + n.slice(0, 3) + " " + n.slice(3, 5) + " " + n.slice(5, 7) + " " + n.slice(7); }
   return String(s || "").trim();
+}
+function telNet(s, k) {
+  // Maakt van een nummer een nummer met landcode: +34697833932 of +32470123456. De landcode komt uit de postcode.
+  const ruw = schoon(s, 40);
+  const plus = ruw.replace(/[^0-9+]/g, "");
+  const cijfers = plus.replace(/[^0-9]/g, "");
+  if (!cijfers) return ruw;
+  let d;
+  if (plus.indexOf("+") === 0) d = cijfers;
+  else if (cijfers.indexOf("00") === 0) d = cijfers.slice(2);
+  else {
+    const land = landVan(k);
+    let code = land === "Spanje" ? "34" : "32";
+    if (!land && /^[67]\d{8}$/.test(cijfers)) code = "34";
+    if (cijfers.indexOf("0") === 0) d = code + cijfers.slice(1);
+    else if (cijfers.length <= 9) d = code + cijfers;
+    else d = cijfers;
+  }
+  return d.length >= 10 ? "+" + d : ruw;
 }
 function nrGek(s) {
   if (!s) return false;
@@ -1709,6 +1733,8 @@ function toon() {
     wrap.appendChild(card);
   });
   toonLetters(lijst, wrap);
+  if (lijstKeuze && !kaartVan(lijstKeuze)) lijstKeuze = null;
+  zetLijstKeuze(lijstKeuze);
   detailBijwerken();
 }
 let detailId = null;
@@ -1742,6 +1768,7 @@ function openDetail(id, altijdOpen) {
   const card = k ? kaartVan(id) : null;
   if (!card) return;
   detailId = id;
+  zetLijstKeuze(id);
   vulOpen(card, k, false);
   const knop = card.querySelector(".naamknop");
   if (knop) knop.setAttribute("aria-expanded", "true");
@@ -1784,6 +1811,36 @@ function sluitDetail() {
 }
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && detailId != null && !document.querySelector("dialog[open]")) sluitDetail();
+});
+let lijstKeuze = null;
+function lijstKaarten() { return Array.from($("list").querySelectorAll(".klant")); }
+function zetLijstKeuze(id) {
+  lijstKeuze = id || null;
+  lijstKaarten().forEach(c => c.classList.toggle("gekozen", c.dataset.id === lijstKeuze));
+}
+document.addEventListener("keydown", e => {
+  // Pijltje omlaag en omhoog kiezen een klant in de lijst. Enter opent hem.
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (document.querySelector("dialog[open]")) return;
+  const a = document.activeElement;
+  const inVeld = !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable);
+  if (inVeld && a.id !== "zoek") return;
+  const kaarten = lijstKaarten();
+  if (!kaarten.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    let i = kaarten.findIndex(c => c.dataset.id === lijstKeuze);
+    if (e.key === "ArrowDown") i = i < 0 ? 0 : Math.min(kaarten.length - 1, i + 1);
+    else i = i < 0 ? kaarten.length - 1 : Math.max(0, i - 1);
+    const c = kaarten[i];
+    zetLijstKeuze(c.dataset.id);
+    c.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  } else if (e.key === "Enter" && !inVeld && !/^(BUTTON|A)$/.test(a ? a.tagName : "")) {
+    if (lijstKeuze && kaarten.some(c => c.dataset.id === lijstKeuze)) {
+      e.preventDefault();
+      openKlant(lijstKeuze);
+    }
+  }
 });
 function vulDetail(k, wrap) {
   wrap.textContent = "";
@@ -2033,10 +2090,11 @@ function openAfdruk(klantId, voorkeur) {
   $("afdrukLijstKies").textContent = "De lijst (" + n + (n === 1 ? " klant" : " klanten") + ")";
   $("afdrukLijstKies").disabled = n === 0;
   $("afdrukFotos").checked = false;
+  $("afdrukCodes").checked = false;
   afdrukKies(voorkeur === "klant" && k ? "klant" : "lijst");
   openVenster($("afdrukDlg"));
 }
-function afdrukKlantHtml(k, metFotos) {
+function afdrukKlantHtml(k, metFotos, zonderCodes) {
   const rijen = paren => paren.filter(x => x[1])
     .map(x => "<dt>" + escHtml(x[0]) + "</dt><dd>" + escHtml(x[1]) + "</dd>").join("");
   const contact = rijen([
@@ -2045,7 +2103,9 @@ function afdrukKlantHtml(k, metFotos) {
     ["Telefoon 3", k.tel3 && ((k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3))],
     ["E-mail", k.mail], ["Taal", k.taal]
   ]);
-  const toegang = rijen([["Poortcode", k.poort], ["Alarmcode", k.alarm], ["Sleutelnummer", k.sleutelnr], ["Sleutel ligt bij", k.sleutel]]);
+  // "Zonder codes" laat poortcode, alarmcode en sleutelnummer weg.
+  const toegang = rijen([["Poortcode", !zonderCodes && k.poort], ["Alarmcode", !zonderCodes && k.alarm],
+    ["Sleutelnummer", !zonderCodes && k.sleutelnr], ["Sleutel ligt bij", k.sleutel]]);
   const adres = [k.adres, [k.postcode, k.gemeente].filter(Boolean).join(" "), laagAdres(k)].filter(Boolean).map(escHtml).join("<br>");
   const extra = [k.koffie && "Koffie", k.drinkgeld && "Drinkgeld"].filter(Boolean).join(", ");
   let h = '<div class="ak-merk">Astyle adressen</div><h1>' + escHtml(k.naam) + "</h1>";
@@ -2063,7 +2123,7 @@ function afdrukKlantHtml(k, metFotos) {
   h += '<p class="ak-voet">Afgedrukt op ' + afdrukDatum() + "</p>";
   return h;
 }
-function afdrukLijstHtml(lijst, zoek) {
+function afdrukLijstHtml(lijst, zoek, zonderCodes) {
   const zoekNet = String(zoek || "").trim();
   let h = '<div class="ak-merk">Astyle adressen</div><h1>Klantenlijst</h1><p class="ak-sub">' +
     lijst.length + (lijst.length === 1 ? " klant" : " klanten") +
@@ -2079,7 +2139,8 @@ function afdrukLijstHtml(lijst, zoek) {
       rijen.push("<dt>" + escHtml(label) + "</dt><dd" + (klasse ? ' class="' + klasse + '"' : "") + ">" + tekst + "</dd>");
     };
     rij("Adres", [k.adres, [k.postcode, k.gemeente].filter(Boolean).join(" "), laagAdres(k)].map(escHtml));
-    rij("Toegang", [["Poortcode", k.poort], ["Alarmcode", k.alarm], ["Sleutelnummer", k.sleutelnr], ["Sleutel ligt bij", k.sleutel]]
+    rij("Toegang", [["Poortcode", !zonderCodes && k.poort], ["Alarmcode", !zonderCodes && k.alarm],
+      ["Sleutelnummer", !zonderCodes && k.sleutelnr], ["Sleutel ligt bij", k.sleutel]]
       .filter(x => x[1]).map(x => escHtml(x[0] + ": " + x[1])));
     rij("Contact", [
       k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel),
@@ -2099,14 +2160,15 @@ function afdrukLijstHtml(lijst, zoek) {
 function startAfdruk() {
   const zoek = $("zoek").value.toLowerCase().replace(/\s+/g, " ").trim();
   const doel = $("afdruk");
+  const zonderCodes = $("afdrukCodes").checked;
   if (afdrukKeuze === "klant") {
     const k = klanten.find(x => x.id === afdrukKlantId);
     if (!k) { toast("Deze klant bestaat niet meer."); $("afdrukDlg").close(); return; }
-    doel.innerHTML = afdrukKlantHtml(k, $("afdrukFotos").checked);
+    doel.innerHTML = afdrukKlantHtml(k, $("afdrukFotos").checked, zonderCodes);
   } else {
     const lijst = zichtbaar(zoek);
     if (!lijst.length) { toast("Er zijn geen klanten om af te drukken."); $("afdrukDlg").close(); return; }
-    doel.innerHTML = afdrukLijstHtml(lijst, zoek);
+    doel.innerHTML = afdrukLijstHtml(lijst, zoek, zonderCodes);
   }
   $("afdrukDlg").close();
   window.print();
@@ -2359,6 +2421,10 @@ $("form").addEventListener("submit", async ev => {
     mail: schoon($("f-mail").value, 120), taal: hoofdletters(schoon($("f-taal").value, 60)),
     notitie: $("f-notitie").value.trim().slice(0, 1000)
   };
+  // Telefoonnummers met landcode bewaren, zodat bellen, WhatsApp, contact en afdruk hetzelfde nummer tonen.
+  data.tel = telNet(data.tel, data);
+  data.tel2 = telNet(data.tel2, data);
+  data.tel3 = telNet(data.tel3, data);
   const dubbel = vindDubbel(data);
   if (dubbel) {
     const zelfdeAdres = normTekst(dubbel.adres) !== "" && normTekst(dubbel.adres) === normTekst(data.adres);
@@ -2455,7 +2521,9 @@ $("zoek").addEventListener("keydown", e => {
   e.preventDefault();
   onthoudZoek($("zoek").value);
   const eerste = $("list").querySelector(".klant");
-  if (eerste) { openKlant(eerste.dataset.id); $("zoek").blur(); }
+  const gekozen = Array.from($("list").querySelectorAll(".klant")).find(c => c.dataset.id === lijstKeuze);
+  const doel = gekozen || eerste;
+  if (doel) { openKlant(doel.dataset.id); $("zoek").blur(); }
 });
 $("zoek").addEventListener("search", () => onthoudZoek($("zoek").value));
 $("wis").addEventListener("click", () => { $("zoek").value = ""; toon(); $("zoek").focus(); });
