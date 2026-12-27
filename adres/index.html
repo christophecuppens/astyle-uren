@@ -126,6 +126,8 @@
   .fotopijl:active { transform: translateY(-50%) scale(.94); }
   .fotopijl.links { left: 8px; }
   .fotopijl.rechts { right: 8px; }
+  #fotoGroot.zoom { transform: scale(2.5); cursor: zoom-out; }
+  .fotokader.zoom { overflow: hidden; }
   @media (prefers-color-scheme: dark) { .klant .btns button.kaart { color: #bcd8ff; border-color: #7fb0ea; } }
   .leeg { background: var(--card); border: 1px dashed var(--line); border-radius: var(--r); padding: 22px 16px;
     color: var(--muted); text-align: center; font-size: 14px; line-height: 1.45; }
@@ -134,6 +136,10 @@
     width: min(532px, calc(100% - 28px)); min-height: 52px; border-radius: 14px; font-size: 17px;
     box-shadow: 0 6px 20px rgba(15,23,42,.28); z-index: 25; }
   .fab:active { transform: translateX(-50%) scale(.97); }
+  .naarboven { position: fixed; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 82px); width: 44px; height: 44px; min-height: 0; padding: 0;
+    border-radius: 50%; font-size: 20px; line-height: 1; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 14px rgba(15,23,42,.22); z-index: 24; }
+  .naarboven[hidden] { display: none; }
   dialog { border: 0; border-radius: var(--r); background: var(--card); color: var(--text); width: min(520px, calc(100% - 20px));
     max-height: 88vh; padding: 18px 16px; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
   dialog::backdrop { background: rgba(10,15,22,.55); }
@@ -240,6 +246,7 @@
   <div class="acts"><button type="button" id="backupSluit">Sluiten</button></div>
 </dialog>
 <button class="fab primary" id="nieuw">+ Klant toevoegen</button>
+<button type="button" class="naarboven" id="naarBoven" aria-label="Terug naar boven" hidden>&uarr;</button>
 
 <dialog id="dlg">
   <form id="form" novalidate>
@@ -336,13 +343,13 @@
     <button type="button" class="fotopijl links" id="fotoVorige" aria-label="Vorige foto" hidden>&lsaquo;</button>
     <button type="button" class="fotopijl rechts" id="fotoVolgende" aria-label="Volgende foto" hidden>&rsaquo;</button>
   </div>
-  <div class="acts"><button type="button" id="fotoWis" class="danger">Verwijder</button><button type="button" id="fotoSluit">Sluiten</button></div>
+  <div class="acts"><button type="button" id="fotoDraai">Draai</button><button type="button" id="fotoWis" class="danger">Verwijder</button><button type="button" id="fotoSluit">Sluiten</button></div>
 </dialog>
 <dialog id="kaartDlg">
   <h2>Kaart van de klanten</h2>
   <div id="kaartMap"></div>
   <p class="muted" id="kaartLeeg" hidden>Nog geen locaties bewaard. Tik bij een klant op &ldquo;Locatie opslaan&rdquo;.</p>
-  <div class="acts"><button type="button" id="kaartSluit">Sluiten</button></div>
+  <div class="acts"><button type="button" id="kaartLoc">Mijn locatie</button><button type="button" id="kaartSluit">Sluiten</button></div>
 </dialog>
 <div class="toast" id="toast"></div>
 
@@ -350,7 +357,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "28";
+const APP_VERSIE = "29";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -359,6 +366,52 @@ let bewerkId = null;
 function $(id) { return document.getElementById(id); }
 $("versie").textContent = "v" + APP_VERSIE;
 function schoon(s, max) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, max || 200); }
+const KLEINWOORD = /^(van|de|der|den|ter|ten|te|la|le|du|di|da|dos|das|von|'t|'s|in|op|aan|bij|uit|over)$/i;
+function hoofdletters(s) {
+  // Eerste letter van elk woord een hoofdletter. Kleine tussenvoegsels (van, de, den, ...) blijven klein, behalve vooraan.
+  return String(s || "").trim().split(/\s+/).map((w, i) => {
+    if (!w) return w;
+    if (i > 0 && KLEINWOORD.test(w)) return w.toLowerCase();
+    const c = w.charAt(0);
+    return c === c.toLowerCase() && c !== c.toUpperCase() ? c.toUpperCase() + w.slice(1) : w;
+  }).join(" ");
+}
+function netNr(s) {
+  // Belgisch nummer netjes tonen: 0470 12 34 56 of +32 470 12 34 56.
+  const d = String(s || "").replace(/[^0-9+]/g, "");
+  let m = d.match(/^(?:\+|00)32(\d{9})$/);
+  if (m) { const n = m[1]; return "+32 " + n.slice(0, 3) + " " + n.slice(3, 5) + " " + n.slice(5, 7) + " " + n.slice(7); }
+  m = d.match(/^0(\d{9})$/);
+  if (m) { const n = m[1]; return "0" + n.slice(0, 3) + " " + n.slice(3, 5) + " " + n.slice(5, 7) + " " + n.slice(7); }
+  return String(s || "").trim();
+}
+function nrGek(s) {
+  if (!s) return false;
+  const d = String(s).replace(/[^0-9]/g, "");
+  return /[^0-9+()\-.\s\/]/.test(s) || d.length < 8;
+}
+let geschiedenisBezig = false;
+function openVenster(dlg) {
+  if (dlg.open) return;
+  dlg.showModal();
+  try { history.pushState({ astyleVenster: true }, ""); dlg._hist = true; } catch (e) {}
+}
+document.querySelectorAll("dialog").forEach(dlg => {
+  dlg.addEventListener("close", () => {
+    if (!dlg._hist) return;
+    dlg._hist = false;
+    if (!geschiedenisBezig && history.state && history.state.astyleVenster) history.back();
+  });
+});
+window.addEventListener("popstate", () => {
+  // Terugknop van de telefoon: sluit het open venster in plaats van de app te verlaten.
+  const open = Array.from(document.querySelectorAll("dialog")).filter(d => d.open).pop();
+  if (!open) return;
+  open._hist = false;
+  geschiedenisBezig = true;
+  if (open.id === "dlg") sluitForm(); else open.close();
+  geschiedenisBezig = false;
+});
 function schoonKlant(k) {
   if (!k || typeof k !== "object") return null;
   const naam = schoon(k.naam, 120);
@@ -700,7 +753,7 @@ function fotoBestanden(k) {
 }
 function deelKlant(k) {
   // Elke gegevensregel apart, met een lege lijn ertussen. De foto gaat eronder mee.
-  const tekst = [k.naam, adresTekst(k), k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + k.tel, k.tel2 && "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + k.tel2, k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
+  const tekst = [k.naam, adresTekst(k), k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel), k.tel2 && "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2), k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
   const deel = data => navigator.share(data);
   if (navigator.share) {
     const bestanden = fotoBestanden(k);
@@ -820,7 +873,9 @@ function toonFoto(klantId, fotoId) {
   fotoOpen = { klantId, fotoId };
   $("fotoTitel").textContent = k.naam;
   $("fotoDatum").textContent = "Foto van " + datumTekst(f.datum) + (lijst.length > 1 ? " \u00b7 " + (i + 1) + " van " + lijst.length : "");
-  $("fotoGroot").src = f.data;
+  const gi = $("fotoGroot");
+  gi.src = f.data;
+  gi.classList.remove("zoom"); gi.style.transformOrigin = "";
   $("fotoVorige").hidden = lijst.length < 2;
   $("fotoVolgende").hidden = lijst.length < 2;
 }
@@ -828,7 +883,45 @@ function openFoto(klantId, fotoId) {
   const k = klanten.find(x => x.id === klantId);
   if (!k) return;
   toonFoto(klantId, fotoId);
-  if (!$("fotoDlg").open) $("fotoDlg").showModal();
+  openVenster($("fotoDlg"));
+}
+function draaiDataUrl(data, hoek) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) return rej(new Error("leeg"));
+      const kwart = hoek === 90 || hoek === 270;
+      const c = document.createElement("canvas");
+      c.width = kwart ? h : w; c.height = kwart ? w : h;
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      g.translate(c.width / 2, c.height / 2);
+      g.rotate(hoek * Math.PI / 180);
+      g.drawImage(img, -w / 2, -h / 2);
+      try { res(c.toDataURL("image/jpeg", 0.6)); } catch (e) { rej(e); }
+    };
+    img.onerror = () => rej(new Error("geen afbeelding"));
+    img.src = data;
+  });
+}
+async function draaiFoto() {
+  if (!fotoOpen) return;
+  const { klantId, fotoId } = fotoOpen;
+  const lijst = fotos.get(klantId) || [];
+  const f = lijst.find(x => x.id === fotoId);
+  if (!f) return;
+  const knop = $("fotoDraai");
+  knop.disabled = true;
+  try {
+    const nieuw = await draaiDataUrl(f.data, 90);
+    await bewaarFoto({ klantId: klantId, id: f.id, data: nieuw, datum: f.datum });
+    f.data = nieuw;
+    toonFoto(klantId, fotoId);
+    detailBijwerken();
+    toast("Foto gedraaid.");
+  } catch (e) { toast("De foto kon niet gedraaid worden."); }
+  knop.disabled = false;
 }
 function stapFoto(richting) {
   if (!fotoOpen) return;
@@ -886,6 +979,11 @@ function vcard(k) {
   }
   const note = [laagAdres(k), k.notitie].filter(Boolean).join("\n");
   if (note) regels.push("NOTE:" + esc(note));
+  const fotosK = fotos.get(k.id) || [];
+  const laatste = fotosK.length ? fotosK[fotosK.length - 1] : null;
+  if (laatste && laatste.data && laatste.data.indexOf("data:image/jpeg;base64,") === 0) {
+    regels.push("PHOTO;ENCODING=b;TYPE=JPEG:" + laatste.data.split(",")[1]);
+  }
   regels.push("END:VCARD");
   return regels.join("\r\n") + "\r\n";
 }
@@ -913,9 +1011,10 @@ function bewaarContact(k) {
   });
 }
 let kaart = null;
+let eigenStip = null, eigenKring = null;
 function openKaart() {
   const met = klanten.filter(k => k.lat != null && k.lon != null);
-  $("kaartDlg").showModal();
+  openVenster($("kaartDlg"));
   if (!met.length) { $("kaartMap").style.display = "none"; $("kaartLeeg").hidden = false; return; }
   if (!window.L) { $("kaartMap").style.display = "none"; $("kaartLeeg").hidden = false; $("kaartLeeg").textContent = "De kaart kon niet geladen worden."; return; }
   $("kaartLeeg").hidden = true;
@@ -926,7 +1025,7 @@ function openKaart() {
       maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(kaart);
   }
-  kaart.eachLayer(l => { if (l instanceof L.CircleMarker) kaart.removeLayer(l); });
+  kaart.eachLayer(l => { if (l instanceof L.CircleMarker && l !== eigenStip) kaart.removeLayer(l); });
   const pts = [];
   met.forEach(k => {
     const ll = [k.lat, k.lon];
@@ -938,6 +1037,7 @@ function openKaart() {
     const a = volAdres(k);
     if (a) { const p = document.createElement("div"); p.textContent = a; d.appendChild(p); }
     const link = document.createElement("a"); link.href = kaartUrl(k); link.textContent = "Open in Maps"; d.appendChild(link);
+    const glink = document.createElement("a"); glink.href = deelMapUrl(k); glink.textContent = "Open in Google Maps"; glink.style.display = "block"; d.appendChild(glink);
     m.bindPopup(d);
   });
   setTimeout(() => {
@@ -946,10 +1046,34 @@ function openKaart() {
     else kaart.fitBounds(pts, { padding: [30, 30], maxZoom: 16 });
   }, 80);
 }
-$("backupKnop").addEventListener("click", () => $("backupDlg").showModal());
+$("backupKnop").addEventListener("click", () => openVenster($("backupDlg")));
 $("backupSluit").addEventListener("click", () => $("backupDlg").close());
 $("kaartKnop").addEventListener("click", openKaart);
 $("kaartSluit").addEventListener("click", () => $("kaartDlg").close());
+function toonEigenLocatie() {
+  if (!navigator.geolocation) { toast("Deze telefoon geeft geen locatie door aan de app."); return; }
+  if (!kaart) return;
+  const knop = $("kaartLoc"), oud = knop.textContent;
+  knop.disabled = true; knop.textContent = "Zoeken\u2026";
+  navigator.geolocation.getCurrentPosition(pos => {
+    knop.disabled = false; knop.textContent = oud;
+    const c = pos.coords;
+    const straal = Math.max(10, Number.isFinite(c.accuracy) ? c.accuracy : 30);
+    const ll = [c.latitude, c.longitude];
+    if (!eigenStip) {
+      eigenKring = L.circle(ll, { radius: straal, weight: 1, color: "#1a73e8", fillColor: "#1a73e8", fillOpacity: .12 }).addTo(kaart);
+      eigenStip = L.circleMarker(ll, { radius: 8, weight: 3, color: "#ffffff", fillColor: "#1a73e8", fillOpacity: 1 }).addTo(kaart);
+      eigenStip.bindTooltip("Jij bent hier", { direction: "top", offset: [0, -8], className: "kaartnaam" });
+    } else {
+      eigenStip.setLatLng(ll); eigenKring.setLatLng(ll); eigenKring.setRadius(straal);
+    }
+    kaart.setView(ll, Math.max(kaart.getZoom(), 14));
+  }, () => {
+    knop.disabled = false; knop.textContent = oud;
+    toast("Locatie ophalen is niet gelukt. Probeer het buiten of bij een raam.");
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+}
+$("kaartLoc").addEventListener("click", toonEigenLocatie);
 function letterVan(naam) {
   const m = String(naam || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().match(/[A-Z]/);
   return m ? m[0] : "";
@@ -1179,12 +1303,12 @@ function vulDetail(k, wrap) {
   if (k.tel) {
     const p = document.createElement("p"); p.className = "muted";
     const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel.replace(/[^0-9+]/g, "");
-    a.textContent = "Tel. " + (k.telLabel ? k.telLabel + " " : "") + k.tel; p.appendChild(a); card.appendChild(p);
+    a.textContent = "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel); p.appendChild(a); card.appendChild(p);
   }
   if (k.tel2) {
     const p = document.createElement("p"); p.className = "muted";
     const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel2.replace(/[^0-9+]/g, "");
-    a.textContent = "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + k.tel2; p.appendChild(a); card.appendChild(p);
+    a.textContent = "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2); p.appendChild(a); card.appendChild(p);
   }
   if (k.mail) {
     const p = document.createElement("p"); p.className = "muted";
@@ -1261,6 +1385,15 @@ function vulDetail(k, wrap) {
   contactBtn.title = "Bewaar of stuur deze klant als contact";
   contactBtn.addEventListener("click", () => bewaarContact(k));
   btns2.appendChild(contactBtn);
+  if (adr || (k.lat != null && k.lon != null)) {
+    const gmBtn = document.createElement("button");
+    gmBtn.type = "button";
+    gmBtn.className = "locbtn";
+    gmBtn.textContent = "Google Maps";
+    gmBtn.title = "Open het adres in Google Maps";
+    gmBtn.addEventListener("click", () => { window.location.href = deelMapUrl(k); });
+    btns2.appendChild(gmBtn);
+  }
   if (whatsappNummer(k)) {
     const waBtn = document.createElement("button");
     waBtn.type = "button";
@@ -1373,7 +1506,7 @@ function openForm(k) {
   $("fout").textContent = "";
   $("locWis").hidden = !(k && k.lat != null && k.lon != null);
   formBegin = JSON.stringify(formVelden());
-  $("dlg").showModal();
+  openVenster($("dlg"));
   $("f-naam").focus();
 }
 let formBegin = "";
@@ -1416,13 +1549,13 @@ $("form").addEventListener("submit", async ev => {
   if (!naam) { $("fout").textContent = "Vul een naam in."; $("f-naam").focus(); return; }
   const postcode = schoon($("f-postcode").value, 12).toUpperCase();
   const data = {
-    naam: naam, adres: schoon($("f-adres").value, 160), postcode: postcode,
-    gemeente: schoon($("f-gemeente").value, 80), urbanisatie: schoon($("f-urbanisatie").value, 120),
+    naam: hoofdletters(naam), adres: hoofdletters(schoon($("f-adres").value, 160)), postcode: postcode,
+    gemeente: hoofdletters(schoon($("f-gemeente").value, 80)), urbanisatie: hoofdletters(schoon($("f-urbanisatie").value, 120)),
     blok: schoon($("f-blok").value, 40), verdieping: schoon($("f-verdieping").value, 40),
     appartement: schoon($("f-appartement").value, 40),
     poort: schoon($("f-poort").value, 40), alarm: schoon($("f-alarm").value, 40), sleutelnr: schoon($("f-sleutelnr").value, 40), sleutel: schoon($("f-sleutel").value, 120),
-    tel: schoon($("f-tel").value, 40), telLabel: schoon($("f-tellabel").value, 20),
-    tel2: schoon($("f-tel2").value, 40), tel2Label: schoon($("f-tel2label").value, 20),
+    tel: schoon($("f-tel").value, 40), telLabel: hoofdletters(schoon($("f-tellabel").value, 20)),
+    tel2: schoon($("f-tel2").value, 40), tel2Label: hoofdletters(schoon($("f-tel2label").value, 20)),
     mail: schoon($("f-mail").value, 120), notitie: $("f-notitie").value.trim().slice(0, 1000)
   };
   const dubbel = vindDubbel(data);
@@ -1430,6 +1563,8 @@ $("form").addEventListener("submit", async ev => {
     const zelfdeAdres = normTekst(dubbel.adres) !== "" && normTekst(dubbel.adres) === normTekst(data.adres);
     if (!confirm("Er bestaat al een klant \"" + dubbel.naam + "\"" + (zelfdeAdres ? " op hetzelfde adres" : " met dezelfde naam") + ". Toch bewaren?")) return;
   }
+  const vreemd = [["f-tel", data.tel], ["f-tel2", data.tel2]].filter(x => nrGek(x[1]));
+  if (vreemd.length && !confirm("Het telefoonnummer \"" + vreemd[0][1] + "\" lijkt geen geldig nummer. Toch bewaren?")) { $(vreemd[0][0]).focus(); return; }
   const submitKnop = ev.submitter || $("form").querySelector("button[type=submit]");
   const oudLabel = submitKnop ? submitKnop.textContent : "";
   bewaarBezig = true;
@@ -1706,7 +1841,7 @@ $("fotoBestand").addEventListener("change", async e => {
   const klantId = fotoKlantId;
   fotoKlantId = null;
   if (!klantId || !bestanden.length) return;
-  let n = 0;
+  let n = 0, vol = false;
   for (const file of bestanden) {
     try {
       const data = await maakFotoKlein(file);
@@ -1714,10 +1849,11 @@ $("fotoBestand").addEventListener("change", async e => {
       await bewaarFoto(foto);
       voegFotoGeheugen(foto);
       n++;
-    } catch (err) {}
+    } catch (err) { if (err && (err.name === "QuotaExceededError" || /quota/i.test(String(err.message || "")))) vol = true; }
   }
   detailBijwerken();
-  if (n === 0) toast("De foto kon niet toegevoegd worden.");
+  if (vol) toast("De opslag van de telefoon is vol. Verwijder een paar foto's en probeer opnieuw.");
+  else if (n === 0) toast("De foto kon niet toegevoegd worden.");
   else toast(n === 1 ? "Foto toegevoegd." : n + " foto's toegevoegd.");
 });
 $("fotoSluit").addEventListener("click", () => $("fotoDlg").close());
@@ -1735,6 +1871,16 @@ $("fotoWis").addEventListener("click", () => {
 });
 $("fotoVorige").addEventListener("click", () => stapFoto(-1));
 $("fotoVolgende").addEventListener("click", () => stapFoto(1));
+$("fotoDraai").addEventListener("click", draaiFoto);
+$("fotoGroot").addEventListener("dblclick", ev => {
+  const img = $("fotoGroot");
+  if (img.classList.contains("zoom")) { img.classList.remove("zoom"); img.style.transformOrigin = ""; return; }
+  const r = img.getBoundingClientRect();
+  const x = r.width ? Math.max(0, Math.min(100, ((ev.clientX - r.left) / r.width) * 100)) : 50;
+  const y = r.height ? Math.max(0, Math.min(100, ((ev.clientY - r.top) / r.height) * 100)) : 50;
+  img.style.transformOrigin = x + "% " + y + "%";
+  img.classList.add("zoom");
+});
 let veegStart = null;
 $("fotoKader").addEventListener("touchstart", e => {
   const t = e.changedTouches && e.changedTouches[0];
@@ -1755,6 +1901,11 @@ $("fotoDlg").addEventListener("keydown", e => {
   else if (e.key === "ArrowRight") { e.preventDefault(); stapFoto(1); }
 });
 
+const naarBoven = $("naarBoven");
+function toonNaarBoven() { naarBoven.hidden = window.scrollY < 500; }
+window.addEventListener("scroll", toonNaarBoven, { passive: true });
+naarBoven.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+toonNaarBoven();
 laadSync();
 laadWeken();
 klanten = laad();
