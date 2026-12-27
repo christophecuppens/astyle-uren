@@ -57,6 +57,13 @@
   .search input { flex: 1; min-width: 0; -webkit-appearance: none; appearance: none; }
   .search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
   .search button { flex: none; width: 46px; padding: 0; font-size: 18px; color: var(--muted); }
+  .zoekhist { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -4px 0 12px; }
+  .zoekhist[hidden] { display: none; }
+  .zoekhist span { font-size: 13px; color: var(--muted); }
+  .zoekhist button { min-height: 32px; padding: 4px 12px; font-size: 14px; border-radius: 999px; }
+  .zoekhist button.wis { color: var(--muted); }
+  .letterkop { font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: .5px; margin: 14px 4px 6px; }
+  .letterkop:first-child { margin-top: 2px; }
   .toprow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 10px; min-height: 30px; }
   .count { font-size: 13px; color: var(--muted); margin: 0; }
   button.mini { min-height: 30px; padding: 4px 12px; font-size: 13px; }
@@ -205,6 +212,7 @@
     <input id="zoek" type="search" placeholder="Zoek op naam, adres of plaats" autocomplete="off" autocapitalize="words" enterkeyhint="search" aria-label="Klant zoeken">
     <button id="wis" aria-label="Zoeken wissen" hidden>&#10005;</button>
   </div>
+  <div class="zoekhist" id="zoekHist" hidden></div>
   <nav class="az" id="az" aria-label="Ga naar een letter" hidden></nav>
   <div class="toprow">
     <p class="count" id="count"></p>
@@ -272,6 +280,7 @@
     <input id="f-naam" autocomplete="off" autocapitalize="words" required>
     <label for="f-bedrijf">Bedrijf (optioneel)</label>
     <input id="f-bedrijf" autocomplete="off" autocapitalize="words">
+    <p class="formkop">Adres</p>
     <label for="f-adres">Adres</label>
     <input id="f-adres" autocomplete="off" autocapitalize="words" placeholder="Straat en huisnummer">
     <div class="row">
@@ -321,6 +330,7 @@
         <input id="f-sleutel" autocomplete="off" autocapitalize="words">
       </div>
     </div>
+    <p class="formkop">Contact</p>
     <div class="row">
       <div>
         <label for="f-tel">Telefoon</label>
@@ -359,6 +369,7 @@
     <label for="f-taal">Taal (optioneel)</label>
     <input id="f-taal" autocomplete="off" autocapitalize="words" maxlength="30" placeholder="bv. Nederlands, Frans of Engels">
     <div class="wieKies" data-doel="f-taal" data-keuzes="Nederlands|Frans|Engels" role="group" aria-label="Taal van de klant"></div>
+    <p class="formkop">Extra</p>
     <label for="f-notitie">Notitie</label>
     <textarea id="f-notitie"></textarea>
     <div class="err" id="fout" role="alert"></div>
@@ -392,7 +403,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "33";
+const APP_VERSIE = "34";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -1275,6 +1286,7 @@ function kaartUrl(k) {
 function toon() {
   const zoek = $("zoek").value.toLowerCase().replace(/\s+/g, " ").trim();
   $("wis").hidden = !zoek;
+  toonZoekHist();
   $("testWis").hidden = testAantal() === 0;
   toonBestandWaarschuwing();
   // Zoek op alle velden. Hoofdletters, accenten en de volgorde van de woorden maken niet uit.
@@ -1305,7 +1317,17 @@ function toon() {
     detailBijwerken();
     return;
   }
+  let vorigeLetter = null;
   lijst.forEach(k => {
+    const L = letterVan(k.naam);
+    if (L !== vorigeLetter) {
+      const lk = document.createElement("div");
+      lk.className = "letterkop";
+      lk.setAttribute("aria-hidden", "true");
+      lk.textContent = L || "#";
+      wrap.appendChild(lk);
+      vorigeLetter = L;
+    }
     const card = document.createElement("article");
     card.className = "klant";
     card.dataset.letter = letterVan(k.naam);
@@ -1421,6 +1443,11 @@ function vulDetail(k, wrap) {
     b.appendChild(ic);
     b.addEventListener("click", () => kopieer(adresTekst(k)));
     card.appendChild(b);
+  }
+  const nAdr = normTekst(k.adres);
+  if (nAdr) {
+    const zelfdeAdr = klanten.filter(x => x.id !== k.id && normTekst(x.adres) === nAdr && (!normTekst(x.postcode) || !normTekst(k.postcode) || normTekst(x.postcode) === normTekst(k.postcode)));
+    if (zelfdeAdr.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Zelfde adres als: " + zelfdeAdr.map(x => x.naam).join(", "); card.appendChild(p); }
   }
   const laag = laagAdres(k);
   if (laag) { const p = document.createElement("p"); p.className = "muted"; p.textContent = laag; card.appendChild(p); }
@@ -1725,6 +1752,9 @@ function sluitForm() {
   if (JSON.stringify(formVelden()) !== formBegin && !confirm("Je hebt iets ingevuld en niet bewaard. Toch sluiten?")) return;
   $("dlg").close();
 }
+window.addEventListener("beforeunload", ev => {
+  if ($("dlg").open && JSON.stringify(formVelden()) !== formBegin) { ev.preventDefault(); ev.returnValue = ""; }
+});
 $("nieuw").addEventListener("click", () => openForm(null));
 $("annuleer").addEventListener("click", sluitForm);
 $("dlg").addEventListener("cancel", ev => { ev.preventDefault(); sluitForm(); });
@@ -1773,6 +1803,12 @@ $("form").addEventListener("submit", async ev => {
     const zelfdeAdres = normTekst(dubbel.adres) !== "" && normTekst(dubbel.adres) === normTekst(data.adres);
     if (!confirm("Er bestaat al een klant \"" + dubbel.naam + "\"" + (zelfdeAdres ? " op hetzelfde adres" : " met dezelfde naam") + ". Toch bewaren?")) return;
   }
+  const nAdrNieuw = normTekst(data.adres);
+  if (nAdrNieuw) {
+    const adrBij = klanten.find(k => k.id !== bewerkId && (!dubbel || k.id !== dubbel.id) && normTekst(k.adres) === nAdrNieuw
+      && (!normTekst(k.postcode) || !normTekst(data.postcode) || normTekst(k.postcode) === normTekst(data.postcode)));
+    if (adrBij && !confirm("Dit adres staat al bij klant \"" + adrBij.naam + "\". Toch bewaren?")) return;
+  }
   const nummers = [data.tel, data.tel2, data.tel3].map(nrSleutel).filter(Boolean);
   if (nummers.length) {
     const zelfdeNr = klanten.find(k => k.id !== bewerkId && [k.tel, k.tel2, k.tel3].map(nrSleutel).some(n => n && nummers.includes(n)));
@@ -1802,7 +1838,55 @@ $("form").addEventListener("submit", async ev => {
   toon();
   toast(bewerkId ? "Klant bewaard." : "Klant toegevoegd.");
 });
-$("zoek").addEventListener("input", toon);
+const ZOEK_KEY = "astyle-adressen.zoek.v1";
+function leesZoekHist() {
+  try {
+    const j = JSON.parse(localStorage.getItem(ZOEK_KEY) || "[]");
+    return Array.isArray(j) ? j.filter(x => typeof x === "string").slice(0, 5) : [];
+  } catch (e) { return []; }
+}
+function onthoudZoek(term) {
+  const t = String(term || "").trim();
+  if (normTekst(t).length < 2) return;
+  const nieuw = [t, ...leesZoekHist().filter(x => normTekst(x) !== normTekst(t))].slice(0, 5);
+  try { localStorage.setItem(ZOEK_KEY, JSON.stringify(nieuw)); } catch (e) {}
+  toonZoekHist();
+}
+function toonZoekHist() {
+  const vak = $("zoekHist");
+  if (!vak) return;
+  const hist = leesZoekHist();
+  vak.textContent = "";
+  const aan = hist.length > 0 && !$("zoek").value.trim() && klanten.length > 0;
+  vak.hidden = !aan;
+  if (!aan) return;
+  const kop = document.createElement("span");
+  kop.textContent = "Laatst gezocht:";
+  vak.appendChild(kop);
+  hist.forEach(t => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = t;
+    b.addEventListener("click", () => { $("zoek").value = t; toon(); $("zoek").focus(); });
+    vak.appendChild(b);
+  });
+  const w = document.createElement("button");
+  w.type = "button";
+  w.className = "wis";
+  w.textContent = "Wissen";
+  w.setAttribute("aria-label", "Zoekgeschiedenis wissen");
+  w.addEventListener("click", () => { try { localStorage.removeItem(ZOEK_KEY); } catch (e) {} toonZoekHist(); });
+  vak.appendChild(w);
+}
+let zoekTimer = null;
+$("zoek").addEventListener("input", () => {
+  toon();
+  clearTimeout(zoekTimer);
+  const t = $("zoek").value.trim();
+  if (normTekst(t).length >= 2) zoekTimer = setTimeout(() => onthoudZoek(t), 1500);
+});
+$("zoek").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(zoekTimer); onthoudZoek($("zoek").value); } });
+$("zoek").addEventListener("search", () => { clearTimeout(zoekTimer); onthoudZoek($("zoek").value); });
 $("wis").addEventListener("click", () => { $("zoek").value = ""; toon(); $("zoek").focus(); });
 const backupKnoppen = Array.from(document.querySelectorAll(".backupknop"));
 backupKnoppen.forEach(b => b.addEventListener("click", () => {
