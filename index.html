@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>(function(){try{var t=localStorage.getItem("werkuren.thema.v1")||"auto";var donker=t==="donker"||(t==="auto"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-thema",donker?"donker":"licht");}catch(e){}})();</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -32,10 +33,8 @@
     --shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 18px rgba(15,23,42,.06);
     --shadow-sm: 0 1px 2px rgba(15,23,42,.05);
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0e1620; --card: #17222f; --line: #2b3a4c; --text: #e8eef5; --muted: #93a4b8; --green: #5fd09a; --danger: #ff5c5c;
-      --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 22px rgba(0,0,0,.28); --shadow-sm: 0 1px 2px rgba(0,0,0,.3); }
-  }
+  html[data-thema="donker"] {  --bg: #0e1620; --card: #17222f; --line: #2b3a4c; --text: #e8eef5; --muted: #93a4b8; --green: #5fd09a; --danger: #ff5c5c;
+      --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 22px rgba(0,0,0,.28); --shadow-sm: 0 1px 2px rgba(0,0,0,.3);  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; font-size: 16px; -webkit-font-smoothing: antialiased; }
@@ -45,9 +44,10 @@
   header .badge-status { margin-left: auto; font-size: 12px; color: var(--navy-2); }
   header h1 { margin: 0; font-size: 22px; letter-spacing: .2px; }
   header p { margin: 3px 0 0; font-size: 13px; color: var(--navy-2); }
-  .verpill { font-size: 12px; font-weight: 700; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); padding: 2px 8px; border-radius: 999px; letter-spacing: .2px; flex: none; }
+     .verpill { font-size: 12px; font-weight: 700; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); padding: 2px 8px; border-radius: 999px; letter-spacing: .2px; flex: none; }
+   .thema-btn { flex: none; width: 34px; min-height: 30px; padding: 0; font-size: 16px; background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; }
   .verpill.dark { background: #dbeafe; border-color: #bfdbfe; color: var(--navy); }
-  @media (prefers-color-scheme: dark) { .verpill.dark { background: #22364d; border-color: #33506f; color: #dbeafe; } }
+  html[data-thema="donker"] .verpill.dark {  background: #22364d; border-color: #33506f; color: #dbeafe;  }
   button:disabled { opacity: .5; }
   main { max-width: 560px; margin: 0 auto; padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 30px); }
   /* Brede schermen (bv. de Chrome-app op de Mac): gebruik de breedte van het venster. */
@@ -62,7 +62,7 @@
   button { transition: transform .12s ease, background-color .15s ease, border-color .15s ease; }
   button:active { transform: scale(.95) translateY(1px); }
   button.primary { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
-  @media (prefers-color-scheme: dark) { button.primary { background: #2c5a94; border-color: #2c5a94; } }
+  html[data-thema="donker"] button.primary {  background: #2c5a94; border-color: #2c5a94;  }
   button.link { border: 0; background: none; color: var(--muted); text-decoration: underline; min-height: 36px; padding: 6px; }
   .today-btn { width: 100%; margin-top: 8px; }
   .row2 button { flex: 1; min-width: 0; }
@@ -76,7 +76,7 @@
   .day.open { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
   /* Vrije dag: zachte gele kaart, ook zonder de pil. */
   .day.vrij:not(.open) { background: #fffbeb; border-color: #fde68a; }
-  @media (prefers-color-scheme: dark) { .day.vrij:not(.open) { background: #262214; border-color: #5c4a16; } }
+  html[data-thema="donker"] .day.vrij:not(.open) {  background: #262214; border-color: #5c4a16;  }
   .day.schrik { animation: kaartSchrik .45s ease-in-out; }
   @keyframes kaartSchrik {
     0%, 100% { transform: none; }
@@ -134,7 +134,7 @@
   .pill.vandaag { background: var(--green); color: var(--card); }
   .pill.vrij { background: #fbbf24; color: #3b2a00; }
   .pill.over { background: #fef3c7; color: #92400e; }
-  @media (prefers-color-scheme: dark) { .pill.over { background: #4d3c12; color: #fde68a; } }
+  html[data-thema="donker"] .pill.over {  background: #4d3c12; color: #fde68a;  }
   .day-head .num { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
   .day-head .extra { color: var(--danger); font-size: 12px; font-weight: 700; line-height: 1.2; margin-top: 2px; white-space: nowrap; }
   .day-head .hours { font-size: 17px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -168,7 +168,8 @@
   .vrijbtn { display: block; width: 100%; margin-top: 8px; min-height: 36px; padding: 6px 12px; border-radius: 10px; font-weight: 700; font-size: 14px;
     background: #fde68a; border-color: #f59e0b; color: #3b2a00; }
   .vrijbtn.aan { background: #f59e0b; border-color: #d97706; color: #2b1d00; }
-  @media (prefers-color-scheme: dark) { .vrijbtn { background: #4d3c12; border-color: #b45309; color: #fde68a; } .vrijbtn.aan { background: #b45309; border-color: #f59e0b; color: #fff7df; } }
+  html[data-thema="donker"] .vrijbtn {  background: #4d3c12; border-color: #b45309; color: #fde68a;  }
+html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f59e0b; color: #fff7df;  }
   /* De editor klapt open en dicht: de hoogte groeit of krimpt in een halve seconde. */
   .edwrap { display: grid; grid-template-rows: 1fr; animation: unfold .5s cubic-bezier(.2,.7,.2,1); }
   .edclip { min-height: 0; overflow: hidden; }
@@ -191,7 +192,7 @@
   textarea { min-height: 84px; resize: vertical; overflow: hidden; }
   #f-clients { min-height: 150px; }
   input, textarea { --caret: #17365d; }
-  @media (prefers-color-scheme: dark) { input, textarea { --caret: #e8eef5; } }
+  html[data-thema="donker"] input, textarea {  --caret: #e8eef5;  }
   /* Zichtbare knipperende cursor in alle tekstvelden (ook op iOS). */
   input:focus, textarea:focus { caret-color: var(--caret); animation: caretBlink 1s step-end infinite; }
   @keyframes caretBlink { 0%, 49.9% { caret-color: var(--caret); } 50%, 100% { caret-color: transparent; } }
@@ -200,7 +201,7 @@
   .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .err { color: var(--danger); font-size: 13px; margin-top: 4px; min-height: 0; }
   .warn { color: #b45309; font-size: 13px; margin-top: 6px; line-height: 1.4; }
-  @media (prefers-color-scheme: dark) { .warn { color: #fbbf24; } }
+  html[data-thema="donker"] .warn {  color: #fbbf24;  }
   .saved { font-size: 12px; color: var(--green); margin-top: 10px; display: flex; justify-content: space-between; align-items: center; }
   #f-saved { display: inline-block; transform-origin: left center; }
   #f-saved.pop { animation: savedPop .45s ease-out; }
@@ -260,7 +261,7 @@
   .letopbar { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: var(--r-sm);
     padding: 10px 12px; margin-bottom: 14px; font-size: 13px; line-height: 1.4; }
   .letopbar[hidden] { display: none; }
-  @media (prefers-color-scheme: dark) { .letopbar { background: #33240f; border-color: #6b4a17; color: #fcd34d; } }
+  html[data-thema="donker"] .letopbar {  background: #33240f; border-color: #6b4a17; color: #fcd34d;  }
   /* Weekcontrole: korte lijst met wat opvalt in de bekeken week. */
   .checkpanel { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
   .checkpanel[hidden] { display: none; }
@@ -275,7 +276,7 @@
   .checkpanel li.ok { color: var(--green); font-weight: 600; }
   .checkpanel li.ok::before { background: var(--green); }
   .checkpanel .sub { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
-  @media (prefers-color-scheme: dark) { .checkpanel li.letop { color: #fbbf24; } }
+  html[data-thema="donker"] .checkpanel li.letop {  color: #fbbf24;  }
   /* Jaaroverzicht: per maand uren, bedrag, aankopen en vrije dagen. */
   #yearList { margin-top: 10px; font-size: 14px; }
   #yearList .ymrow, #yearList .ymsum { display: grid; grid-template-columns: minmax(0, 1fr) 72px 96px; column-gap: 8px; align-items: baseline; padding: 6px 0; }
@@ -295,7 +296,7 @@
   .install { font-size: 13px; color: var(--muted); line-height: 1.4; display: none; }
   #safariHint { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 13px; }
   #safariHint a { color: inherit; font-weight: 600; }
-  @media (prefers-color-scheme: dark) { #safariHint { background: #3a2410; color: #fdba74; } }
+  html[data-thema="donker"] #safariHint {  background: #3a2410; color: #fdba74;  }
   body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px);
     background: var(--navy); z-index: 15; pointer-events: none; }
   .weekbar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 20; background: var(--navy); color: #fff; border-radius: var(--r);
@@ -325,8 +326,8 @@
   .chips button.fx { background: var(--navy); color: #fff; border-color: var(--navy); }
   .chips button.rc { border-color: var(--green); color: var(--green); }
   .chips .chiprow.top button { border-color: var(--navy); color: var(--navy); font-weight: 600; }
-  @media (prefers-color-scheme: dark) { .chips .chiprow.top button { border-color: #7fb0ea; color: #bcd8ff; } }
-  @media (prefers-color-scheme: dark) { .chips button.fx { background: #2c5a94; border-color: #2c5a94; } }
+  html[data-thema="donker"] .chips .chiprow.top button {  border-color: #7fb0ea; color: #bcd8ff;  }
+  html[data-thema="donker"] .chips button.fx {  background: #2c5a94; border-color: #2c5a94;  }
   #totMonth { background: var(--bg); border-radius: var(--r-sm); padding: 12px 14px; margin-top: 12px; font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; }
   #totMonth .mweeks { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 500; }
   #totMonth .mwrow { display: grid; grid-template-columns: minmax(0, 1fr) 56px 54px; align-items: center; gap: 8px; padding: 3px 0;
@@ -337,10 +338,10 @@
   #totMonth .mwrow.nu .mwl { font-weight: 700; color: var(--text); }
   #totMonth .mwrow.nu .mwl::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
     background: var(--navy); margin-right: 6px; vertical-align: 1px; }
-  @media (prefers-color-scheme: dark) { #totMonth .mwrow.nu .mwl::before { background: #7fb0ea; } }
+  html[data-thema="donker"] #totMonth .mwrow.nu .mwl::before {  background: #7fb0ea;  }
   #totMonth .mbar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
   #totMonth .mbar i { display: block; height: 100%; width: var(--w, 0%); border-radius: 999px; background: var(--navy); }
-  @media (prefers-color-scheme: dark) { #totMonth .mbar i { background: #7fb0ea; } }
+  html[data-thema="donker"] #totMonth .mbar i {  background: #7fb0ea;  }
   #totMonth .mwrow b, #totMonth .mwsum b { font-variant-numeric: tabular-nums; text-align: right; }
   #totMonth .mwsum { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-weight: 700; }
   .cash { background: var(--bg); border-radius: var(--r-sm); padding: 12px 14px; margin-top: 12px; line-height: 1.45; }
@@ -371,7 +372,7 @@
   .slist .crow .adrbtn{flex:none;width:44px;padding:0;font-size:17px;margin-bottom:0}
   .slist button .txt{min-width:0;display:flex;flex-direction:column}
   .slist button .adr{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
-  @media (prefers-color-scheme: dark){.slist button .av{background:#22364d;color:#dbeafe}}
+  html[data-thema="donker"] .slist button .av { background:#22364d;color:#dbeafe }
   .heat summary{font-size:15px;font-weight:700;cursor:pointer}
   .heatwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:10px;padding-bottom:6px}
   .heatbtn{width:100%;margin-top:8px}
@@ -386,7 +387,11 @@
   .heatlegend span{display:flex;align-items:center;gap:4px}
   .hl{width:12px;height:12px;border-radius:3px;display:inline-block}
   .n0{background:#e6ecf3}.n1{background:#93c5fd}.n2{background:#3b82f6}.n3{background:#1d4ed8}.n4{background:#172554}
-  @media (prefers-color-scheme: dark){.n0{background:#2c3c52}.n1{background:#2f5a94}.n2{background:#3f74c4}.n3{background:#6fa8ee}.n4{background:#b9d7ff}}
+  html[data-thema="donker"] .n0 { background:#2c3c52 }
+html[data-thema="donker"] .n1 { background:#2f5a94 }
+html[data-thema="donker"] .n2 { background:#3f74c4 }
+html[data-thema="donker"] .n3 { background:#6fa8ee }
+html[data-thema="donker"] .n4 { background:#b9d7ff }
   /* Schermvullend: laag over het hele scherm. Staat de telefoon rechtop, dan draait
      de laag 90 graden, zodat de hittekaart breed (landschap) staat. */
   .heatfull{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:60;background:#0e1620;overflow:hidden;overscroll-behavior:contain;
@@ -412,6 +417,7 @@
 <body>
 <header>
   <img src="icon-192.png" alt="" class="logo"><h1>Astyle uren</h1><span id="appVer" class="verpill"></span><span id="syncDot" class="dot" role="img" aria-label="Niet gekoppeld"></span>
+  <button id="themaKnop" class="thema-btn" type="button" aria-label="Weergave" title="Weergave">&#9680;</button>
   <button id="badgeBtn" class="badge-btn" hidden>Badge aanzetten</button>
   <span id="badgeStatus" class="badge-status" hidden>Badge aan</span>
 </header>
@@ -547,6 +553,7 @@
     <div class="sync blk">
       <h2>Automatische back-up</h2>
       <p id="backupInfo" style="margin:4px 0 10px">Nog geen automatische back-up.</p>
+      <select id="backupKeuze" style="width:100%;margin:0 0 8px" hidden></select>
       <div class="btns">
         <button class="primary" id="backupRestore" disabled>Nieuwste back-up herstellen</button>
         <button id="backupFile" disabled>Bewaar back-up als bestand</button>
@@ -559,6 +566,14 @@
       <p id="pairStatus" style="margin:6px 0 0"></p>
       <p id="syncInfo" style="margin:6px 0 0;font-weight:600"></p>
       <p id="pcAppInfo" style="margin:6px 0 0"></p>
+      <div id="syncStatusBox" style="margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--card2,#f5f5f5);font-size:13px;line-height:1.5" hidden></div>
+      <div id="syncConflictBox" style="margin:8px 0 0" hidden>
+        <p style="margin:0 0 4px;font-weight:600;font-size:13px">Conflicten bij synchroniseren</p>
+        <ul id="syncConflictList" style="margin:0;padding-left:18px;font-size:13px"></ul>
+        <div class="btns" style="margin-top:6px">
+          <button class="link" id="syncConflictClear">Conflicten wissen</button>
+        </div>
+      </div>
       <button class="primary" id="syncNow" style="display:none;margin-top:8px">Nu syncen</button>
       <button class="link" id="pcForce" style="display:none">Gewiste pc-dagen terugzetten</button>
       <button class="link" id="unpair" style="display:none">Ontkoppelen</button>
@@ -627,15 +642,48 @@ if (window.matchMedia) {
     clearTimeout(themaTimer);
     themaTimer = setTimeout(() => document.documentElement.classList.remove("thema-wissel"), 700);
   };
-  if (darkMQ.addEventListener) darkMQ.addEventListener("change", themaWissel);
-  else if (darkMQ.addListener) darkMQ.addListener(themaWissel);
+  const onSysteem = () => { themaWissel(); };
+  if (darkMQ.addEventListener) darkMQ.addEventListener("change", onSysteem);
+  else if (darkMQ.addListener) darkMQ.addListener(onSysteem);
 }
+// Thema-knop: klik wisselt Licht -> Donker -> Auto -> Licht.
+(function () {
+  const KEY = "werkuren.thema.v1";
+  const cyclus = ["auto", "licht", "donker"];
+  const pas = () => {
+    let keuze = "auto";
+    try { keuze = localStorage.getItem(KEY) || "auto"; } catch (e) {}
+    const sysDonker = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const donker = keuze === "donker" || (keuze === "auto" && sysDonker);
+    document.documentElement.setAttribute("data-thema", donker ? "donker" : "licht");
+    const b = $("themaKnop");
+    if (b) {
+      b.textContent = keuze === "donker" ? "\u263E" : (keuze === "licht" ? "\u2600" : "\u25D0");
+      b.title = "Weergave: " + (keuze === "auto" ? "volgens toestel" : keuze);
+    }
+  };
+  pas();
+  const btn = $("themaKnop");
+  if (btn) btn.addEventListener("click", () => {
+    let keuze = "auto";
+    try { keuze = localStorage.getItem(KEY) || "auto"; } catch (e) {}
+    const volgende = cyclus[(cyclus.indexOf(keuze) + 1) % cyclus.length];
+    try { localStorage.setItem(KEY, volgende); } catch (e) {}
+    pas();
+  });
+  // Volg systeemwijzigingen alleen in automodus.
+  if (window.matchMedia) {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const cb = () => { try { if ((localStorage.getItem(KEY) || "auto") === "auto") pas(); } catch (e) { pas(); } };
+    if (mq.addEventListener) mq.addEventListener("change", cb); else if (mq.addListener) mq.addListener(cb);
+  }
+})();
 // Widget-tikken openen een gewone https-link; de handmatige link blijft bruikbaar.
 const WEBAPP_OPEN_URL = "webapp://christophecuppens.github.io/astyle-uren/";
 const FROM_WIDGET = new URLSearchParams(location.search).get("fromWidget") === "1";
 
 /* ---------- opslag ---------- */
-let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, adressen: {}, pcVer: "", pcWeek: null };
+let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, adressen: {}, pcVer: "", pcWeek: null, syncConflicts: [], lastSyncError: "" };
 
 /* ---------- opslag valideren: geen enkele consument mag op vuile data crashen ---------- */
 function validDayKey(k) {
@@ -768,6 +816,8 @@ function loadState() {
       state.deposits = cleanDeposits(p.deposits); state.corrections = cleanCorrections(p.corrections);
       state.pair = p.pair || ""; state.fp = p.fp || ""; state.lastPc = p.lastPc || ""; state.dirty = !!p.dirty; state.lastSent = p.lastSent || null;
       state.pcVer = typeof p.pcVer === "string" ? p.pcVer : ""; state.pcWeek = cleanPcWeek(p.pcWeek);
+      state.syncConflicts = Array.isArray(p.syncConflicts) ? p.syncConflicts.filter(c => c && typeof c.date === "string").slice(-30) : [];
+      state.lastSyncError = typeof p.lastSyncError === "string" ? p.lastSyncError : "";
       state.rate = Number.isFinite(p.rate) && p.rate >= 0 && p.rate <= 100000 ? p.rate : 13;
       state.rateHistory = cleanRateHistory(p.rateHistory);
       state.adressen = cleanAdressen(p.adressen);
@@ -831,7 +881,7 @@ function maakAutoBackup() {
   } catch (e) {}
 }
 function toonBackupInfo() {
-  const el = $("backupInfo"), knop = $("backupRestore"), bestand = $("backupFile");
+  const el = $("backupInfo"), knop = $("backupRestore"), bestand = $("backupFile"), sel = $("backupKeuze");
   if (!el) return;
   const b = leesBackups();
   const laatste = b.items.length ? b.items[b.items.length - 1].at : "";
@@ -840,6 +890,21 @@ function toonBackupInfo() {
     : "Nog geen automatische back-up.";
   if (knop) knop.disabled = !b.items.length;
   if (bestand) bestand.disabled = !b.items.length;
+  if (sel) {
+    if (!b.items.length) { sel.hidden = true; sel.innerHTML = ""; return; }
+    sel.hidden = b.items.length < 2;
+    const vorigeVal = sel.value;
+    sel.innerHTML = "";
+    b.items.forEach((it, i) => {
+      const o = document.createElement("option");
+      o.value = String(i);
+      o.textContent = new Date(it.at).toLocaleString("nl-BE");
+      sel.appendChild(o);
+    });
+    // Standaard de nieuwste (laatste) selecteren.
+    sel.value = String(b.items.length - 1);
+    if (vorigeVal && Number(vorigeVal) < b.items.length) sel.value = vorigeVal;
+  }
 }
 function backupData() {
   return { records: state.records, deleted: state.deleted, vrij: state.vrij, rate: state.rate,
@@ -881,7 +946,10 @@ async function bewaarBackupBestand() {
 function herstelBackup() {
   const b = leesBackups();
   if (!b.items.length) { toast("Er is nog geen back-up."); return; }
-  const snap = b.items[b.items.length - 1];
+  const sel = $("backupKeuze");
+  let idx = b.items.length - 1;
+  if (sel && sel.value) { const n = Number(sel.value); if (Number.isInteger(n) && n >= 0 && n < b.items.length) idx = n; }
+  const snap = b.items[idx];
   const wanneer = new Date(snap.at).toLocaleString("nl-BE");
   if (!confirm("Nieuwste back-up van " + wanneer + " herstellen? De huidige gegevens worden vervangen.")) return;
   let d;
@@ -2823,14 +2891,15 @@ async function trySend(force, leave) {
     for (const m of msgs) { const r = await fetchMetTimeout(NTFY + topic, { method: "POST", body: m, keepalive: !!leave }, 20000); if (!r.ok) throw new Error("HTTP " + r.status); }
     // Een pc-merge tijdens het verzenden mag de wachtrij niet als afgehandeld markeren.
     if (rev === r0 && mergeEpoch === e0) state.dirty = false;
-    state.lastSent = new Date().toISOString(); saveState(); sendFout = false;
-  } catch (e) { state.dirty = true; saveState(); sendFout = true; }
+    state.lastSent = new Date().toISOString(); state.lastSyncError = ""; saveState(); sendFout = false;
+  } catch (e) { state.dirty = true; state.lastSyncError = "Verzenden mislukt: " + (e && e.message ? e.message : e); saveState(); sendFout = true; }
   sending = false; setPairStatus();
 }
 /*MERGE-START*/
 function mergePc(d, force, busyKey) {
   const ts = v => { const t = Date.parse(v); return Number.isFinite(t) ? t : -Infinity; };
   let n = 0, skipDel = 0, blocked = 0;
+  const conflicts = [];
   const voor = JSON.stringify([state.records, state.deleted, state.deposits, state.corrections]);
   const written = typeof d.written === "string" ? d.written : "";
   const pcRecords = cleanRecords(d.records), pcDeleted = cleanDeleted(d.deleted);
@@ -2838,35 +2907,39 @@ function mergePc(d, force, busyKey) {
     const r = pcRecords[k], ru = r.updated || written;                 // pc stuurt per dag 'updated'; oude snapshots vallen terug op 'written'
     if (k === busyKey && !force) {                                     // dag die nu in de editor openstaat: niet stil overschrijven
       const lokaal = Math.max(ts((state.records[k] || {}).updated), ts(state.deleted[k]));
-      if (ts(ru) > lokaal) blocked++;
+      if (ts(ru) > lokaal) { blocked++; conflicts.push({ date: k, winner: "pc", reason: "dag open in editor" }); }
       continue;
     }
-    if (state.deleted[k] && (!force || ts(state.deleted[k]) >= ts(ru))) { skipDel++; continue; }   // op de telefoon gewist
+    if (state.deleted[k] && (!force || ts(state.deleted[k]) >= ts(ru))) { skipDel++; conflicts.push({ date: k, winner: "telefoon", reason: "eerder gewist op telefoon" }); continue; }   // op de telefoon gewist
     const cur = state.records[k];
+    const sameContent = !!cur && JSON.stringify([cur.start, cur.end, cur.clients, cur.purchases, cur.clients_text, cur.purchases_text]) === JSON.stringify([r.start, r.end, r.clients, r.purchases, r.clients_text, r.purchases_text]);
     // Alleen de dag die nu in de editor openstaat, wordt door busyKey hierboven
     // beschermd. Voor alle andere dagen — ook vandaag — wint de nieuwste
     // tijdstempel, zodat een latere pc-wijziging van vandaag wél doorkomt.
     // Numeriek vergelijken: '.900Z' is nieuwer dan 'Z' binnen dezelfde seconde.
-    if (cur && ts(cur.updated) >= ts(ru)) continue;                     // telefoon is nieuwer of gelijk
-    const same = cur && JSON.stringify([cur.start, cur.end, cur.clients, cur.purchases]) === JSON.stringify([r.start, r.end, r.clients, r.purchases]);
+    if (cur && ts(cur.updated) >= ts(ru)) {                            // telefoon is nieuwer of gelijk
+      if (!sameContent) conflicts.push({ date: k, winner: "telefoon", reason: "telefoon nieuwer" });
+      continue;
+    }
+    const same = sameContent;
     state.records[k] = { start: r.start, end: r.end, clients: r.clients, purchases: r.purchases,
       clients_text: r.clients_text, purchases_text: r.purchases_text, updated: ru };
     delete state.deleted[k];
-    if (!same) n++;
+    if (!same) { n++; conflicts.push({ date: k, winner: "pc", reason: "pc nieuwer" }); }
   }
   // Verwijderingen op de pc doorzetten (alleen als de telefoon niet nieuwer is).
   for (const k in pcDeleted) {
     const stamp = pcDeleted[k], cur = state.records[k];
     if (k === busyKey && !force) {
       const lokaal = Math.max(ts((cur || {}).updated), ts(state.deleted[k]));
-      if (ts(stamp) > lokaal) blocked++;
+      if (ts(stamp) > lokaal) { blocked++; conflicts.push({ date: k, winner: "pc", reason: "dag open in editor" }); }
       continue;
     }
-    if (cur && ts(cur.updated) > ts(stamp)) continue;
+    if (cur && ts(cur.updated) > ts(stamp)) { conflicts.push({ date: k, winner: "telefoon", reason: "telefoon nieuwer" }); continue; }
     if (state.deleted[k] && ts(state.deleted[k]) >= ts(stamp)) continue;
     const hadRecord = !!cur;
     delete state.records[k]; state.deleted[k] = stamp;
-    if (hadRecord) n++;                                                // geen "1 dag" bij dubbele tombstones
+    if (hadRecord) { n++; conflicts.push({ date: k, winner: "pc", reason: "gewist op pc" }); }   // geen "1 dag" bij dubbele tombstones
   }
   // Tarief blijft van de telefoon; een pc-snapshot wijzigt het nooit stiekem.
   let cash = false;                                               // storting/afstemmingen: de pc is de baas
@@ -2879,7 +2952,7 @@ function mergePc(d, force, busyKey) {
     if (JSON.stringify(nc) !== JSON.stringify(state.corrections)) { state.corrections = nc; cash = true; }
   }
   if (JSON.stringify([state.records, state.deleted, state.deposits, state.corrections]) !== voor) mergeEpoch++;
-  return { n, skipDel, cash, blocked };
+  return { n, skipDel, cash, blocked, conflicts };
 }
 /*MERGE-END*/
 let pulling = false, pullNote = "", skipDelCount = 0;
@@ -2950,15 +3023,24 @@ async function pullPc(force) {
         state.pcVer = typeof best.app === "string" ? best.app : "";
         state.pcWeek = pcWeekVanSnapshot(best, new Date());
         const m = mergePc(best, force, beschermKey);
-        skipDelCount = m.skipDel; state.lastPc = best.written; saveState();
+        skipDelCount = m.skipDel; state.lastPc = best.written; state.lastSyncError = "";
+        // Conflicten bijhouden (max 30, nieuwste eerst, per datum alleen de laatste).
+        if (Array.isArray(m.conflicts) && m.conflicts.length) {
+          const map = {};
+          (state.syncConflicts || []).forEach(c => { if (c && c.date) map[c.date] = c; });
+          m.conflicts.forEach(c => { map[c.date] = { date: c.date, winner: c.winner, reason: c.reason, at: best.written }; });
+          state.syncConflicts = Object.keys(map).map(k => map[k]).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 30);
+        }
+        saveState();
         if (m.n || m.cash) { if (editorOpen && !force) refreshHeaders(); else render(); }
         if (m.n) toast(m.n + " dag(en) van de pc");
         pullNote = "pc " + tijd + ": " + m.n + " bijgewerkt"
           + (m.skipDel ? ", " + m.skipDel + " eerder gewist" : "")
-          + (m.blocked ? ", open dag niet bijgewerkt (pc heeft nieuwere uren)" : "");
+          + (m.blocked ? ", open dag niet bijgewerkt (pc heeft nieuwere uren)" : "")
+          + (m.conflicts && m.conflicts.length ? ", " + m.conflicts.length + " conflict(en)" : "");
       }
     }
-  } catch (e) { pullNote = "pc: fout (" + (e && e.message ? e.message : e) + ")"; }
+  } catch (e) { pullNote = "pc: fout (" + (e && e.message ? e.message : e) + ")"; state.lastSyncError = pullNote; try { saveState(); } catch (x) {} }
   pulling = false; setPairStatus();
   if (force) toast(pullNote);
 }
@@ -3010,6 +3092,41 @@ function setPairStatus(t) {
   }
   updatePcMelding();
   renderControle();
+  // Zichtbare sync-statusbox (robuste sync): staat, tijdstippen, fout.
+  const box = $("syncStatusBox");
+  if (box) {
+    if (!state.pair) { box.hidden = true; }
+    else {
+      box.hidden = false;
+      const regels = [];
+      if (sendFout || state.lastSyncError) regels.push("Status: fout — " + (state.lastSyncError || "verzenden mislukt"));
+      else if (state.dirty || sending) regels.push("Status: wijzigingen wachten op verzending");
+      else regels.push("Status: gesynchroniseerd");
+      if (state.lastSent) regels.push("Laatst verzonden: " + new Date(state.lastSent).toLocaleString("nl-BE"));
+      if (state.lastPc) regels.push("Laatst van pc ontvangen: " + new Date(state.lastPc).toLocaleString("nl-BE"));
+      regels.push("Wachtend: " + (state.dirty ? "ja" : "nee"));
+      box.textContent = regels.join("\n");
+      box.style.whiteSpace = "pre-line";
+      box.style.color = (sendFout || state.lastSyncError) ? "var(--danger)" : (state.dirty || sending ? "#b45309" : "var(--green)");
+    }
+  }
+  // Conflictlijst tonen.
+  const cbox = $("syncConflictBox");
+  const clist = $("syncConflictList");
+  if (cbox && clist) {
+    const arr = Array.isArray(state.syncConflicts) ? state.syncConflicts : [];
+    if (!state.pair || !arr.length) { cbox.hidden = true; clist.innerHTML = ""; }
+    else {
+      cbox.hidden = false;
+      clist.innerHTML = "";
+      arr.slice(0, 12).forEach(c => {
+        const li = document.createElement("li");
+        li.textContent = c.date + " — " + (c.winner === "pc" ? "pc wint" : "telefoon wint") + " (" + c.reason + ")";
+        clist.appendChild(li);
+      });
+      if (arr.length > 12) { const li = document.createElement("li"); li.textContent = "… en " + (arr.length - 12) + " meer"; clist.appendChild(li); }
+    }
+  }
   zetSyncBolletje();
 }
 async function syncNu() {
@@ -3067,6 +3184,7 @@ window.addEventListener("online", () => {
   if (widgetPending) publiceerWidgetNu(false);   // mislukte widget-post alsnog sturen
 });
 $("pcForce").addEventListener("click", () => pullPc(true));
+$("syncConflictClear").addEventListener("click", () => { state.syncConflicts = []; state.lastSyncError = ""; saveState(); setPairStatus(); toast("Conflictlijst gewist."); });
 setInterval(() => { if (state.dirty) trySend(); }, 60000);
 setInterval(pullPc, 30000);
 setInterval(() => {
@@ -3140,7 +3258,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v83";
+const APP_VER = "v84";
 let nieuwsteVersie = "";
 function versieNummer(v) { const m = String(v || "").match(/\d+/); return m ? parseInt(m[0], 10) : 0; }
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }

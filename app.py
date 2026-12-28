@@ -737,6 +737,7 @@ class WorkHoursApp:
         bar_btn(action_line, "Synchroniseer telefoon", lambda: self._sync_now()).pack(side="left", padx=(6, 0))
         bar_btn(action_line, "Synchronisatiemap", self._pick_sync_folder).pack(side="left", padx=(6, 0))
         bar_btn(action_line, "Importeer bestand", self._import_phone).pack(side="left", padx=(6, 0))
+        bar_btn(action_line, "Conflicten oplossen", self._los_conflicten_op).pack(side="left", padx=(6, 0))
         bar_btn(action_line, "Klant zoeken", self._open_client_search).pack(side="left", padx=(6, 0))
         bar_btn(action_line, "Klantenoverzicht", self._open_client_overview).pack(side="left", padx=(6, 0))
         bar_btn(action_line, "Opschonen", self._open_cleanup).pack(side="left", padx=(6, 0))
@@ -2263,10 +2264,13 @@ class WorkHoursApp:
                     messagebox.showwarning("Controleer op update", tekst)
                     return
                 if versie_nummer(nieuw) > versie_nummer(APP_VERSION):
-                    tekst = (f"Nieuwe versie {nieuw} is beschikbaar. Je gebruikt nu {APP_VERSION}.\n\n"
-                             "Vraag de nieuwe zip of haal hem op via de GitHub-pagina.")
+                    tekst = (f"Nieuwe versie {nieuw} is beschikbaar. Je gebruikt nu {APP_VERSION}.")
                     self.status.configure(text=f"Nieuwe versie {nieuw} beschikbaar (nu {APP_VERSION}).")
-                    if messagebox.askyesno("Nieuwe versie", tekst + "\n\nDe GitHub-pagina openen?"):
+                    bevroren = bool(getattr(sys, "frozen", False))
+                    if not bevroren and messagebox.askyesno("Nieuwe versie",
+                            tekst + "\n\nNu bijwerken en herstarten?"):
+                        self._werk_bij(nieuw)
+                    elif messagebox.askyesno("Nieuwe versie", tekst + "\n\nDe GitHub-pagina openen?"):
                         webbrowser.open(REPO_URL)
                 else:
                     tekst = f"Je hebt de nieuwste versie ({APP_VERSION})."
@@ -2276,6 +2280,31 @@ class WorkHoursApp:
             self.root.after(0, klaar)
 
         threading.Thread(target=werk, daemon=True).start()
+
+    def _werk_bij(self, nieuw):
+        """Download de nieuwste app.py en versie.json en herstart de app."""
+        basis = os.path.dirname(os.path.abspath(__file__))
+        raw = "https://raw.githubusercontent.com/christophecuppens/astyle-uren/main/"
+        bestanden = ["app.py", "versie.json"]
+        try:
+            for naam in bestanden:
+                req = urllib.request.Request(raw + naam + "?t=" + str(int(time.time())),
+                                            headers={"User-Agent": "Astyle-uren/" + str(APP_VERSION)})
+                with urllib.request.urlopen(req, timeout=30, context=_https_context()) as antwoord:
+                    data = antwoord.read()
+                doel = os.path.join(basis, naam)
+                with open(doel, "wb") as f:
+                    f.write(data)
+            self.status.configure(text=f"Bijgewerkt naar {nieuw}. Herstarten…")
+            messagebox.showinfo("Bijwerken", f"Bijgewerkt naar {nieuw}.\nDe app wordt nu herstart.")
+            # Herstart
+            try:
+                os.execv(sys.executable, [sys.executable] + sys.argv)
+            except Exception:
+                self.root.destroy()
+        except Exception as exc:
+            messagebox.showerror("Bijwerken", f"Bijwerken mislukt: {exc}\n\nOpen de GitHub-pagina om handmatig bij te werken.")
+            webbrowser.open(REPO_URL)
 
     def _on_vrij_change(self):
         """Vink 'Vrije dag' aan/uit voor de geselecteerde dag (of wijzig het soort)."""
@@ -2626,6 +2655,11 @@ class WorkHoursApp:
                     text += f", {self._ntfy_count} bericht(en) ontvangen"
                 if self._ntfy_note:
                     text += f" ({self._ntfy_note})"
+        pending = st.get("pending_conflicts", [])
+        if isinstance(pending, list) and pending:
+            datums = ", ".join(p.get("date", "") for p in pending[:6])
+            extra = " …" if len(pending) > 6 else ""
+            text += f"  •  {len(pending)} conflict(en): {datums}{extra}"
         dagen_stil = self._dagen_zonder_sync(st)
         if dagen_stil is not None:
             text += f"  •  let op: telefoon al {dagen_stil} dag(en) stil"
@@ -3096,6 +3130,71 @@ class WorkHoursApp:
         self._save_settings(settings)
         self._report_import(result, Path(path).name, auto=False)
 
+    def _los_conflicten_op(self):
+        st = self._load_settings()
+        pending = st.get("pending_conflicts", [])
+        if not isinstance(pending, list) or not pending:
+            messagebox.showinfo("Conflicten", "Er zijn geen openstaande conflicten.")
+            return
+        # Dialoog: per conflict keuze pc behouden of telefoon overnemen.
+        dlg = tk.Toplevel(self.root)
+        dlg.title("Conflicten oplossen")
+        dlg.transient(self.root)
+        dlg.grab_set()
+        ui = self.ui
+        frm = ttk.Frame(dlg, padding=12)
+        frm.pack(fill="both", expand=True)
+        ttk.Label(frm, text=f"{len(pending)} dag(en) met verschillende gegevens op pc en telefoon.",
+                  style="Section.TLabel").pack(anchor="w")
+        ttk.Label(frm, text="Kies per dag of de pc-gegevens blijven of de telefoon-gegevens overnemen.",
+                  wraplength=520).pack(anchor="w", pady=(4, 8))
+        keuzes = {}
+        for p in pending:
+            date_str = p.get("date", "")
+            row = ttk.Frame(frm)
+            row.pack(fill="x", pady=3)
+            ttk.Label(row, text=date_str, width=12).pack(side="left")
+            var = tk.StringVar(value="pc")
+            keuzes[date_str] = (var, p)
+            ttk.Radiobutton(row, text="Pc behouden", variable=var, value="pc").pack(side="left", padx=4)
+            ttk.Radiobutton(row, text="Telefoon overnemen", variable=var, value="phone").pack(side="left", padx=4)
+        def toepassen():
+            self._autosave_day(refresh=False)
+            toegepast = 0
+            for date_str, (var, p) in keuzes.items():
+                try:
+                    d = date.fromisoformat(date_str)
+                except (ValueError, TypeError):
+                    continue
+                if var.get() == "phone" and isinstance(p.get("phone"), dict):
+                    rec = p["phone"]
+                    self.records[date_str] = {
+                        "start": str(rec.get("start", "") or "").strip(),
+                        "end": str(rec.get("end", "") or "").strip(),
+                        "clients": rec.get("clients", []) if isinstance(rec.get("clients"), list) else [],
+                        "purchases": rec.get("purchases", []) if isinstance(rec.get("purchases"), list) else [],
+                        "clients_text": str(rec.get("clients_text", "") or ""),
+                        "purchases_text": str(rec.get("purchases_text", "") or ""),
+                    }
+                    self.deleted.pop(date_str, None)
+                    self._touch_meta(date_str, p.get("phone_updated") or None)
+                    toegepast += 1
+                # pc behouden: niets doen, eventueel pending verwijderen
+            # Verwijder opgeloste conflicten uit pending.
+            opgelost = set(keuzes.keys())
+            st2 = self._load_settings()
+            pending2 = [x for x in st2.get("pending_conflicts", [])
+                        if not (isinstance(x, dict) and x.get("date") in opgelost)]
+            st2["pending_conflicts"] = pending2
+            self._save_settings(st2)
+            self._persist()
+            self._refresh_all()
+            self._update_sync_label()
+            dlg.destroy()
+            messagebox.showinfo("Conflicten", f"{toegepast} dag(en) overgenomen van de telefoon.")
+        ttk.Button(frm, text="Toepassen", style="Primary.TButton", command=toepassen).pack(anchor="e", pady=(10, 0))
+        dlg.wait_window()
+
     def _report_import(self, result, name, auto):
         added, overwritten, kept, removed = result
         if added == 0 and overwritten == 0 and kept == 0 and removed == 0:
@@ -3249,6 +3348,24 @@ class WorkHoursApp:
                 self.status.configure(text=melding)
             except Exception:
                 pass
+        # Conflicten bewaren zodat de gebruiker ze later kan oplossen.
+        if auto and (conflicts or deletions):
+            pending = settings.get("pending_conflicts", [])
+            if not isinstance(pending, list):
+                pending = []
+            bydate = {p.get("date"): p for p in pending
+                      if isinstance(p, dict) and isinstance(p.get("date"), str)}
+            for key, rec in conflicts:
+                cur = self.records.get(key)
+                bydate[key] = {"date": key, "type": "dag",
+                               "phone": rec, "pc": (clean(cur) if cur else None),
+                               "phone_updated": updates.get(key, "")}
+            for key in deletions:
+                cur = self.records.get(key)
+                bydate[key] = {"date": key, "type": "verwijdering",
+                               "phone": None, "pc": (clean(cur) if cur else None),
+                               "phone_updated": deletion_ts.get(key, "")}
+            settings["pending_conflicts"] = sorted(bydate.values(), key=lambda p: p["date"])
 
         if new_days or (conflicts and overwrite) or (deletions and remove):
             # Veiligheidskopie vóór het wijzigen (zelfde back-up als bij afdrukken).
@@ -3288,6 +3405,14 @@ class WorkHoursApp:
 
         seen.update(seen_updates)
         seen.update(seen_deleted)
+        # Na een handmatige import is er voor deze dagen een beslissing genomen:
+        # haal ze uit de openstaande conflictenlijst.
+        if not auto:
+            pending = settings.get("pending_conflicts", [])
+            if isinstance(pending, list):
+                resolved = {k for k, _ in conflicts} | set(deletions)
+                settings["pending_conflicts"] = [p for p in pending
+                                                 if not (isinstance(p, dict) and p.get("date") in resolved)]
         kept = (0 if overwrite else len(conflicts)) + (0 if remove else len(deletions))
         return (len(new_days), len(conflicts) if overwrite else 0, kept, len(deletions) if remove else 0)
 
