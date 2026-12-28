@@ -206,7 +206,6 @@
   dialog .row > div.smal { flex: 0 1 46%; }
   dialog .err { color: var(--danger); font-size: 13px; min-height: 0; margin-top: 8px; }
   dialog .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-  .afdruk-voorbeeld { max-height: 60vh; overflow: auto; border: 1px solid var(--border, #ddd); padding: 12px; margin-top: 8px; background: #fff; color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 1.4; }
   dialog .acts button { flex: 1 1 auto; }
   #dlg form .acts { position: sticky; bottom: -18px; z-index: 3; background: var(--card); padding: 10px 0 6px; margin-top: 12px;
     border-top: 1px solid var(--line); }
@@ -393,13 +392,7 @@
   </div>
   <label class="afdrukvink" id="afdrukFotosLabel" for="afdrukFotos"><input type="checkbox" id="afdrukFotos"> Foto's meenemen</label>
   <label class="afdrukvink" id="afdrukCodesLabel" for="afdrukCodes"><input type="checkbox" id="afdrukCodes"> Zonder codes (poort, alarm, sleutelnummer)</label>
-  <div class="acts"><button type="button" id="afdrukAnnuleer">Annuleer</button><button type="button" id="afdrukVoorbeeld">Voorbeeld</button><button type="button" id="afdrukStart" class="primary">Afdrukken</button></div>
-</dialog>
-<dialog id="afdrukVoorbeeldDlg">
-  <h2>Afdrukvoorbeeld</h2>
-  <p style="margin:0;color:var(--muted);font-size:14px">Zo ziet het eruit bij het afdrukken.</p>
-  <div id="afdrukVoorbeeld" class="afdruk-voorbeeld"></div>
-  <div class="acts"><button type="button" id="afdrukVoorbeeldSluit">Sluiten</button><button type="button" id="afdrukVoorbeeldPrint" class="primary">Afdrukken</button></div>
+  <div class="acts"><button type="button" id="afdrukAnnuleer">Annuleer</button><button type="button" id="afdrukStart" class="primary">Afdrukken</button></div>
 </dialog>
 <button class="fab primary" id="nieuw">+ Klant toevoegen</button>
 <button type="button" class="naarboven" id="naarBoven" aria-label="Terug naar boven" hidden>&uarr;</button>
@@ -546,7 +539,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "55";
+const APP_VERSIE = "56";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -2161,7 +2154,7 @@ function afdrukLijstHtml(lijst, zoek, zonderCodes) {
       k.mail,
       k.taal && "Taal: " + k.taal
     ].filter(Boolean).map(escHtml));
-    rij("Notitie", [escHtml(k.notitieAfdruk)], "ak-note");
+    if (k.notitieAfdruk) rij("Notitie", [escHtml(k.notitieAfdruk)], "ak-note");
     if (!rijen.length) rijen.push("<dt>Adres</dt><dd>&mdash;</dd>");
     h += '<article class="ak-item"><h3>' + escHtml(k.naam) +
       (k.bedrijf ? '<span class="ak-bedrijf">' + escHtml(k.bedrijf) + "</span>" : "") +
@@ -2169,33 +2162,21 @@ function afdrukLijstHtml(lijst, zoek, zonderCodes) {
   });
   return h;
 }
-let laatsteAfdrukHtml = "";
-function bouwAfdrukHtml() {
+function startAfdruk() {
   const zoek = $("zoek").value.toLowerCase().replace(/\s+/g, " ").trim();
+  const doel = $("afdruk");
   const zonderCodes = $("afdrukCodes").checked;
   if (afdrukKeuze === "klant") {
     const k = klanten.find(x => x.id === afdrukKlantId);
-    if (!k) { toast("Deze klant bestaat niet meer."); return null; }
-    return afdrukKlantHtml(k, $("afdrukFotos").checked, zonderCodes);
+    if (!k) { toast("Deze klant bestaat niet meer."); $("afdrukDlg").close(); return; }
+    doel.innerHTML = afdrukKlantHtml(k, $("afdrukFotos").checked, zonderCodes);
+  } else {
+    const lijst = zichtbaar(zoek);
+    if (!lijst.length) { toast("Er zijn geen klanten om af te drukken."); $("afdrukDlg").close(); return; }
+    doel.innerHTML = afdrukLijstHtml(lijst, zoek, zonderCodes);
   }
-  const lijst = zichtbaar(zoek);
-  if (!lijst.length) { toast("Er zijn geen klanten om af te drukken."); return null; }
-  return afdrukLijstHtml(lijst, zoek, zonderCodes);
-}
-function startAfdruk() {
-  const html = bouwAfdrukHtml();
-  if (html === null) { $("afdrukDlg").close(); return; }
-  laatsteAfdrukHtml = html;
-  $("afdruk").innerHTML = html;
   $("afdrukDlg").close();
   window.print();
-}
-function toonAfdrukVoorbeeld() {
-  const html = bouwAfdrukHtml();
-  if (html === null) return;
-  laatsteAfdrukHtml = html;
-  $("afdrukVoorbeeld").innerHTML = html;
-  openVenster($("afdrukVoorbeeldDlg"));
 }
 window.addEventListener("afterprint", () => { $("afdruk").innerHTML = ""; });
 function notitieLinks(p, tekst) {
@@ -2382,17 +2363,13 @@ function kladBewaar() {
     try { localStorage.setItem(KLAD_KEY, JSON.stringify({ id: bewerkId || null, velden: velden, t: Date.now() })); } catch (e) { opslagVol(); }
   }, 400);
 }
-function notitieTellerVeld(taId, telId) {
-  const t = $(taId);
-  const h = $(telId);
-  if (!t || !h) return;
-  const n = t.value.length;
-  if (n >= 900) {
-    h.hidden = false;
-    h.textContent = n >= 1000 ? "De notitie is vol (1000 tekens)." : "Nog " + (1000 - n) + " tekens.";
-  } else { h.hidden = true; h.textContent = ""; }
+function notitieTeller() {
+  [["f-notitie", "notitieTeller"], ["f-notitieAfdruk", "notitieAfdrukTeller"]].forEach(([taId, telId]) => {
+    const n = $(taId).value.length, h = $(telId);
+    h.hidden = n < 900;
+    h.textContent = n < 900 ? "" : n >= 1000 ? "De notitie is vol (1000 tekens)." : "Nog " + (1000 - n) + " tekens.";
+  });
 }
-function notitieTeller() { notitieTellerVeld("f-notitie", "notitieTeller"); notitieTellerVeld("f-notitieAfdruk", "notitieAfdrukTeller"); }
 $("form").addEventListener("input", () => { kladBewaar(); naamHint(); notitieTeller(); });
 function sluitForm() {
   if (JSON.stringify(formVelden()) !== formBegin && !confirm("Je hebt iets ingevuld en niet bewaard. Toch sluiten?")) return;
@@ -2414,40 +2391,33 @@ $("locWis").addEventListener("click", () => {
   $("locWis").hidden = true;
   toast("Locatie gewist.");
 });
+function nominatimZoek(q, code, ms) {
+  // Zoekt bij OpenStreetMap. Geeft null terug bij een fout of als het te lang duurt.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  return fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&countrycodes=" + code + "&q=" + encodeURIComponent(q), { signal: ctrl.signal, headers: { Accept: "application/json" } })
+    .then(r => r.ok ? r.json() : null)
+    .catch(() => null)
+    .then(j => { clearTimeout(timer); return j; });
+}
 function adresBestaat(data) {
   // Controleert het adres bij OpenStreetMap. Lukt de controle niet, dan bewaren we gewoon.
   if (!data.adres || !(data.postcode || data.gemeente)) return Promise.resolve(true);
   const land = landVan(data) || "België";
-  const code = land === "Spanje" ? "es" : "be";
   const q = [data.adres, [data.postcode, data.gemeente].filter(Boolean).join(" "), land].join(", ");
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 6000);
-  return fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=" + code + "&q=" + encodeURIComponent(q), { signal: ctrl.signal, headers: { Accept: "application/json" } })
-    .then(r => r.ok ? r.json() : null)
-    .then(j => { clearTimeout(timer); return Array.isArray(j) ? j.length > 0 : true; })
-    .catch(() => { clearTimeout(timer); return true; });
+  return nominatimZoek(q, land === "Spanje" ? "es" : "be", 6000)
+    .then(j => !Array.isArray(j) || j.length > 0);
 }
 $("f-gemeente").addEventListener("blur", async () => {
   if ($("f-postcode").value.trim()) return;
   const stad = $("f-gemeente").value.trim();
   if (stad.length < 2) return;
-  if (!navigator.onLine) { toast("Geen internet: postcode handmatig invullen."); return; }
+  if (!navigator.onLine) { toast("Geen internet: vul postcode handmatig in."); return; }
   const land = landVan({ postcode: $("f-postcode").value, urbanisatie: $("f-urbanisatie").value }) || "België";
-  const code = land === "Spanje" ? "es" : "be";
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000);
-  try {
-    const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&countrycodes=" + code + "&q=" + encodeURIComponent(stad + ", " + (land === "Spanje" ? "Spanje" : "België")), { headers: { "Accept": "application/json" }, signal: ctrl.signal });
-    clearTimeout(timer);
-    if (!r.ok) { toast("Postcode-lookup mislukt. Vul handmatig in."); return; }
-    const j = await r.json();
-    const pc = j && j[0] && j[0].address && j[0].address.postcode;
-    if (pc) { $("f-postcode").value = String(pc).trim(); kladBewaar(); toast("Postcode ingevuld: " + String(pc).trim()); }
-    else toast("Postcode niet gevonden voor " + stad + ". Vul handmatig in.");
-  } catch (e) {
-    clearTimeout(timer);
-    toast("Postcode-lookup mislukt. Vul handmatig in.");
-  }
+  const j = await nominatimZoek(stad + ", " + land, land === "Spanje" ? "es" : "be", 8000);
+  const pc = j && j[0] && j[0].address && j[0].address.postcode;
+  if (pc) { $("f-postcode").value = String(pc).trim(); kladBewaar(); }
+  else toast("Postcode niet gevonden. Vul handmatig in.");
 });
 let bewaarBezig = false;
 $("form").addEventListener("submit", async ev => {
@@ -2931,9 +2901,6 @@ $("afdrukKnop").addEventListener("click", () => openAfdruk(detailId, "lijst"));
 document.querySelectorAll("#afdrukDlg [data-afdruk]").forEach(b => b.addEventListener("click", () => afdrukKies(b.dataset.afdruk)));
 $("afdrukAnnuleer").addEventListener("click", () => $("afdrukDlg").close());
 $("afdrukStart").addEventListener("click", startAfdruk);
-$("afdrukVoorbeeld").addEventListener("click", toonAfdrukVoorbeeld);
-$("afdrukVoorbeeldSluit").addEventListener("click", () => $("afdrukVoorbeeldDlg").close());
-$("afdrukVoorbeeldPrint").addEventListener("click", () => { $("afdruk").innerHTML = laatsteAfdrukHtml || ""; $("afdrukVoorbeeldDlg").close(); window.print(); });
 document.querySelectorAll("#themaDlg [data-thema]").forEach(b => b.addEventListener("click", () => {
   try {
     if (b.dataset.thema === "auto") localStorage.removeItem(THEMA_KEY);
