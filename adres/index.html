@@ -539,7 +539,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "56";
+const APP_VERSIE = "57";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -2408,15 +2408,26 @@ function adresBestaat(data) {
   return nominatimZoek(q, land === "Spanje" ? "es" : "be", 6000)
     .then(j => !Array.isArray(j) || j.length > 0);
 }
+async function postcodeVoorStad(stad, land) {
+  // Stad opzoeken, daarna het middelpunt terugzoeken voor de postcode.
+  const code = land === "Spanje" ? "es" : "be";
+  const r = await nominatimZoek(stad + ", " + land, code, 8000);
+  const hit = r && r[0];
+  if (!hit || !hit.lat || !hit.lon) return null;
+  try {
+    const j = await fetch("https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=" + encodeURIComponent(hit.lat) + "&lon=" + encodeURIComponent(hit.lon), { headers: { Accept: "application/json" } }).then(x => x.ok ? x.json() : null);
+    const pc = j && j.address && j.address.postcode;
+    return pc ? String(pc).trim() : null;
+  } catch (e) { return null; }
+}
 $("f-gemeente").addEventListener("blur", async () => {
   if ($("f-postcode").value.trim()) return;
   const stad = $("f-gemeente").value.trim();
   if (stad.length < 2) return;
   if (!navigator.onLine) { toast("Geen internet: vul postcode handmatig in."); return; }
   const land = landVan({ postcode: $("f-postcode").value, urbanisatie: $("f-urbanisatie").value }) || "België";
-  const j = await nominatimZoek(stad + ", " + land, land === "Spanje" ? "es" : "be", 8000);
-  const pc = j && j[0] && j[0].address && j[0].address.postcode;
-  if (pc) { $("f-postcode").value = String(pc).trim(); kladBewaar(); }
+  const pc = await postcodeVoorStad(stad, land);
+  if (pc) { $("f-postcode").value = pc; kladBewaar(); }
   else toast("Postcode niet gevonden. Vul handmatig in.");
 });
 let bewaarBezig = false;
