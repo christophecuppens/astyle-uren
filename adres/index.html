@@ -495,9 +495,12 @@
     <input id="f-taal" autocomplete="off" autocapitalize="words" maxlength="60" placeholder="Kies een of meer talen">
     <div class="wieKies" data-doel="f-taal" data-meer="1" data-keuzes="Nederlands|Frans|Engels|Duits|Spaans|Russisch" role="group" aria-label="Talen van de klant"></div>
     <p class="formkop">Extra</p>
-    <label for="f-notitie">Notitie</label>
+    <label for="f-notitie">Notitie (persoonlijk)</label>
     <textarea id="f-notitie" maxlength="1000"></textarea>
     <p class="teller" id="notitieTeller" hidden></p>
+    <label for="f-notitieAfdruk">Notitie (voor afdrukken)</label>
+    <textarea id="f-notitieAfdruk" maxlength="1000"></textarea>
+    <p class="teller" id="notitieAfdrukTeller" hidden></p>
     <div class="err" id="fout" role="alert"></div>
     <div class="acts">
       <button type="button" id="locWis" hidden>Locatie wissen</button>
@@ -536,7 +539,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "53";
+const APP_VERSIE = "54";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -682,6 +685,7 @@ function schoonKlant(k) {
     poort: schoon(k.poort, 40), alarm: schoon(k.alarm, 40), sleutelnr: schoon(k.sleutelnr, 40), sleutel: schoon(k.sleutel, 120),
     koffie: k.koffie === true, drinkgeld: k.drinkgeld === true,
     notitie: String(k.notitie || "").trim().slice(0, 1000),
+    notitieAfdruk: String(k.notitieAfdruk || "").trim().slice(0, 1000),
     lat: Number.isFinite(Number(k.lat)) && k.lat !== "" && k.lat != null ? Number(k.lat) : null,
     lon: Number.isFinite(Number(k.lon)) && k.lon !== "" && k.lon != null ? Number(k.lon) : null,
     acc: Number.isFinite(Number(k.acc)) && k.acc !== "" && k.acc != null && Number(k.acc) >= 0 ? Number(k.acc) : null
@@ -1524,7 +1528,7 @@ function toonEigenLocatie() {
   navigator.geolocation.getCurrentPosition(pos => {
     knop.disabled = false; knop.textContent = oud;
     const c = pos.coords;
-    const straal = Math.max(10, Number.isFinite(c.accuracy) ? c.accuracy : 30);
+    const straal = Math.max(5, Number.isFinite(c.accuracy) ? c.accuracy : 30);
     const ll = [c.latitude, c.longitude];
     if (!eigenStip) {
       eigenKring = L.circle(ll, { radius: straal, weight: 1, color: "#1a73e8", fillColor: "#1a73e8", fillOpacity: .12 }).addTo(kaart);
@@ -1537,7 +1541,7 @@ function toonEigenLocatie() {
   }, () => {
     knop.disabled = false; knop.textContent = oud;
     toast("Locatie ophalen is niet gelukt. Probeer het buiten of bij een raam.");
-  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
 }
 $("kaartGroot").addEventListener("click", () => { kaartVol = !kaartVol; kaartGrootPas(); });
 $("kaartDlg").addEventListener("close", () => { if (kaartVol) { kaartVol = false; kaartGrootPas(); } });
@@ -1934,6 +1938,7 @@ function vulDetail(k, wrap) {
     a.textContent = k.mail; p.appendChild(a); card.appendChild(p);
   }
   if (k.notitie) { const p = document.createElement("p"); p.className = "note"; notitieLinks(p, k.notitie); card.appendChild(p); }
+  if (k.notitieAfdruk) { const p = document.createElement("p"); p.className = "note"; p.style.color = "var(--muted)"; notitieLinks(p, k.notitieAfdruk); card.appendChild(p); }
   const fotosVan = fotos.get(k.id) || [];
   if (fotosVan.length) {
     const rij = document.createElement("div");
@@ -2114,7 +2119,7 @@ function afdrukKlantHtml(k, metFotos, zonderCodes) {
   if (contact) h += "<h2>Contact</h2><dl>" + contact + "</dl>";
   if (toegang) h += "<h2>Toegang</h2><dl>" + toegang + "</dl>";
   if (extra) h += "<h2>Extra</h2><p>" + escHtml(extra) + "</p>";
-  if (k.notitie) h += '<h2>Notitie</h2><p class="ak-note">' + escHtml(k.notitie) + "</p>";
+  if (k.notitieAfdruk) h += '<h2>Notitie</h2><p class="ak-note">' + escHtml(k.notitieAfdruk) + "</p>";
   if (metFotos) {
     const fotosHtml = (fotos.get(k.id) || []).filter(f => f && f.data)
       .map(f => '<img src="' + escHtml(f.data) + '" alt="">').join("");
@@ -2149,7 +2154,7 @@ function afdrukLijstHtml(lijst, zoek, zonderCodes) {
       k.mail,
       k.taal && "Taal: " + k.taal
     ].filter(Boolean).map(escHtml));
-    rij("Notitie", [escHtml(k.notitie)], "ak-note");
+    rij("Notitie", [escHtml(k.notitieAfdruk)], "ak-note");
     if (!rijen.length) rijen.push("<dt>Adres</dt><dd>&mdash;</dd>");
     h += '<article class="ak-item"><h3>' + escHtml(k.naam) +
       (k.bedrijf ? '<span class="ak-bedrijf">' + escHtml(k.bedrijf) + "</span>" : "") +
@@ -2231,8 +2236,8 @@ function openWhatsapp(k) {
   if (!nr) { toast("Deze klant heeft geen telefoonnummer."); return; }
   window.open("https://wa.me/" + nr, "_blank", "noopener");
 }
-const LOC_GOED = 20;
-const LOC_WACHT = 15000;
+const LOC_GOED = 8;
+const LOC_WACHT = 20000;
 function bewaarLocatie(k, knop) {
   if (!navigator.geolocation) { toast("Deze telefoon geeft geen locatie door aan de app."); return; }
   const oud = knop.textContent;
@@ -2309,6 +2314,7 @@ function openForm(k) {
   $("f-taal").value = k ? (k.taal || "") : "";
   $("f-taal").dispatchEvent(new Event("input"));
   $("f-notitie").value = k ? k.notitie : "";
+  $("f-notitieAfdruk").value = k ? (k.notitieAfdruk || "") : "";
   const beginVelden = formVelden();
   const klad = leesKlad();
   if (klad && (klad.id || null) === (bewerkId || null) && klad.velden.some(v => String(v).trim())
@@ -2327,7 +2333,7 @@ function openForm(k) {
 }
 let formBegin = "";
 const FORM_IDS = ["f-naam", "f-bedrijf", "f-adres", "f-postcode", "f-gemeente", "f-urbanisatie", "f-blok", "f-verdieping", "f-appartement",
-  "f-poort", "f-alarm", "f-sleutelnr", "f-sleutel", "f-tel", "f-tellabel", "f-tel2", "f-tel2label", "f-tel3", "f-tel3label", "f-mail", "f-taal", "f-notitie"];
+  "f-poort", "f-alarm", "f-sleutelnr", "f-sleutel", "f-tel", "f-tellabel", "f-tel2", "f-tel2label", "f-tel3", "f-tel3label", "f-mail", "f-taal", "f-notitie", "f-notitieAfdruk"];
 function formVelden() { return FORM_IDS.map(id => $(id).value); }
 function naamHint() {
   const h = $("naamHint");
@@ -2357,9 +2363,9 @@ function kladBewaar() {
     try { localStorage.setItem(KLAD_KEY, JSON.stringify({ id: bewerkId || null, velden: velden, t: Date.now() })); } catch (e) { opslagVol(); }
   }, 400);
 }
-function notitieTeller() {
-  const t = $("f-notitie");
-  const h = $("notitieTeller");
+function notitieTellerVeld(taId, telId) {
+  const t = $(taId);
+  const h = $(telId);
   if (!t || !h) return;
   const n = t.value.length;
   if (n >= 900) {
@@ -2367,6 +2373,7 @@ function notitieTeller() {
     h.textContent = n >= 1000 ? "De notitie is vol (1000 tekens)." : "Nog " + (1000 - n) + " tekens.";
   } else { h.hidden = true; h.textContent = ""; }
 }
+function notitieTeller() { notitieTellerVeld("f-notitie", "notitieTeller"); notitieTellerVeld("f-notitieAfdruk", "notitieAfdrukTeller"); }
 $("form").addEventListener("input", () => { kladBewaar(); naamHint(); notitieTeller(); });
 function sluitForm() {
   if (JSON.stringify(formVelden()) !== formBegin && !confirm("Je hebt iets ingevuld en niet bewaard. Toch sluiten?")) return;
@@ -2401,6 +2408,20 @@ function adresBestaat(data) {
     .then(j => { clearTimeout(timer); return Array.isArray(j) ? j.length > 0 : true; })
     .catch(() => { clearTimeout(timer); return true; });
 }
+$("f-gemeente").addEventListener("blur", async () => {
+  if ($("f-postcode").value.trim()) return;
+  const stad = $("f-gemeente").value.trim();
+  if (stad.length < 2) return;
+  const land = landVan({ postcode: $("f-postcode").value, urbanisatie: $("f-urbanisatie").value }) || "België";
+  const code = land === "Spanje" ? "es" : "be";
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&countrycodes=" + code + "&q=" + encodeURIComponent(stad + ", " + (land === "Spanje" ? "Spanje" : "België")), { headers: { "Accept": "application/json" } });
+    if (!r.ok) return;
+    const j = await r.json();
+    const pc = j && j[0] && j[0].address && j[0].address.postcode;
+    if (pc) { $("f-postcode").value = String(pc).trim(); kladBewaar(); }
+  } catch (e) {}
+});
 let bewaarBezig = false;
 $("form").addEventListener("submit", async ev => {
   ev.preventDefault();
@@ -2419,7 +2440,8 @@ $("form").addEventListener("submit", async ev => {
     tel2: schoon($("f-tel2").value, 40), tel2Label: hoofdletters(schoon($("f-tel2label").value, 20)),
     tel3: schoon($("f-tel3").value, 40), tel3Label: hoofdletters(schoon($("f-tel3label").value, 20)),
     mail: schoon($("f-mail").value, 120), taal: hoofdletters(schoon($("f-taal").value, 60)),
-    notitie: $("f-notitie").value.trim().slice(0, 1000)
+    notitie: $("f-notitie").value.trim().slice(0, 1000),
+    notitieAfdruk: $("f-notitieAfdruk").value.trim().slice(0, 1000)
   };
   // Telefoonnummers met landcode bewaren, zodat bellen, WhatsApp, contact en afdruk hetzelfde nummer tonen.
   data.tel = telNet(data.tel, data);
