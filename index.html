@@ -634,6 +634,7 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
 <script src="gedeeld.js"></script>
 <script>
 "use strict";
+const $ = id => document.getElementById(id);
 const STORE_KEY = "werkuren-test.v1";   // eigen opslag: raakt de gewone Werkuren-app niet aan
 const DAY_NAMES = ["Maandag","Dinsdag","Woensdag","Donderdag","Vrijdag","Zaterdag","Zondag"];   // 7 gelijkwaardige dagen
 // Een losse Safari-pagina heeft een eigen opslag. Die mag niet naar het widget-
@@ -1381,7 +1382,6 @@ function isInWeek(key) {
   return false;
 }
 
-const $ = id => document.getElementById(id);
 function recOf(key) { return state.records[key] || { start: "", end: "", clients: [], purchases: [] }; }
 
 const eur = n => { if (!Number.isFinite(n)) n = 0; const [a, b] = n.toFixed(2).split("."); return "€ " + a.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + (b || "00"); };
@@ -3456,7 +3456,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v85";
+const APP_VER = "v86";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
