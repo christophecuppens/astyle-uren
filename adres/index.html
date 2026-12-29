@@ -219,6 +219,9 @@
   .wieKies { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .wieKies button { min-height: 32px; padding: 4px 11px; font-size: 13px; border-radius: 999px; }
   .wieKies button.aan { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .adresKies { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .adresKies[hidden] { display: none; }
+  .adresKies button { text-align: left; min-height: 34px; padding: 6px 10px; font-size: 14px; line-height: 1.25; border-radius: 10px; }
   
   html[data-thema="donker"] .wieKies button.aan { background: #2c5a94; border-color: #2c5a94; }
 
@@ -341,7 +344,7 @@
       <button type="button" id="testVoeg" hidden>50 testklanten toevoegen</button>
       <button type="button" id="testWis" hidden>Testklanten verwijderen</button>
     </div>
-    <p>De app bewaart bij elke wijziging een kopie van je adressen in de app. De nieuwste 6 kopieën blijven staan. Tik op &ldquo;Bewaar back-up als bestand&rdquo; om een kopie op je telefoon of in iCloud Drive te zetten. Met &ldquo;Contacten uit bestand&rdquo; lees je een .vcf-bestand met contacten in. &ldquo;Alleen nieuwe klanten&rdquo; zet alleen klanten in het bestand die nog niet eerder in een contactbestand zaten, zodat je geen dubbele contacten krijgt.</p>
+    <p>De app bewaart bij elke wijziging een kopie van je adressen in de app. De nieuwste 6 kopieën blijven staan. Foto's zitten niet in die kopieën, maar wel in de back-up als bestand en in de cloud-back-up. Tik op &ldquo;Bewaar back-up als bestand&rdquo; om een kopie op je telefoon of in iCloud Drive te zetten. Met &ldquo;Contacten uit bestand&rdquo; lees je een .vcf-bestand met contacten in. &ldquo;Alleen nieuwe klanten&rdquo; zet alleen klanten in het bestand die nog niet eerder in een contactbestand zaten, zodat je geen dubbele contacten krijgt.</p>
     <p>iPhone kiest zelf in welk account contacten komen. Wil je de klanten apart van je privécontacten? Zet dan in Instellingen &rsaquo; Apps &rsaquo; Contacten &rsaquo; Standaardaccount een apart account, zoals &ldquo;Op mijn iPhone&rdquo; of een apart Google-account. Open daarna het bestand en tik op &ldquo;Voeg alle contacten toe&rdquo;.</p>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
     <input type="file" id="contactBestand" accept=".vcf,.vcard,text/vcard,text/x-vcard,text/plain" hidden>
@@ -367,7 +370,7 @@
         <button type="button" id="cloudLos">Cloud-back-up uitzetten</button>
       </div>
     </div>
-    <p>De app bewaart je adressen dan automatisch in je eigen Firebase-database. Elke week bewaart de app ook een extra weekback-up in de cloud. De gegevens worden versleuteld met je sleutel. Zonder sleutel kan niemand ze lezen, ook niet wie het database-adres kent.</p>
+    <p>De app bewaart je adressen en foto's dan automatisch in je eigen Firebase-database. Elke week bewaart de app ook een extra weekback-up in de cloud. De gegevens worden versleuteld met je sleutel. Zonder sleutel kan niemand ze lezen, ook niet wie het database-adres kent.</p>
   </div>
   </div></div>
   </section>
@@ -408,6 +411,8 @@
     <p class="formkop">Adres</p>
     <label for="f-adres">Straat en huisnummer</label>
     <input id="f-adres" autocomplete="off" autocapitalize="words" maxlength="160" placeholder="Straat en huisnummer">
+    <div class="adresKies" id="adresSuggesties" role="group" aria-label="Straatvoorstellen" hidden></div>
+    <p class="hint" id="adresHint" hidden></p>
     <div class="row">
       <div>
         <label for="f-postcode">Postcode</label>
@@ -466,6 +471,7 @@
         <input id="f-tellabel" autocomplete="off" autocapitalize="words" maxlength="20" placeholder="bv. man of vrouw">
       </div>
     </div>
+    <p class="hint" id="telHint" hidden></p>
     <div class="wieKies" data-doel="f-tellabel" role="group" aria-label="Van wie bij telefoon"></div>
     <div class="row">
       <div>
@@ -539,7 +545,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "57";
+const APP_VERSIE = "58";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -816,7 +822,8 @@ async function leesRemote() {
       catch (e) { const fout = new Error("sleutel"); fout.sleutel = true; throw fout; }
       const weken = Array.isArray(binnen && binnen.weken)
         ? binnen.weken.map(w => ({ t: Number(w && w.t) || 0, klanten: schoonLijst(w && w.klanten) })).filter(w => w.t > 0).slice(0, 4) : [];
-      return { t: Number(j.t) || 0, klanten: schoonLijst(binnen && binnen.klanten), enc: true, weken: weken };
+      return { t: Number(j.t) || 0, klanten: schoonLijst(binnen && binnen.klanten), enc: true, weken: weken,
+        fotos: binnen && binnen.fotos && typeof binnen.fotos === "object" ? binnen.fotos : null };
     }
     if (Array.isArray(j.klanten)) return { t: Number(j.t) || 0, klanten: schoonLijst(j.klanten), enc: false, oud: true, weken: [] };
     return null;
@@ -831,7 +838,7 @@ async function leesRemote() {
   return { t: Number(j.t) || 0, klanten: schoonLijst(j.klanten), enc: false, oud: true, weken: [] };
 }
 async function schrijfRemote() {
-  const enc = await versleutel(JSON.stringify({ klanten: klanten, weken: weekBijwerken() }));
+  const enc = await versleutel(JSON.stringify({ klanten: klanten, weken: weekBijwerken(), fotos: fotosVoorBackup() }));
   const t = Date.now();
   const r = await fetch(await cloudUrl(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: t, enc: enc }) });
   if (!r.ok) throw new Error(String(r.status));
@@ -908,13 +915,14 @@ function cloudHaal(stil) {
       const nieuw = JSON.stringify(rk);
       if (nieuw === lokaal) {
         if (remote.t > sync.laatst) { sync.laatst = remote.t; sync.hash = lokaal; bewaarSyncInstellingen(); toonCloudInfo(); }
+        neemCloudFotosOver(remote.fotos);
         if (remote.oud || !remote.enc) cloudUpload(false);
         return;
       }
       if (lokaal === sync.hash || klanten.length === 0) {
         klanten = rk;
         sync.laatst = remote.t || Date.now(); sync.hash = nieuw; bewaarSyncInstellingen();
-        bewaar(); toon(); wisWeesFotos(); toonCloudInfo();
+        bewaar(); toon(); wisWeesFotos(); neemCloudFotosOver(remote.fotos, true); toonCloudInfo();
         if (remote.oud) cloudUpload(false);
         if (!stil) toast("Adressen uit de cloud geladen.");
         return;
@@ -924,7 +932,7 @@ function cloudHaal(stil) {
       if (confirm(vraag)) {
         klanten = rk;
         sync.laatst = remote.t || Date.now(); sync.hash = nieuw; bewaarSyncInstellingen();
-        bewaar(); toon(); wisWeesFotos(); toonCloudInfo();
+        bewaar(); toon(); wisWeesFotos(); neemCloudFotosOver(remote.fotos, true); toonCloudInfo();
         toast("Adressen uit de cloud geladen.");
       } else {
         cloudUpload(true);
@@ -1158,6 +1166,41 @@ function wisWeesFotos() {
   const ids = new Set(klanten.map(k => k.id));
   Array.from(fotos.keys()).forEach(id => { if (!ids.has(id)) wisFotosVan(id); });
 }
+function fotosVoorBackup() {
+  // Alle foto's van de klanten in de lijst, als tekst. Zo gaan ze mee in de back-up.
+  const uit = {};
+  klanten.forEach(k => {
+    const lijst = (fotos.get(k.id) || []).filter(f => f && /^data:image\//.test(String(f.data || "")));
+    if (lijst.length) uit[k.id] = lijst.map(f => ({ id: f.id, datum: f.datum, data: f.data }));
+  });
+  return uit;
+}
+function fotosUitBackup(raw) {
+  // Zet foto's uit een back-up in de opslag van dit toestel. Bestaande foto's blijven staan.
+  if (!raw || typeof raw !== "object") return Promise.resolve(0);
+  if (!fotoDb) return laadFotos().then(() => fotoDb ? fotosUitBackup(raw) : 0);
+  let n = 0;
+  const taken = [];
+  Object.keys(raw).forEach(klantId => {
+    if (!klanten.some(k => k.id === klantId)) return;
+    const lijst = Array.isArray(raw[klantId]) ? raw[klantId] : [];
+    lijst.forEach(f => {
+      if (!f || !/^data:image\/(jpeg|png|webp);/.test(String(f.data || ""))) return;
+      const foto = { klantId: klantId, id: schoon(String(f.id || ""), 40) || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), data: f.data, datum: Number(f.datum) || Date.now() };
+      if ((fotos.get(klantId) || []).some(x => x.id === foto.id)) return;
+      voegFotoGeheugen(foto);
+      taken.push(bewaarFoto(foto).catch(() => {}));
+      n++;
+    });
+  });
+  return Promise.all(taken).then(() => n);
+}
+function neemCloudFotosOver(raw, altijd) {
+  // Foto's uit de cloud laden. Alleen op een leeg toestel, of als de klantenlijst uit de cloud komt.
+  if (!raw) return;
+  if (!altijd && Array.from(fotos.values()).some(l => l && l.length)) return;
+  fotosUitBackup(raw).then(n => { if (n) detailBijwerken(); });
+}
 function kiesFoto(k) {
   if (!fotoDb) { toast("Foto's bewaren lukt niet op dit toestel."); return; }
   fotoKlantId = k.id;
@@ -1245,6 +1288,7 @@ async function draaiFoto() {
     f.data = nieuw;
     toonFoto(klantId, fotoId);
     detailBijwerken();
+    cloudBewaar();
     toast("Foto gedraaid.");
   } catch (e) { toast("De foto kon niet gedraaid worden."); }
   knop.disabled = false;
@@ -2323,7 +2367,8 @@ function openForm(k) {
     FORM_IDS.forEach((id, i) => { const el = $(id); if (el) el.value = klad.velden[i] || ""; });
     ["f-tellabel", "f-tel2label", "f-tel3label", "f-taal"].forEach(id => $(id).dispatchEvent(new Event("input")));
   }
-  naamHint();
+  dubbelHints();
+  wisStraatVoorstellen();
   notitieTeller();
   $("fout").textContent = "";
   $("locWis").hidden = !(k && k.lat != null && k.lon != null);
@@ -2335,13 +2380,30 @@ let formBegin = "";
 const FORM_IDS = ["f-naam", "f-bedrijf", "f-adres", "f-postcode", "f-gemeente", "f-urbanisatie", "f-blok", "f-verdieping", "f-appartement",
   "f-poort", "f-alarm", "f-sleutelnr", "f-sleutel", "f-tel", "f-tellabel", "f-tel2", "f-tel2label", "f-tel3", "f-tel3label", "f-mail", "f-taal", "f-notitie", "f-notitieAfdruk"];
 function formVelden() { return FORM_IDS.map(id => $(id).value); }
-function naamHint() {
+function dubbelHints() {
+  // Waarschuw al tijdens het invullen als een klant al bestaat (naam, adres of telefoonnummer).
   const h = $("naamHint");
-  if (!h) return;
-  const n = normTekst($("f-naam").value);
-  const dubbel = n.length >= 2 ? klanten.find(k => k.id !== bewerkId && normTekst(k.naam) === n) : null;
-  h.hidden = !dubbel;
-  h.textContent = dubbel ? "Let op: er bestaat al een klant \"" + dubbel.naam + "\"." : "";
+  if (h) {
+    const n = normTekst($("f-naam").value);
+    const dubbel = n.length >= 2 ? klanten.find(k => k.id !== bewerkId && normTekst(k.naam) === n) : null;
+    h.hidden = !dubbel;
+    h.textContent = dubbel ? "Let op: er bestaat al een klant \"" + dubbel.naam + "\"." : "";
+  }
+  const ha = $("adresHint");
+  if (ha) {
+    const a = normTekst($("f-adres").value), pc = normTekst($("f-postcode").value);
+    const bij = a ? klanten.find(k => k.id !== bewerkId && normTekst(k.adres) === a && (!pc || !normTekst(k.postcode) || normTekst(k.postcode) === pc)) : null;
+    ha.hidden = !bij;
+    ha.textContent = bij ? "Let op: dit adres staat al bij klant \"" + bij.naam + "\"." : "";
+  }
+  const ht = $("telHint");
+  if (ht) {
+    const land = { postcode: $("f-postcode").value, urbanisatie: $("f-urbanisatie").value };
+    const nummers = ["f-tel", "f-tel2", "f-tel3"].map(id => nrSleutel(telNet($(id).value, land))).filter(Boolean);
+    const bij = nummers.length ? klanten.find(k => k.id !== bewerkId && [k.tel, k.tel2, k.tel3].map(nrSleutel).some(n => n && nummers.includes(n))) : null;
+    ht.hidden = !bij;
+    ht.textContent = bij ? "Let op: dit telefoonnummer staat al bij klant \"" + bij.naam + "\"." : "";
+  }
 }
 const KLAD_KEY = "astyle-adressen.klad.v1";
 let kladTimer = null;
@@ -2370,10 +2432,11 @@ function notitieTeller() {
     h.textContent = n < 900 ? "" : n >= 1000 ? "De notitie is vol (1000 tekens)." : "Nog " + (1000 - n) + " tekens.";
   });
 }
-$("form").addEventListener("input", () => { kladBewaar(); naamHint(); notitieTeller(); });
+$("form").addEventListener("input", () => { kladBewaar(); dubbelHints(); notitieTeller(); });
 function sluitForm() {
   if (JSON.stringify(formVelden()) !== formBegin && !confirm("Je hebt iets ingevuld en niet bewaard. Toch sluiten?")) return;
   wisKlad();
+  wisStraatVoorstellen();
   $("dlg").close();
 }
 window.addEventListener("beforeunload", ev => {
@@ -2391,23 +2454,89 @@ $("locWis").addEventListener("click", () => {
   $("locWis").hidden = true;
   toast("Locatie gewist.");
 });
-function nominatimZoek(q, code, ms) {
+function nominatimZoek(q, code, ms, aantal) {
   // Zoekt bij OpenStreetMap. Geeft null terug bij een fout of als het te lang duurt.
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
-  return fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&countrycodes=" + code + "&q=" + encodeURIComponent(q), { signal: ctrl.signal, headers: { Accept: "application/json" } })
+  return fetch("https://nominatim.openstreetmap.org/search?format=json&limit=" + (aantal || 1) + "&addressdetails=1&countrycodes=" + code + "&q=" + encodeURIComponent(q), { signal: ctrl.signal, headers: { Accept: "application/json" } })
     .then(r => r.ok ? r.json() : null)
     .catch(() => null)
     .then(j => { clearTimeout(timer); return j; });
 }
 function adresBestaat(data) {
-  // Controleert het adres bij OpenStreetMap. Lukt de controle niet, dan bewaren we gewoon.
-  if (!data.adres || !(data.postcode || data.gemeente)) return Promise.resolve(true);
+  // Controleert het adres bij OpenStreetMap. Geeft terug of het gevonden is, en welke postcode en plaats erbij horen.
+  // Lukt de controle niet (geen internet of een fout), dan bewaren we gewoon.
+  if (!data.adres || !(data.postcode || data.gemeente)) return Promise.resolve({ gevonden: true, postcode: "", plaats: "" });
   const land = landVan(data) || "België";
   const q = [data.adres, [data.postcode, data.gemeente].filter(Boolean).join(" "), land].join(", ");
   return nominatimZoek(q, land === "Spanje" ? "es" : "be", 6000)
-    .then(j => !Array.isArray(j) || j.length > 0);
+    .then(j => {
+      if (!Array.isArray(j)) return { gevonden: true, postcode: "", plaats: "" };
+      const hit = j[0];
+      if (!hit) return { gevonden: false, postcode: "", plaats: "" };
+      const a = hit.address || {};
+      return { gevonden: true,
+        postcode: String(a.postcode || "").trim(),
+        plaats: String(a.city || a.town || a.village || a.municipality || "").trim() };
+    });
 }
+let adresZoekTimer = null, adresZoekNr = 0;
+function wisStraatVoorstellen() {
+  clearTimeout(adresZoekTimer);
+  adresZoekTimer = null;
+  adresZoekNr++;
+  const box = $("adresSuggesties");
+  if (box) { box.hidden = true; box.textContent = ""; }
+}
+function toonStraatVoorstellen() {
+  // Zoekt straten die passen bij wat je typt, met de postcode en gemeente. Een tik vult het adres in.
+  adresZoekTimer = null;
+  if (!$("dlg").open) return;
+  const box = $("adresSuggesties");
+  if (!box) return;
+  const straat = $("f-adres").value.trim();
+  const postcode = $("f-postcode").value.trim();
+  const gemeente = $("f-gemeente").value.trim();
+  if (straat.length < 4 || (!postcode && gemeente.length < 2) || !navigator.onLine) { box.hidden = true; box.textContent = ""; return; }
+  const land = landVan({ postcode: postcode, urbanisatie: $("f-urbanisatie").value }) || "België";
+  const q = [straat, [postcode, gemeente].filter(Boolean).join(" "), land].join(", ");
+  const nr = ++adresZoekNr;
+  nominatimZoek(q, land === "Spanje" ? "es" : "be", 5000, 5).then(j => {
+    if (nr !== adresZoekNr) return;
+    box.textContent = "";
+    const gezien = new Set();
+    (Array.isArray(j) ? j : []).forEach(hit => {
+      const a = (hit && hit.address) || {};
+      const straatNaam = String(a.road || a.pedestrian || a.footway || "").trim();
+      if (!straatNaam) return;
+      const straatTekst = hoofdletters([straatNaam, a.house_number || ""].filter(Boolean).join(" "));
+      const pc = String(a.postcode || "").trim();
+      const plaats = String(a.city || a.town || a.village || a.municipality || "").trim();
+      const sleutel = normTekst(straatTekst + " " + pc);
+      if (gezien.has(sleutel)) return;
+      gezien.add(sleutel);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = straatTekst + (pc ? ", " + pc : "") + (plaats ? " " + plaats : "");
+      b.title = "Neem dit adres over";
+      b.addEventListener("click", () => {
+        $("f-adres").value = straatTekst;
+        if (pc && !$("f-postcode").value.trim()) $("f-postcode").value = pc;
+        if (plaats && !$("f-gemeente").value.trim()) $("f-gemeente").value = hoofdletters(plaats);
+        wisStraatVoorstellen();
+        kladBewaar();
+        dubbelHints();
+      });
+      box.appendChild(b);
+    });
+    box.hidden = !box.children.length;
+  });
+}
+$("f-adres").addEventListener("input", () => {
+  clearTimeout(adresZoekTimer);
+  adresZoekNr++;
+  adresZoekTimer = setTimeout(toonStraatVoorstellen, 900);
+});
 async function postcodeVoorStad(stad, land) {
   // Stad opzoeken, daarna het middelpunt terugzoeken voor de postcode.
   const code = land === "Spanje" ? "es" : "be";
@@ -2471,18 +2600,26 @@ $("form").addEventListener("submit", async ev => {
     const zelfdeNr = klanten.find(k => k.id !== bewerkId && [k.tel, k.tel2, k.tel3].map(nrSleutel).some(n => n && nummers.includes(n)));
     if (zelfdeNr && !confirm("Het telefoonnummer staat al bij klant \"" + zelfdeNr.naam + "\". Toch bewaren?")) return;
   }
+  const mail = normTekst(data.mail);
+  if (mail) {
+    const zelfdeMail = klanten.find(k => k.id !== bewerkId && normTekst(k.mail) === mail);
+    if (zelfdeMail && !confirm("Het e-mailadres staat al bij klant \"" + zelfdeMail.naam + "\". Toch bewaren?")) return;
+  }
   const vreemd = [["f-tel", data.tel], ["f-tel2", data.tel2], ["f-tel3", data.tel3]].filter(x => nrGek(x[1]));
   if (vreemd.length && !confirm("Het telefoonnummer \"" + vreemd[0][1] + "\" lijkt geen geldig nummer. Toch bewaren?")) { $(vreemd[0][0]).focus(); return; }
   const submitKnop = ev.submitter || $("form").querySelector("button[type=submit]");
   const oudLabel = submitKnop ? submitKnop.textContent : "";
   bewaarBezig = true;
   if (submitKnop) { submitKnop.disabled = true; submitKnop.textContent = "Adres controleren…"; }
-  const gevonden = await adresBestaat(data);
+  const controle = await adresBestaat(data);
   bewaarBezig = false;
   if (submitKnop) { submitKnop.disabled = false; submitKnop.textContent = oudLabel; }
-  if (!gevonden) {
+  if (!controle.gevonden) {
     const vraag = "Het adres \"" + volAdres(data) + "\" is niet gevonden. Controleer straat, nummer en postcode. Toch bewaren?";
     if (!confirm(vraag)) { $("f-adres").focus(); return; }
+  } else if (controle.postcode && data.postcode && normTekst(controle.postcode) !== normTekst(data.postcode)) {
+    const vraag = "Volgens OpenStreetMap hoort dit adres bij postcode " + controle.postcode + ", niet bij " + data.postcode + ". Controleer de postcode. Toch bewaren?";
+    if (!confirm(vraag)) { $("f-postcode").focus(); return; }
   }
   let nieuwId = null;
   if (bewerkId) {
@@ -2494,6 +2631,7 @@ $("form").addEventListener("submit", async ev => {
   }
   bewaar();
   wisKlad();
+  wisStraatVoorstellen();
   $("dlg").close();
   if (nieuwId) $("zoek").value = "";
   toon();
@@ -2569,7 +2707,9 @@ backupKnoppen.forEach(b => b.addEventListener("click", () => {
   if (open) setTimeout(() => b.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
 }));
 $("backupFile").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify({ app: "astyle-adressen", versie: 1, datum: new Date().toISOString(), klanten: klanten }, null, 2)], { type: "application/json" });
+  const fotoMap = fotosVoorBackup();
+  const nFotos = Object.keys(fotoMap).reduce((s, id) => s + fotoMap[id].length, 0);
+  const blob = new Blob([JSON.stringify({ app: "astyle-adressen", versie: 2, datum: new Date().toISOString(), klanten: klanten, fotos: fotoMap })], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const d = new Date(), p = n => String(n).padStart(2, "0");
   const a = document.createElement("a");
@@ -2581,7 +2721,7 @@ $("backupFile").addEventListener("click", () => {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   bewaarBestandTijd();
   toonBackupInfo();
-  toast("Back-up als bestand bewaard.");
+  toast("Back-up als bestand bewaard." + (nFotos ? " Met " + nFotos + (nFotos === 1 ? " foto." : " foto's.") : ""));
 });
 $("bestandWaarschuwing").addEventListener("click", () => openVenster($("backupDlg")));
 function testAantal() { return klanten.filter(k => k.id.indexOf(TEST_ID) === 0).length; }
@@ -2630,7 +2770,7 @@ $("cloudKoppel").addEventListener("click", () => {
       if (remote && remote.oud) sync.oud = true;
       if (rk.length) {
         if (!klanten.length || confirm("De cloud heeft al " + rk.length + " klanten. Wil je die laden en je huidige lijst vervangen?")) {
-          klanten = rk; bewaar(); toon(); wisWeesFotos();
+          klanten = rk; bewaar(); toon(); wisWeesFotos(); neemCloudFotosOver(remote && remote.fotos, true);
         } else {
           cloudUpload(true);
         }
@@ -2694,7 +2834,10 @@ $("restoreFile").addEventListener("change", () => {
     bewaar();
     toon();
     wisWeesFotos();
-    toast(nieuw.length + " klanten teruggezet.");
+    const fotoMap = data && !Array.isArray(data) ? data.fotos : null;
+    const klaar = n => toast(nieuw.length + " klanten" + (n ? " en " + n + (n === 1 ? " foto" : " foto's") : "") + " teruggezet.");
+    if (fotoMap) fotosUitBackup(fotoMap).then(n => { detailBijwerken(); if (n) cloudBewaar(); klaar(n); });
+    else klaar(0);
   };
   r.onerror = () => toast("Het bestand kon niet gelezen worden.");
   r.readAsText(f);
@@ -2828,6 +2971,7 @@ $("fotoBestand").addEventListener("change", async e => {
       n++;
     } catch (err) { if (err && (err.name === "QuotaExceededError" || /quota/i.test(String(err.message || "")))) vol = true; }
   }
+  if (n) cloudBewaar();
   detailBijwerken();
   if (vol) toast("De opslag van de telefoon is vol. Verwijder een paar foto's en probeer opnieuw.");
   else if (n === 0) toast("De foto kon niet toegevoegd worden.");
@@ -2843,6 +2987,7 @@ $("fotoWis").addEventListener("click", () => {
   wisFotoDb(klantId, fotoId);
   fotoOpen = null;
   $("fotoDlg").close();
+  cloudBewaar();
   detailBijwerken();
   toast("Foto verwijderd.");
 });
