@@ -307,6 +307,7 @@
   <p class="waarschuwing" id="cloudWaarschuwing" role="status" hidden></p>
   <p class="waarschuwing" id="bestandWaarschuwing" role="status" hidden></p>
   <p class="waarschuwing" id="offlineWaarschuwing" role="status" hidden></p>
+  <p class="waarschuwing" id="safariHint" role="status" hidden>Je kijkt naar een losse Safari-pagina met eigen gegevens. Open de app via het icoon op je beginscherm om je echte adressen te zien.</p>
   <div class="search">
     <input id="zoek" type="search" placeholder="Zoek op naam, adres of plaats" autocomplete="off" autocapitalize="words" enterkeyhint="search" aria-label="Klant zoeken">
     <button id="wis" aria-label="Zoeken wissen" hidden>&#10005;</button>
@@ -541,11 +542,12 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="afdruk" aria-hidden="true"></div>
 
+<script src="../gedeeld.js"></script>
 <script src="vendor/leaflet.js"></script>
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "58";
+const APP_VERSIE = "59";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -557,16 +559,9 @@ $("versie").textContent = "v" + APP_VERSIE;
 const TEST_MODUS = new URLSearchParams(location.search).has("test");
 $("testVoeg").hidden = !TEST_MODUS;
 const THEMA_KEY = "astyle-adressen.thema.v1";
-function leesThema() {
-  try { const t = localStorage.getItem(THEMA_KEY); return t === "licht" || t === "donker" ? t : "auto"; }
-  catch (e) { return "auto"; }
-}
+// Thema-code staat in gedeeld.js.
 function themaPas() {
-  const t = leesThema();
-  const donker = t === "donker" || (t === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.setAttribute("data-thema", donker ? "donker" : "licht");
-  const m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.setAttribute("content", donker ? "#0e1620" : "#d70015");
+  const t = Astyle.themaPas(THEMA_KEY, "#d70015", "#0e1620");
   Array.from(document.querySelectorAll("#themaDlg [data-thema]")).forEach(b => b.classList.toggle("aan", b.dataset.thema === t));
 }
 themaPas();
@@ -948,11 +943,9 @@ function laad() {
   catch (e) { return []; }
 }
 function leesBackups() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(BACKUP_KEY) || "[]");
-    if (!Array.isArray(raw)) return [];
-    return raw.map(b => ({ t: Number(b && b.t) || 0, klanten: schoonLijst(b && b.klanten) })).filter(b => b.t > 0);
-  } catch (e) { return []; }
+  const raw = Astyle.backupLees(BACKUP_KEY);
+  if (!Array.isArray(raw)) return [];
+  return raw.map(b => ({ t: Number(b && b.t) || 0, klanten: schoonLijst(b && b.klanten) })).filter(b => b.t > 0);
 }
 function datumTekst(t) {
   const d = new Date(t);
@@ -997,7 +990,7 @@ function bewaarBackup() {
   if (lijst.length && JSON.stringify(lijst[0].klanten) === tekst) return;
   lijst.unshift({ t: Date.now(), klanten: JSON.parse(tekst) });
   while (lijst.length > KEEP_BACKUPS) lijst.pop();
-  try { localStorage.setItem(BACKUP_KEY, JSON.stringify(lijst)); } catch (e) { opslagVol(); }
+  if (!Astyle.backupBewaar(BACKUP_KEY, lijst)) opslagVol();
 }
 let opslagVolTimer = null;
 function opslagVol() {
@@ -1312,19 +1305,7 @@ function adresTekst(k) {
   return [volAdres(k), laagAdres(k)].filter(Boolean).join(", ");
 }
 function kopieer(tekst, melding) {
-  const klaar = ok => toast(ok ? (melding || "Adres gekopieerd.") : "Kopi\u00ebren is niet gelukt. Houd het adres ingedrukt om het te kopi\u00ebren.");
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(tekst).then(() => klaar(true), () => klaar(oudKopieer(tekst)));
-  } else klaar(oudKopieer(tekst));
-}
-function oudKopieer(tekst) {
-  const t = document.createElement("textarea");
-  t.value = tekst; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
-  document.body.appendChild(t); t.select(); t.setSelectionRange(0, tekst.length);
-  let ok = false;
-  try { ok = document.execCommand("copy"); } catch (e) {}
-  document.body.removeChild(t);
-  return ok;
+  Astyle.kopieerNaarKlembord(tekst).then(ok => toast(ok ? (melding || "Adres gekopieerd.") : "Kopi\u00ebren is niet gelukt. Houd het adres ingedrukt om het te kopi\u00ebren."));
 }
 function normTekst(s) {
   return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -3041,6 +3022,7 @@ window.addEventListener("online", toonOffline);
 window.addEventListener("offline", toonOffline);
 laadSync();
 toonOffline();
+Astyle.volgStandalone(pwa => Astyle.toonSafariHint($("safariHint"), pwa));
 laadWeken();
 klanten = laad();
 toon();
@@ -3058,13 +3040,10 @@ document.querySelectorAll("#afdrukDlg [data-afdruk]").forEach(b => b.addEventLis
 $("afdrukAnnuleer").addEventListener("click", () => $("afdrukDlg").close());
 $("afdrukStart").addEventListener("click", startAfdruk);
 document.querySelectorAll("#themaDlg [data-thema]").forEach(b => b.addEventListener("click", () => {
-  try {
-    if (b.dataset.thema === "auto") localStorage.removeItem(THEMA_KEY);
-    else localStorage.setItem(THEMA_KEY, b.dataset.thema);
-  } catch (e) {}
+  Astyle.themaBewaar(THEMA_KEY, b.dataset.thema);
   themaPas();
 }));
-if (window.matchMedia) { try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themaPas); } catch (e) {} }
+Astyle.themaVolgSysteem(THEMA_KEY, () => themaPas());
 try {
   const actie = new URLSearchParams(location.search).get("actie");
   if (actie === "nieuw" || actie === "kaart") {
