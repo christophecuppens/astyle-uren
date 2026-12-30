@@ -314,6 +314,11 @@
   .backup .btns button { width: 100%; }
   .backup input { margin: 4px 0 8px; font-size: 15px; }
   .backup label { display: block; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .prulitem { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
+  .prulitem .prulnaam { display: flex; flex-direction: column; gap: 2px; }
+  .prulitem .prulnaam span { font-size: 13px; color: var(--muted); line-height: 1.3; }
+  .prulitem .btns { display: flex; flex-direction: row; gap: 8px; margin-top: 8px; }
+  .prulitem .btns button { flex: 1 1 0; min-width: 0; width: auto; padding: 6px 8px; font-size: 14px; }
   /* Afdrukken: alleen de afdrukpagina (#afdruk) gaat naar de printer. */
   #afdruk { display: none; }
   .afdrukvink { display: flex; align-items: center; gap: 9px; margin: 14px 0 0; font-size: 15px; color: var(--text); }
@@ -398,11 +403,13 @@
     <div class="backupknoppen">
       <button type="button" class="backupknop" data-doel="backupPaneel" aria-expanded="false" aria-controls="backupPaneel">Back-up</button>
       <button type="button" class="backupknop" data-doel="cloudPaneel" aria-expanded="false" aria-controls="cloudPaneel">Cloud-back-up</button>
+      <button type="button" class="backupknop" data-doel="prulPaneel" aria-expanded="false" aria-controls="prulPaneel">Prullenbak<span id="prulTeller"></span></button>
     </div>
   <div class="backuppaneel" id="backupPaneel"><div class="backupbinnen">
   <div class="backup">
     <p id="backupInfo">Nog geen automatische back-up.</p>
     <p id="backupBestandInfo">Nog geen back-up als bestand bewaard.</p>
+    <p id="fotoInfo">Foto's: geen.</p>
     <div class="btns">
       <button type="button" id="backupRestore" disabled>Nieuwste back-up herstellen</button>
       <button type="button" id="backupFile">Bewaar back-up als bestand</button>
@@ -410,10 +417,12 @@
       <button type="button" id="contactVoeg">Contacten uit bestand toevoegen&hellip;</button>
       <button type="button" id="contactAlles">Alle klanten als contacten</button>
       <button type="button" id="contactNieuw">Alleen nieuwe klanten als contacten</button>
+      <button type="button" id="contactBij" hidden>Gewijzigde klanten als contacten</button>
+      <button type="button" id="fotoKlein">Foto's verkleinen</button>
       <button type="button" id="testVoeg" hidden>50 testklanten toevoegen</button>
       <button type="button" id="testWis" hidden>Testklanten verwijderen</button>
     </div>
-    <p>De app bewaart bij elke wijziging een kopie van je adressen in de app. De nieuwste 6 kopieën blijven staan. Foto's zitten niet in die kopieën, maar wel in de back-up als bestand en in de cloud-back-up. Tik op &ldquo;Bewaar back-up als bestand&rdquo; om een kopie op je telefoon of in iCloud Drive te zetten. Met &ldquo;Contacten uit bestand&rdquo; lees je een .vcf-bestand met contacten in. &ldquo;Alleen nieuwe klanten&rdquo; zet alleen klanten in het bestand die nog niet eerder in een contactbestand zaten, zodat je geen dubbele contacten krijgt.</p>
+    <p>De app bewaart bij elke wijziging een kopie van je adressen in de app. De nieuwste 6 kopieën blijven staan. Foto's zitten niet in die kopieën, maar wel in de back-up als bestand en in de cloud-back-up. Tik op &ldquo;Bewaar back-up als bestand&rdquo; om een kopie op je telefoon of in iCloud Drive te zetten. Met &ldquo;Contacten uit bestand&rdquo; lees je een .vcf-bestand met contacten in. &ldquo;Alleen nieuwe klanten&rdquo; zet alleen klanten in het bestand die nog niet eerder in een contactbestand zaten, zodat je geen dubbele contacten krijgt. &ldquo;Gewijzigde klanten als contacten&rdquo; zet alleen klanten in het bestand waarvan de gegevens veranderden sinds ze als contact bewaard werden. Tik bij één klant op &ldquo;Contact&rdquo; en kies op de iPhone &ldquo;Toevoegen aan bestaand contact&rdquo; om dat contact bij te werken. Met &ldquo;Foto&rsquo;s verkleinen&rdquo; maak je de foto&rsquo;s kleiner, zodat de back-up en de cloud sneller gaan.</p>
     <p>iPhone kiest zelf in welk account contacten komen. Wil je de klanten apart van je privécontacten? Zet dan in Instellingen &rsaquo; Apps &rsaquo; Contacten &rsaquo; Standaardaccount een apart account, zoals &ldquo;Op mijn iPhone&rdquo; of een apart Google-account. Open daarna het bestand en tik op &ldquo;Voeg alle contacten toe&rdquo;.</p>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
     <input type="file" id="contactBestand" accept=".vcf,.vcard,text/vcard,text/x-vcard,text/plain" hidden>
@@ -440,6 +449,12 @@
       </div>
     </div>
     <p>De app bewaart je adressen en foto's dan automatisch in je eigen Firebase-database. Elke week bewaart de app ook een extra weekback-up in de cloud. De gegevens worden versleuteld met je sleutel. Zonder sleutel kan niemand ze lezen, ook niet wie het database-adres kent.</p>
+  </div>
+  </div></div>
+  <div class="backuppaneel" id="prulPaneel"><div class="backupbinnen">
+  <div class="backup">
+    <p id="prulInfo">Geen verwijderde klanten.</p>
+    <div id="prulLijst"></div>
   </div>
   </div></div>
   </section>
@@ -625,10 +640,14 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "70";
+const APP_VERSIE = "71";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
+const PRULLEN_KEY = "astyle-adressen.prullenbak.v1";
+const PRULLEN_DAGEN = 30;
+const PRULLEN_MAX = 30;
 let klanten = [];
+let prullen = [];
 let bewerkId = null;
 
 function $(id) { return document.getElementById(id); }
@@ -1200,7 +1219,8 @@ function deelKlant(k) {
 // Foto's per klant. Ze staan alleen op dit toestel (in de opslag van de browser),
 // niet in de cloud-back-up. Daardoor blijven de adressen klein en snel.
 const FOTO_DB = "astyle-adressen-fotos";
-const FOTO_MAX = 640;
+const FOTO_MAX = 512;
+const FOTO_KWALITEIT = 0.55;
 let fotoDb = null;
 let fotos = new Map();
 let fotoKlantId = null;
@@ -1235,6 +1255,7 @@ function laadFotos() {
     alle.forEach(voegFotoGeheugen);
     wisWeesFotos();
     detailBijwerken();
+    toonFotoInfo();
   }).catch(() => { fotoDb = null; });
 }
 function bewaarFoto(f) {
@@ -1255,27 +1276,82 @@ function wisFotoDb(klantId, fotoId) {
     tx.onerror = () => res();
   });
 }
-function maakFotoKlein(file) {
+function fotoVerwerk(bron, max, kwaliteit) {
   return new Promise((res, rej) => {
-    if (!file || !/^image\//.test(file.type || "")) return rej(new Error("geen afbeelding"));
-    const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      URL.revokeObjectURL(url);
       let w = img.naturalWidth, h = img.naturalHeight;
       if (!w || !h) return rej(new Error("leeg"));
-      const s = Math.min(1, FOTO_MAX / Math.max(w, h));
+      const s = Math.min(1, max / Math.max(w, h));
       w = Math.max(1, Math.round(w * s)); h = Math.max(1, Math.round(h * s));
       const c = document.createElement("canvas");
       c.width = w; c.height = h;
       const g = c.getContext("2d");
       g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
       g.drawImage(img, 0, 0, w, h);
-      try { res(c.toDataURL("image/jpeg", 0.6)); } catch (e) { rej(e); }
+      try { res(c.toDataURL("image/jpeg", kwaliteit)); } catch (e) { rej(e); }
     };
-    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("geen afbeelding")); };
-    img.src = url;
+    img.onerror = () => rej(new Error("geen afbeelding"));
+    img.src = bron;
   });
+}
+function maakFotoKlein(file) {
+  if (!file || !/^image\//.test(file.type || "")) return Promise.reject(new Error("geen afbeelding"));
+  const url = URL.createObjectURL(file);
+  return fotoVerwerk(url, FOTO_MAX, FOTO_KWALITEIT).then(data => { URL.revokeObjectURL(url); return data; },
+    err => { URL.revokeObjectURL(url); throw err; });
+}
+function fotoBytes(data) {
+  const s = String(data || "");
+  const i = s.indexOf(",");
+  return i < 0 ? 0 : Math.round((s.length - i - 1) * 3 / 4);
+}
+function maatTekst(bytes) {
+  if (!bytes) return "0 kB";
+  if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " kB";
+  return (bytes / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
+}
+let fotoKleinBezig = false;
+function toonFotoInfo() {
+  const el = $("fotoInfo");
+  if (!el) return;
+  let n = 0, bytes = 0;
+  fotos.forEach(lijst => (lijst || []).forEach(f => { if (f && f.data) { n++; bytes += fotoBytes(f.data); } }));
+  el.textContent = n ? "Foto's: " + n + (n === 1 ? " foto" : " foto's") + ", samen " + maatTekst(bytes) + "." : "Foto's: geen.";
+  const knop = $("fotoKlein");
+  if (knop && !fotoKleinBezig) knop.disabled = n === 0;
+}
+async function verkleinFotos() {
+  if (fotoKleinBezig) return;
+  fotoKleinBezig = true;
+  const knop = $("fotoKlein");
+  if (knop) { knop.disabled = true; knop.textContent = "Bezig\u2026"; }
+  let aantal = 0, voor = 0, na = 0;
+  for (const [klantId, lijst] of Array.from(fotos.entries())) {
+    for (const f of lijst || []) {
+      if (!f || !/^data:image\/(jpeg|png|webp);/.test(String(f.data || ""))) continue;
+      const oud = fotoBytes(f.data);
+      voor += oud; na += oud;
+      try {
+        const klein = await fotoVerwerk(f.data, FOTO_MAX, FOTO_KWALITEIT);
+        const nieuw = fotoBytes(klein);
+        if (nieuw > 0 && nieuw < oud * 0.85) {
+          await bewaarFoto({ klantId: klantId, id: f.id, data: klein, datum: f.datum });
+          f.data = klein;
+          na += nieuw - oud;
+          aantal++;
+        }
+      } catch (e) {}
+    }
+  }
+  fotoKleinBezig = false;
+  if (knop) knop.textContent = "Foto's verkleinen";
+  detailBijwerken();
+  toonFotoInfo();
+  if (aantal) {
+    cloudBewaar();
+    toast(voor > na ? aantal + (aantal === 1 ? " foto verkleind. " : " foto's verkleind. ") + maatTekst(voor - na) + " minder." : aantal + (aantal === 1 ? " foto verkleind." : " foto's verkleind."));
+  } else toast("De foto's zijn al klein genoeg.");
 }
 function wisFotosVan(klantId) {
   const lijst = fotos.get(klantId) || [];
@@ -1287,9 +1363,107 @@ function wisFotosVan(klantId) {
   lijst.forEach(f => wisFotoDb(klantId, f.id));
 }
 function wisWeesFotos() {
-  // Wis foto's van klanten die niet meer in de lijst staan.
+  // Wis foto's van klanten die niet meer in de lijst of de prullenbak staan.
   const ids = new Set(klanten.map(k => k.id));
+  prullen.forEach(x => ids.add(x.klant.id));
   Array.from(fotos.keys()).forEach(id => { if (!ids.has(id)) wisFotosVan(id); });
+}
+function leesPrullen() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PRULLEN_KEY) || "[]");
+    if (!Array.isArray(raw)) return [];
+    const grens = Date.now() - PRULLEN_DAGEN * 24 * 60 * 60 * 1000;
+    return raw.map(x => ({ t: Number(x && x.t) || 0, plek: Math.max(0, Number(x && x.plek) || 0), klant: schoonKlant(x && x.klant) }))
+      .filter(x => x.t > grens && x.klant)
+      .sort((a, b) => b.t - a.t).slice(0, PRULLEN_MAX);
+  } catch (e) { return []; }
+}
+function bewaarPrullen() {
+  try { localStorage.setItem(PRULLEN_KEY, JSON.stringify(prullen)); } catch (e) { opslagVol(); }
+}
+function prullenBij() {
+  // Laad de prullenbak en wis koppen die ouder zijn dan 30 dagen.
+  prullen = leesPrullen();
+  bewaarPrullen();
+  toonPrullen();
+}
+function prullenZet(k, plek) {
+  // Zet een verwijderde klant in de prullenbak. De foto's blijven bewaard.
+  prullen = prullen.filter(x => x.klant.id !== k.id);
+  prullen.unshift({ t: Date.now(), plek: Math.max(0, plek), klant: JSON.parse(JSON.stringify(k)) });
+  while (prullen.length > PRULLEN_MAX) {
+    const weg = prullen.pop();
+    if (!klanten.some(x => x.id === weg.klant.id)) wisFotosVan(weg.klant.id);
+  }
+  bewaarPrullen();
+  toonPrullen();
+}
+function herstelKlant(id) {
+  const i = prullen.findIndex(x => x.klant.id === id);
+  if (i < 0) return false;
+  const item = prullen[i];
+  prullen.splice(i, 1);
+  bewaarPrullen();
+  if (!klanten.some(x => x.id === id)) {
+    klanten.splice(Math.min(Math.max(item.plek, 0), klanten.length), 0, item.klant);
+    detailId = id;
+    bewaar();
+    toon();
+  }
+  toonPrullen();
+  return true;
+}
+function prulWeg(id) {
+  const i = prullen.findIndex(x => x.klant.id === id);
+  if (i < 0) return;
+  if (!klanten.some(x => x.id === id)) wisFotosVan(id);
+  prullen.splice(i, 1);
+  bewaarPrullen();
+  toonPrullen();
+}
+function toonPrullen() {
+  const wrap = $("prulLijst");
+  if (!wrap) return;
+  $("prulTeller").textContent = prullen.length ? " (" + prullen.length + ")" : "";
+  $("prulInfo").textContent = prullen.length
+    ? "Verwijderde klanten en hun foto's blijven " + PRULLEN_DAGEN + " dagen bewaard. Daarna worden ze definitief gewist."
+    : "Geen verwijderde klanten.";
+  wrap.textContent = "";
+  prullen.forEach(item => {
+    const k = item.klant;
+    const rij = document.createElement("div");
+    rij.className = "prulitem";
+    const kop = document.createElement("div");
+    kop.className = "prulnaam";
+    const b = document.createElement("b");
+    b.textContent = k.naam;
+    kop.appendChild(b);
+    const adr = adresTekst(k);
+    if (adr) { const s = document.createElement("span"); s.textContent = adr; kop.appendChild(s); }
+    const dat = document.createElement("span");
+    dat.textContent = "Verwijderd op " + datumKort(item.t);
+    kop.appendChild(dat);
+    rij.appendChild(kop);
+    const knoppen = document.createElement("div");
+    knoppen.className = "btns";
+    const terug = document.createElement("button");
+    terug.type = "button";
+    terug.textContent = "Terugzetten";
+    terug.addEventListener("click", () => { if (herstelKlant(k.id)) toast("Klant teruggezet."); });
+    knoppen.appendChild(terug);
+    const weg = document.createElement("button");
+    weg.type = "button";
+    weg.className = "danger";
+    weg.textContent = "Definitief wissen";
+    weg.addEventListener("click", () => {
+      if (!confirm("Klant \"" + k.naam + "\" definitief wissen? Dit kan niet ongedaan gemaakt worden.")) return;
+      prulWeg(k.id);
+      toast("Klant definitief gewist.");
+    });
+    knoppen.appendChild(weg);
+    rij.appendChild(knoppen);
+    wrap.appendChild(rij);
+  });
 }
 function fotosVoorBackup() {
   // Alle foto's van de klanten in de lijst, als tekst. Zo gaan ze mee in de back-up.
@@ -1393,7 +1567,7 @@ function draaiDataUrl(data, hoek) {
       g.translate(c.width / 2, c.height / 2);
       g.rotate(hoek * Math.PI / 180);
       g.drawImage(img, -w / 2, -h / 2);
-      try { res(c.toDataURL("image/jpeg", 0.6)); } catch (e) { rej(e); }
+      try { res(c.toDataURL("image/jpeg", FOTO_KWALITEIT)); } catch (e) { rej(e); }
     };
     img.onerror = () => rej(new Error("geen afbeelding"));
     img.src = data;
@@ -1520,13 +1694,14 @@ function bewaarContact(k) {
     return Promise.resolve(false);
   };
   deel().then(gelukt => {
-    if (gelukt) { onthoudContactIds([k.id]); toon(); return; }
+    if (gelukt) { onthoudContactIds([k.id]); onthoudContactStand([k]); toon(); return; }
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = naam;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
     onthoudContactIds([k.id]);
+    onthoudContactStand([k]);
     toon();
     toast("Contactbestand bewaard. Open het om " + k.naam + " aan je Contacten toe te voegen.");
   });
@@ -1546,18 +1721,65 @@ function onthoudContactIds(ids) {
   try { localStorage.setItem(CONTACT_KEY, JSON.stringify(over)); } catch (e) { opslagVol(); }
   toonContactKnoppen();
 }
+const CONTACT_STAND_KEY = "astyle-adressen.contactstand.v1";
+function contactVinger(k) {
+  // Vingerafdruk van de gegevens die in een contact staan. Zo zie je of een contact verouderd is.
+  const tekst = vcard(k, true);
+  let h = 5381;
+  for (let i = 0; i < tekst.length; i++) h = ((h << 5) + h + tekst.charCodeAt(i)) | 0;
+  return tekst.length + "-" + (h >>> 0).toString(36);
+}
+function leesContactStand() {
+  try {
+    const j = JSON.parse(localStorage.getItem(CONTACT_STAND_KEY) || "{}");
+    return j && typeof j === "object" && !Array.isArray(j) ? j : {};
+  } catch (e) { return {}; }
+}
+function bewaarContactStand(s) {
+  try { localStorage.setItem(CONTACT_STAND_KEY, JSON.stringify(s)); } catch (e) { opslagVol(); }
+}
+function onthoudContactStand(lijst) {
+  const s = leesContactStand();
+  lijst.forEach(k => { s[k.id] = contactVinger(k); });
+  const ids = new Set(klanten.map(k => k.id));
+  Object.keys(s).forEach(id => { if (!ids.has(id)) delete s[id]; });
+  bewaarContactStand(s);
+  toonContactKnoppen();
+}
+function contactStandBij() {
+  // Klanten die al eerder als contact bewaard werden, gelden als bij. Alleen latere wijzigingen tellen.
+  const s = leesContactStand();
+  let veranderd = false;
+  leesContactIds().forEach(id => {
+    if (s[id]) return;
+    const k = klanten.find(x => x.id === id);
+    if (k) { s[id] = contactVinger(k); veranderd = true; }
+  });
+  if (veranderd) bewaarContactStand(s);
+}
+function gewijzigdeContacten() {
+  const s = leesContactStand();
+  const bekend = leesContactIds();
+  return klanten.filter(k => bekend.has(k.id) && s[k.id] && s[k.id] !== contactVinger(k));
+}
 function toonContactKnoppen() {
   const b = $("contactNieuw");
   if (!b) return;
   const bekend = leesContactIds();
   const n = klanten.filter(k => !bekend.has(k.id)).length;
   b.textContent = "Alleen nieuwe klanten als contacten" + (n ? " (" + n + ")" : "");
+  const bij = $("contactBij");
+  if (bij) {
+    const g = gewijzigdeContacten().length;
+    bij.hidden = g === 0;
+    bij.textContent = "Gewijzigde klanten als contacten" + (g ? " (" + g + ")" : "");
+  }
 }
-function bewaarContacten(lijst) {
+function bewaarContacten(lijst, bijwerken) {
   // Een bestand met klanten als contact. Zonder foto's, zodat het bestand niet te groot wordt.
   const n = lijst.length;
   const ids = lijst.map(k => k.id);
-  const klaar = () => onthoudContactIds(ids);
+  const klaar = () => { onthoudContactIds(ids); onthoudContactStand(lijst); };
   const tekst = lijst.map(k => vcard(k, true)).join("");
   const blob = new Blob([tekst], { type: "text/vcard" });
   const d = new Date(), p = x => String(x).padStart(2, "0");
@@ -1569,7 +1791,9 @@ function bewaarContacten(lijst) {
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
     klaar();
-    toast("Contactbestand bewaard. Open het om " + (n === klanten.length ? "alle " + n + " klanten" : (n === 1 ? "de nieuwe klant" : "de " + n + " nieuwe klanten")) + " aan je Contacten toe te voegen.");
+    toast(bijwerken
+      ? "Contactbestand met " + n + (n === 1 ? " gewijzigde klant" : " gewijzigde klanten") + " bewaard. Werk ze bij in je Contacten."
+      : "Contactbestand bewaard. Open het om " + (n === klanten.length ? "alle " + n + " klanten" : (n === 1 ? "de nieuwe klant" : "de " + n + " nieuwe klanten")) + " aan je Contacten toe te voegen.");
   };
   try {
     const bestand = new File([blob], naam, { type: "text/vcard" });
@@ -1673,7 +1897,7 @@ function kaartPas() {
   if (pts.length === 1) kaart.setView(pts[0], 16);
   else if (pts.length) kaart.fitBounds(pts, { padding: [30, 30], maxZoom: 16 });
 }
-$("backupKnop").addEventListener("click", () => openVenster($("backupDlg")));
+$("backupKnop").addEventListener("click", () => { toonPrullen(); toonFotoInfo(); openVenster($("backupDlg")); });
 $("backupSluit").addEventListener("click", () => $("backupDlg").close());
 $("kaartKnop").addEventListener("click", openKaart);
 $("kaartSluit").addEventListener("click", () => $("kaartDlg").close());
@@ -2270,20 +2494,13 @@ function vulDetail(k, wrap) {
     if (!confirm("Klant \"" + k.naam + "\"" + (nFotos ? " en " + nFotos + (nFotos === 1 ? " foto" : " foto's") : "") + " verwijderen?")) return;
     const plek = klanten.findIndex(x => x.id === k.id);
     klanten = klanten.filter(x => x.id !== k.id);
-    // De foto's blijven nog even staan, zodat "Ongedaan maken" ze ook terugzet.
-    const wisTimer = setTimeout(() => {
-      if (!klanten.some(x => x.id === k.id)) wisFotosVan(k.id);
-    }, 8000);
+    // De klant en zijn foto's gaan naar de prullenbak en blijven 30 dagen bewaard.
+    prullenZet(k, plek);
     bewaar();
     toon();
     toast("Klant verwijderd.", "Ongedaan maken", () => {
-      clearTimeout(wisTimer);
       if (klanten.some(x => x.id === k.id)) return;
-      klanten.splice(Math.min(Math.max(plek, 0), klanten.length), 0, k);
-      detailId = k.id;
-      bewaar();
-      toon();
-      toast("Klant teruggezet.");
+      if (herstelKlant(k.id)) toast("Klant teruggezet.");
     });
   });
   btns.appendChild(v);
@@ -3144,6 +3361,12 @@ function bestaatAl(k) {
 $("contactVoeg").addEventListener("click", () => { $("contactBestand").value = ""; $("contactBestand").click(); });
 $("contactAlles").addEventListener("click", bewaarAlleContacten);
 $("contactNieuw").addEventListener("click", bewaarNieuweContacten);
+$("contactBij").addEventListener("click", () => {
+  const lijst = gewijzigdeContacten();
+  if (!lijst.length) { toast("Alle contacten zijn bij."); return; }
+  bewaarContacten(lijst, true);
+});
+$("fotoKlein").addEventListener("click", verkleinFotos);
 $("contactBestand").addEventListener("change", () => {
   const f = $("contactBestand").files && $("contactBestand").files[0];
   if (!f) return;
@@ -3206,6 +3429,7 @@ $("fotoBestand").addEventListener("change", async e => {
   }
   if (n) cloudBewaar();
   detailBijwerken();
+  toonFotoInfo();
   if (vol) toast("De opslag van de telefoon is vol. Verwijder een paar foto's en probeer opnieuw.");
   else if (n === 0) toast("De foto kon niet toegevoegd worden.");
   else toast(n === 1 ? "Foto toegevoegd." : n + " foto's toegevoegd.");
@@ -3222,6 +3446,7 @@ $("fotoWis").addEventListener("click", () => {
   $("fotoDlg").close();
   cloudBewaar();
   detailBijwerken();
+  toonFotoInfo();
   toast("Foto verwijderd.");
 });
 $("fotoVorige").addEventListener("click", () => stapFoto(-1));
@@ -3277,6 +3502,8 @@ toonOffline();
 Astyle.volgStandalone(pwa => Astyle.toonSafariHint($("safariHint"), pwa));
 laadWeken();
 klanten = laad();
+prullenBij();
+contactStandBij();
 toon();
 try { $("zoek").focus({ preventScroll: true }); } catch (e) {}
 laadFotos();
