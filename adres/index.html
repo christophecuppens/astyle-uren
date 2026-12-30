@@ -271,11 +271,11 @@
   .wieKies { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .wieKies button { min-height: 32px; padding: 4px 11px; font-size: 13px; border-radius: 999px; }
   .wieKies button.aan { background: var(--navy); color: #fff; border-color: var(--navy); }
-  .wieKies button.vlagknop { font-size: 32px; line-height: 1; min-height: 56px; padding: 8px 16px; background: #fff; border: 2px solid #cfd8e3; color: #111c2a; }
+  .wieKies button.vlagknop { font-size: 64px; line-height: 1; min-height: 92px; padding: 10px 18px; border-radius: 18px; background: #fff; border: 2px solid #cfd8e3; color: #111c2a; }
   .wieKies button.vlagknop.aan { background: #fff; border-color: var(--navy); box-shadow: 0 0 0 2px var(--navy); }
   html[data-thema="donker"] .wieKies button.vlagknop { background: #f4f7fb; border-color: #9fb3c8; }
   html[data-thema="donker"] .wieKies button.vlagknop.aan { background: #f4f7fb; border-color: #7fb0ea; box-shadow: 0 0 0 2px #7fb0ea; }
-  #f-taal { font-size: 28px; min-height: 54px; }
+  #f-taal { font-size: 56px; min-height: 86px; padding: 10px 12px; }
   html[data-thema="donker"] #f-taal { background: #f4f7fb; color: #111c2a; border-color: #9fb3c8; }
   html[data-thema="donker"] #f-taal::placeholder { color: #6b7785; }
   .adresKies { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
@@ -621,7 +621,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "64";
+const APP_VERSIE = "65";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];

@@ -1,4 +1,4 @@
-const CACHE = "astyle-adressen-v64";
+const CACHE = "astyle-adressen-v65";
 const TEGEL_CACHE = "astyle-tegels-v1";
 const TEGEL_MAX = 500;
 const FILES = ["./", "./index.html", "../gedeeld.js", "./manifest.webmanifest?v=3", "./icon-180.png?v=2", "./icon-192.png?v=2", "./icon-512.png?v=2", "./vendor/leaflet.js", "./vendor/leaflet.css"];
