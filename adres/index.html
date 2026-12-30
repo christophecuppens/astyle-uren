@@ -625,7 +625,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "69";
+const APP_VERSIE = "70";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -1760,6 +1760,15 @@ function zetOpenKnoppen(card, open) {
   if (!card) return;
   card.querySelectorAll(".naamknop, .bodyknop").forEach(b => b.setAttribute("aria-expanded", open ? "true" : "false"));
 }
+function scrollNaarKaart(doel) {
+  // Scroll zelf, zodat de kaart precies onder het zoekveld en de letterbalk komt.
+  const zoek = document.querySelector(".search");
+  const az = $("az");
+  const veilig = parseFloat(getComputedStyle(document.body, "::before").height) || 0;
+  const boven = veilig + (zoek ? zoek.offsetHeight : 0) + (az && !az.hidden ? az.offsetHeight : 0) + 8;
+  const y = window.scrollY + doel.getBoundingClientRect().top - boven;
+  window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+}
 function matenZet() {
   // Zoekveld en letterbalk plakken onder elkaar; de hoogtes komen uit het scherm zelf.
   const s = document.querySelector(".search");
@@ -1784,7 +1793,7 @@ function toonLetters(lijstInBeeld, wrap) {
     b.addEventListener("click", () => {
       const doel = Array.from(wrap.querySelectorAll(".klant")).find(c => c.dataset.letter === L);
       if (!doel) return;
-      doel.scrollIntoView({ behavior: "smooth", block: "start" });
+      scrollNaarKaart(doel);
       doel.classList.add("flash");
       clearTimeout(b._t);
       b._t = setTimeout(() => doel.classList.remove("flash"), 1400);
