@@ -415,7 +415,6 @@ class WorkHoursApp:
         self._cloud_pub_next = 0
         self._cloud_pub_busy = False
         self._cloud_pub_fail = False
-        self._cloud_status_shown = None
         self.root.after(1200, self._ntfy_start)
         self.root.after(1500, self._ntfy_pump)
         self.root.after(2500, self._publish_widget_year_async)
@@ -3027,17 +3026,22 @@ class WorkHoursApp:
             uit[key] = r
         return uit
 
+    def _pc_snapshot(self):
+        """Handtekening en inhoud van het pc-snapshot, gelijk voor ntfy en cloud."""
+        recs = self._pc_records()
+        sig = json.dumps([recs, self.deleted, self.rate], sort_keys=True, ensure_ascii=False)
+        payload = json.dumps({"format": "werkuren-pc", "version": 1, "written": utc_iso(),
+                              "app": APP_VERSION,
+                              "records": recs, "deleted": self.deleted, "rate": self.rate}, ensure_ascii=False)
+        return sig, payload
+
     def _pc_publish_tick(self):
         gen = self._pc_gen
         if not self._ntfy_code or self._pc_busy == gen or time.time() < self._pc_next:
             return
-        recs = self._pc_records()
-        sig = json.dumps([recs, self.deleted, self.rate], sort_keys=True, ensure_ascii=False)
+        sig, payload = self._pc_snapshot()
         if sig == self._pc_sig and time.time() - self._pc_last < 4 * 3600:
             return
-        payload = json.dumps({"format": "werkuren-pc", "version": 1, "written": utc_iso(),
-                              "app": APP_VERSION,
-                              "records": recs, "deleted": self.deleted, "rate": self.rate}, ensure_ascii=False)
         self._pc_next = time.time() + 5
         self._pc_busy = gen                  # generaat-gebonden: nieuwe code mag wel meteen
         threading.Thread(target=self._pc_publish, args=(gen, self._ntfy_code, payload, sig), daemon=True).start()
@@ -3136,27 +3140,7 @@ class WorkHoursApp:
             return
         data = {"format": "werkuren-telefoon", "version": 1, "exported": exported,
                 "records": data_in.get("records", {}), "deleted": data_in.get("deleted", {})}
-        self._syncing = True
-        self._auto_quiet = True
-        try:
-            self._autosave_day(refresh=False)
-            result = self._apply_import(data, st, auto=True)   # cloud: nooit een dialoog
-            if result is None:
-                return
-            if exported:
-                st["last_exported"] = max_ts(st.get("last_exported", ""), exported)
-            st["last_contact"] = datetime.now().isoformat(timespec="seconds")
-            st["last_import"] = {"at": datetime.now().isoformat(timespec="seconds"), "file": "cloud", "via": "cloud",
-                                 "by": by, "days": result[0] + result[1] + result[3], "sent": exported,
-                                 "arrived": datetime.now().isoformat(timespec="seconds")}
-            self._save_settings(st)
-            self._report_import(result, "cloud", True)
-            if st.get("sync_folder"):
-                self._write_snapshot(st["sync_folder"])
-            self._update_sync_label()
-        finally:
-            self._auto_quiet = False
-            self._syncing = False
+        self._apply_phone_doc(data, st, exported, "cloud", by, datetime.now().isoformat(timespec="seconds"))
 
     def _cloud_publish_tick(self):
         st = self._load_settings()
@@ -3164,13 +3148,9 @@ class WorkHoursApp:
         base = st.get("cloud_url") or ""
         if not (code and base) or self._cloud_pub_busy or time.time() < self._cloud_pub_next:
             return
-        recs = self._pc_records()
-        sig = json.dumps([recs, self.deleted, self.rate], sort_keys=True, ensure_ascii=False)
+        sig, payload = self._pc_snapshot()
         if sig == self._cloud_sig and self._cloud_pub_last and time.time() - self._cloud_pub_last < 4 * 3600:
             return
-        payload = json.dumps({"format": "werkuren-pc", "version": 1, "written": utc_iso(),
-                              "app": APP_VERSION,
-                              "records": recs, "deleted": self.deleted, "rate": self.rate}, ensure_ascii=False)
         self._cloud_pub_next = time.time() + 5
         self._cloud_pub_busy = True
         threading.Thread(target=self._cloud_publish, args=(self._ntfy_gen, code, base, payload, sig), daemon=True).start()
@@ -3296,21 +3276,33 @@ class WorkHoursApp:
         if exported and laatste and ts_seconds(exported) <= ts_seconds(laatste):
             self._ntfy_note = "niets nieuws"
             return                                       # ouder dan wat al is verwerkt
+        arrived = datetime.fromtimestamp(float(recv)).isoformat(timespec="seconds")
+        self._apply_phone_doc(data, st, exported, "ntfy", "", arrived)
+
+    def _apply_phone_doc(self, data, st, exported, via, by, arrived):
+        """Samenvoegen van een telefoondocument (via ntfy of cloud); nooit een dialoog."""
         self._syncing = True
         self._auto_quiet = True
         try:
             self._autosave_day(refresh=False)
-            result = self._apply_import(data, st, auto=True)   # live: nooit een dialoog
+            result = self._apply_import(data, st, auto=True)
             if result is None:
                 return
-            st["last_exported"] = max_ts(st.get("last_exported", ""), exported)
-            st["last_contact"] = datetime.now().isoformat(timespec="seconds")
-            st["last_import"] = {"at": datetime.now().isoformat(timespec="seconds"), "file": "ntfy", "via": "ntfy",
-                                 "days": result[0] + result[1] + result[3], "sent": exported,
-                                 "arrived": datetime.fromtimestamp(float(recv)).isoformat(timespec="seconds")}
+            nu = datetime.now().isoformat(timespec="seconds")
+            if exported:
+                st["last_exported"] = max_ts(st.get("last_exported", ""), exported)
+            st["last_contact"] = nu
+            info = {"at": nu, "file": via, "via": via, "days": result[0] + result[1] + result[3],
+                    "sent": exported, "arrived": arrived}
+            if by:
+                info["by"] = by
+            st["last_import"] = info
             self._save_settings(st)
-            self._ntfy_note = "verwerkt"
-            self._report_import(result, "live", True)
+            if via == "ntfy":
+                self._ntfy_note = "verwerkt"
+                self._report_import(result, "live", True)
+            else:
+                self._report_import(result, "cloud", True)
             if st.get("sync_folder"):
                 self._write_snapshot(st["sync_folder"])
             self._update_sync_label()
