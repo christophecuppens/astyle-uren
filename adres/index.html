@@ -113,14 +113,14 @@
   .leaflet-tooltip.kaartnaam { background: rgba(255,255,255,.86); border: 0; box-shadow: none; padding: 1px 4px; border-radius: 4px;
     font-size: 11px; font-weight: 600; line-height: 1.25; color: #14202e; white-space: nowrap; }
   .leaflet-tooltip.kaartnaam::before { display: none; }
-  .az { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; margin: 0 0 12px;
+  .az { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--zoek-h, 62px)); z-index: 5; display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; margin: 0 0 12px;
     padding: 8px 0; background: var(--bg); }
   .az[hidden] { display: none; }
   .az button { width: 100%; max-width: 32px; aspect-ratio: 1; height: auto; min-height: 0; padding: 0; border-radius: 50%;
     justify-self: center; font-size: 14px; font-weight: 700; color: var(--danger); display: flex; align-items: center; justify-content: center; }
   @media (max-width: 360px) { .az { gap: 3px; } .az button { font-size: 12px; } }
   .az button.uit { opacity: .35; color: var(--text); font-weight: 400; }
-  .klant { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 100px); }
+  .klant { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--zoek-h, 62px) + var(--az-h, 80px) + 8px); }
   .klant.flash { outline: 3px solid var(--navy); outline-offset: 2px; }
   .klant.gekozen { outline: 2px solid var(--navy); outline-offset: 2px; }
   html[data-thema="donker"] .klant.gekozen { outline-color: #7fb0ea; }
@@ -625,7 +625,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "68";
+const APP_VERSIE = "69";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -1760,11 +1760,20 @@ function zetOpenKnoppen(card, open) {
   if (!card) return;
   card.querySelectorAll(".naamknop, .bodyknop").forEach(b => b.setAttribute("aria-expanded", open ? "true" : "false"));
 }
+function matenZet() {
+  // Zoekveld en letterbalk plakken onder elkaar; de hoogtes komen uit het scherm zelf.
+  const s = document.querySelector(".search");
+  const az = $("az");
+  const root = document.documentElement.style;
+  root.setProperty("--zoek-h", (s ? s.offsetHeight : 0) + "px");
+  root.setProperty("--az-h", (az && !az.hidden ? az.offsetHeight : 0) + "px");
+}
+window.addEventListener("resize", matenZet);
 function toonLetters(lijstInBeeld, wrap) {
   const az = $("az");
   az.textContent = "";
   az.hidden = lijstInBeeld.length === 0;
-  if (az.hidden) return;
+  if (az.hidden) { matenZet(); return; }
   const aanwezig = new Set(lijstInBeeld.map(k => letterVan(k.naam)));
   "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(L => {
     const b = document.createElement("button");
@@ -1782,6 +1791,7 @@ function toonLetters(lijstInBeeld, wrap) {
     });
     az.appendChild(b);
   });
+  matenZet();
 }
 function isApple() {
   const ua = navigator.userAgent || "";
