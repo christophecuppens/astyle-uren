@@ -185,6 +185,8 @@
   .klant .rij dt { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; padding-top: 2px; }
   .klant .rij dd { margin: 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
   .klant .rij dd.groen { color: var(--green); font-weight: 600; }
+  .klant .taalvlag { display: inline-block; font-size: 32px; line-height: 1.25; letter-spacing: 1px; }
+  html[data-thema="donker"] .klant .taalvlag { background: #f4f7fb; color: #111c2a; border-radius: 10px; padding: 2px 10px; }
   .klant p { margin: 2px 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
   .klant .muted { color: var(--muted); font-size: 14px; }
   .klant .toegangvak { margin-top: 10px; padding: 8px 10px 9px; border-radius: 12px; background: var(--card); border: 1px dashed var(--line); }
@@ -271,11 +273,11 @@
   .wieKies { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .wieKies button { min-height: 32px; padding: 4px 11px; font-size: 13px; border-radius: 999px; }
   .wieKies button.aan { background: var(--navy); color: #fff; border-color: var(--navy); }
-  .wieKies button.vlagknop { font-size: 64px; line-height: 1; min-height: 92px; padding: 10px 18px; border-radius: 18px; background: #fff; border: 2px solid #cfd8e3; color: #111c2a; }
+  .wieKies button.vlagknop { font-size: 32px; line-height: 1; min-height: 56px; padding: 8px 16px; background: #fff; border: 2px solid #cfd8e3; color: #111c2a; }
   .wieKies button.vlagknop.aan { background: #fff; border-color: var(--navy); box-shadow: 0 0 0 2px var(--navy); }
   html[data-thema="donker"] .wieKies button.vlagknop { background: #f4f7fb; border-color: #9fb3c8; }
   html[data-thema="donker"] .wieKies button.vlagknop.aan { background: #f4f7fb; border-color: #7fb0ea; box-shadow: 0 0 0 2px #7fb0ea; }
-  #f-taal { font-size: 56px; min-height: 86px; padding: 10px 12px; }
+  #f-taal { font-size: 28px; min-height: 54px; }
   html[data-thema="donker"] #f-taal { background: #f4f7fb; color: #111c2a; border-color: #9fb3c8; }
   html[data-thema="donker"] #f-taal::placeholder { color: #6b7785; }
   .adresKies { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
@@ -621,7 +623,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "65";
+const APP_VERSIE = "67";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -2113,7 +2115,7 @@ function vulDetail(k, wrap) {
   }
 
   if (k.bedrijf) rij("Bedrijf", k.bedrijf);
-  if (k.taal) rij("Taal", taalVlag(k.taal));
+  if (k.taal) { const tv = document.createElement("span"); tv.className = "taalvlag"; tv.textContent = taalVlag(k.taal); rij("Taal", tv); }
   const adr = volAdres(k);
   if (adr) {
     const b = document.createElement("button");
