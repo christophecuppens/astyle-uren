@@ -615,7 +615,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "61";
+const APP_VERSIE = "62";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -688,23 +688,40 @@ function nrSleutel(s) {
   return d.length >= 8 ? d : "";
 }
 const TAAL_VLAG = { nederlands: "\ud83c\udde7\ud83c\uddea", frans: "\ud83c\uddeb\ud83c\uddf7", engels: "\ud83c\uddec\ud83c\udde7", duits: "\ud83c\udde9\ud83c\uddea", spaans: "\ud83c\uddea\ud83c\uddf8", russisch: "\ud83c\uddf7\ud83c\uddfa" };
+const TAAL_NAAM = {};
+Object.keys(TAAL_VLAG).forEach(sleutel => { TAAL_NAAM[TAAL_VLAG[sleutel]] = sleutel.charAt(0).toUpperCase() + sleutel.slice(1); });
+const TAAL_AFKORTING = { ned: "Nederlands", nl: "Nederlands", fra: "Frans", fr: "Frans", eng: "Engels", en: "Engels", dui: "Duits", de: "Duits", spa: "Spaans", es: "Spaans", rus: "Russisch", ru: "Russisch" };
+function taalNaam(woord) {
+  // Korte schrijfwijzen (spa, ned, ...) en beginletters worden de volledige taalnaam.
+  const w = String(woord || "").trim().replace(/\.$/, "");
+  if (!w) return "";
+  const klein = w.toLowerCase();
+  if (TAAL_VLAG[klein]) return klein.charAt(0).toUpperCase() + klein.slice(1);
+  if (TAAL_AFKORTING[klein]) return TAAL_AFKORTING[klein];
+  if (klein.length >= 3) {
+    const voor = Object.keys(TAAL_VLAG).filter(n => n.indexOf(klein) === 0);
+    if (voor.length === 1) return voor[0].charAt(0).toUpperCase() + voor[0].slice(1);
+  }
+  return w;
+}
+function taalNet(waarde) {
+  return String(waarde || "").split(/[,;]/).map(s => s.trim()).filter(Boolean)
+    .map(s => TAAL_NAAM[s] || taalNaam(s)).join(", ");
+}
 function taalVlag(waarde) {
   // Talen als vlaggetjes tonen. Nederlands krijgt de Belgische vlag. Onbekende talen blijven als woord staan.
   return String(waarde || "").split(/[,;]/).map(s => s.trim()).filter(Boolean)
-    .map(s => TAAL_VLAG[s.toLowerCase()] || s).join(" ");
+    .map(s => { const naam = taalNaam(s); return TAAL_VLAG[naam.toLowerCase()] || naam; }).join(" ");
 }
-const TAAL_NAAM = {};
-Object.keys(TAAL_VLAG).forEach(sleutel => { TAAL_NAAM[TAAL_VLAG[sleutel]] = sleutel.charAt(0).toUpperCase() + sleutel.slice(1); });
 function taalVanVlag(tekst) {
   // Vlaggen terug naar taalnamen. Getypte woorden en onbekende talen blijven staan.
-  return String(tekst || "").split(/[,;\s]+/).map(s => s.trim()).filter(Boolean)
-    .map(s => TAAL_NAAM[s] || s).join(", ");
+  return taalNet(String(tekst || "").split(/[,;\s]+/).map(s => s.trim()).filter(Boolean)
+    .map(s => TAAL_NAAM[s] || s).join(", "));
 }
 function taalVeldZet(waarde) {
   // Het tekstveld toont vlaggen; de taalnamen staan in data-taal.
   const veld = $("f-taal");
-  const woorden = String(waarde || "").split(/[,;]/).map(s => s.trim()).filter(Boolean);
-  veld.dataset.taal = woorden.join(", ");
+  veld.dataset.taal = taalNet(waarde);
   veld.value = taalVlag(veld.dataset.taal);
 }
 function taalVeldWaarde() {
@@ -783,7 +800,7 @@ function schoonKlant(k) {
   const out = {
     id: schoon(k.id, 40) || Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
     naam: naam, bedrijf: schoon(k.bedrijf, 120), adres: schoon(k.adres, 160), postcode: schoon(k.postcode, 12).toUpperCase(),
-    taal: schoon(k.taal, 60),
+    taal: schoon(taalNet(k.taal), 60),
     gemeente: schoon(k.gemeente, 80), urbanisatie: schoon(k.urbanisatie, 120), blok: schoon(k.blok, 40),
     verdieping: schoon(k.verdieping, 40), appartement: schoon(k.appartement, 40),
     tel: schoon(k.tel, 40), telLabel: schoon(k.telLabel, 20), tel2: schoon(k.tel2, 40), tel2Label: schoon(k.tel2Label, 20),
