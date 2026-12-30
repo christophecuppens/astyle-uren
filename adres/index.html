@@ -640,7 +640,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "72";
+const APP_VERSIE = "73";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 const PRULLEN_KEY = "astyle-adressen.prullenbak.v1";
@@ -3040,22 +3040,42 @@ function nominatimZoek(q, code, ms, aantal) {
     .catch(() => null)
     .then(j => { clearTimeout(timer); return j; });
 }
-function adresBestaat(data) {
-  // Controleert het adres bij OpenStreetMap. Geeft terug of het gevonden is, en welke postcode en plaats erbij horen.
+function straatZonderNr(adres) {
+  // Haalt het huisnummer (en bus) van het einde van het adres.
+  return String(adres || "").replace(/\s+\d+.*$/, "").trim();
+}
+function nominatimStraat(straat, params, code, ms) {
+  // Zoekt een straat bij OpenStreetMap, zonder huisnummer. Geeft null terug bij een fout of als het te lang duurt.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms || 5000);
+  let url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&countrycodes=" + code + "&street=" + encodeURIComponent(straat);
+  if (params.city) url += "&city=" + encodeURIComponent(params.city);
+  if (params.postalcode) url += "&postalcode=" + encodeURIComponent(params.postalcode);
+  return fetch(url, { signal: ctrl.signal, headers: { Accept: "application/json" } })
+    .then(r => r.ok ? r.json() : null)
+    .catch(() => null)
+    .then(j => { clearTimeout(timer); return j; });
+}
+async function adresBestaat(data) {
+  // Controleert alleen of de straat bestaat bij OpenStreetMap.
+  // Huisnummer, postcode en gemeente negeren we: die kloppen daar vaak niet of raden verkeerd.
   // Lukt de controle niet (geen internet of een fout), dan bewaren we gewoon.
-  if (!data.adres || !(data.postcode || data.gemeente)) return Promise.resolve({ gevonden: true, postcode: "", plaats: "" });
+  const straat = straatZonderNr(data.adres);
+  if (!straat) return { gevonden: true };
   const land = landVan(data) || "België";
-  const q = [data.adres, [data.postcode, data.gemeente].filter(Boolean).join(" "), land].join(", ");
-  return nominatimZoek(q, land === "Spanje" ? "es" : "be", 6000)
-    .then(j => {
-      if (!Array.isArray(j)) return { gevonden: true, postcode: "", plaats: "" };
-      const hit = j[0];
-      if (!hit) return { gevonden: false, postcode: "", plaats: "" };
-      const a = hit.address || {};
-      return { gevonden: true,
-        postcode: String(a.postcode || "").trim(),
-        plaats: String(a.city || a.town || a.village || a.municipality || "").trim() };
-    });
+  const code = land === "Spanje" ? "es" : "be";
+  const gemeente = String(data.gemeente || "").trim();
+  const postcode = String(data.postcode || "").trim();
+  const vragen = [];
+  if (gemeente) vragen.push({ city: gemeente, postalcode: postcode });
+  if (postcode) vragen.push({ postalcode: postcode });
+  vragen.push({});
+  for (const v of vragen) {
+    const j = await nominatimStraat(straat, v, code, 5000);
+    if (j === null) return { gevonden: true };
+    if (Array.isArray(j) && j.length) return { gevonden: true };
+  }
+  return { gevonden: false, straat: straat };
 }
 let adresZoekTimer = null, adresZoekNr = 0;
 function wisStraatVoorstellen() {
@@ -3187,16 +3207,14 @@ $("form").addEventListener("submit", async ev => {
   const submitKnop = ev.submitter || $("form").querySelector("button[type=submit]");
   const oudLabel = submitKnop ? submitKnop.textContent : "";
   bewaarBezig = true;
-  if (submitKnop) { submitKnop.disabled = true; submitKnop.textContent = "Adres controleren…"; }
+  if (submitKnop) { submitKnop.disabled = true; submitKnop.textContent = "Straat controleren…"; }
   const controle = await adresBestaat(data);
   bewaarBezig = false;
   if (submitKnop) { submitKnop.disabled = false; submitKnop.textContent = oudLabel; }
   if (!controle.gevonden) {
-    const vraag = "Het adres \"" + volAdres(data) + "\" is niet gevonden. Controleer straat, nummer en postcode. Toch bewaren?";
+    const plaats = [data.postcode, data.gemeente].filter(Boolean).join(" ");
+    const vraag = "De straat \"" + controle.straat + "\" is niet gevonden" + (plaats ? " in " + plaats : "") + ". Controleer de straatnaam. Toch bewaren?";
     if (!confirm(vraag)) { $("f-adres").focus(); return; }
-  } else if (controle.postcode && data.postcode && normTekst(controle.postcode) !== normTekst(data.postcode)) {
-    const vraag = "Volgens OpenStreetMap hoort dit adres bij postcode " + controle.postcode + ", niet bij " + data.postcode + ". Controleer de postcode. Toch bewaren?";
-    if (!confirm(vraag)) { $("f-postcode").focus(); return; }
   }
   let nieuwId = null;
   if (bewerkId) {
