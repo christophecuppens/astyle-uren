@@ -168,6 +168,7 @@
   .chip .ico { width: 11px; height: 11px; }
   .chip.toegang { background: var(--amber-line); color: var(--amber-text); border-color: var(--amber-line); }
   .chip.locatie { background: var(--green); color: var(--card); border-color: var(--green); }
+  .chip.klantvan { background: var(--danger); color: #fff; border-color: var(--danger); }
   .klant .pijl { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--card);
     color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font-size: 19px; line-height: 1;
     transition: transform .28s ease, background .2s ease; }
@@ -643,7 +644,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "75";
+const APP_VERSIE = "76";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 const PRULLEN_KEY = "astyle-adressen.prullenbak.v1";
@@ -2337,7 +2338,7 @@ function toon() {
     lijn.appendChild(lijnTekst);
     plek.appendChild(lijn);
     const heeftToegang = !!(k.poort || k.alarm || k.sleutelnr || k.sleutel);
-    if (heeftToegang || (k.lat != null && k.lon != null)) {
+    if (heeftToegang || (k.lat != null && k.lon != null) || k.klantVan) {
       const chips = document.createElement("span");
       chips.className = "chips";
       if (heeftToegang) {
@@ -2354,6 +2355,12 @@ function toon() {
         ch.className = "chip locatie";
         ch.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>';
         ch.appendChild(document.createTextNode("Locatie"));
+        chips.appendChild(ch);
+      }
+      if (k.klantVan) {
+        const ch = document.createElement("span");
+        ch.className = "chip klantvan";
+        ch.textContent = "Klant van " + k.klantVan;
         chips.appendChild(ch);
       }
       plek.appendChild(chips);
