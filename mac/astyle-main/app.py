@@ -189,6 +189,7 @@ def hours_between(start, end):
     return minutes / 60
 
 NTFY_URL = "https://ntfy.envs.net/"          # sync (browser-POST toegestaan)
+NTFY_HOSTS = ["https://ntfy.envs.net/", "https://ntfy.sh/"]   # reservserver als de eerste wegvalt
 WIDGET_NTFY_URL = "https://ntfy.envs.net/" # widgetkanaal (zelfde host als PWA; browser-POST toegestaan)
 # Het widget-topic en de sleutels komen uit de koppelcode: ntfy_keys(code, "widget").
 # Elk bericht is versleuteld en ondertekend. Zonder koppelcode gaat er niets naar buiten.
@@ -305,6 +306,34 @@ def ntfy_open(blob_b64, k_enc, k_mac):
     return json.loads(out.decode("utf-8"))
 
 
+# ----------------------------------------------------------------------
+# Cloud-sync: zelfde opslag als de telefoon (Firebase, versleuteld met de koppelcode)
+# ----------------------------------------------------------------------
+CLOUD_PAD_PREFIX = "astyle-uren-pad:"
+CLOUD_PC_SUFFIX = "-pc"
+
+
+def cloud_path(code):
+    """Zelfde pad als de telefoon-app: een hash van de sleutel (hier: de koppelcode)."""
+    return hashlib.sha256((CLOUD_PAD_PREFIX + code).encode("utf-8")).hexdigest()[:32]
+
+
+def cloud_doc_url(base, code, suffix=""):
+    return f"{base.rstrip('/')}/uren/{cloud_path(code)}{suffix}.json"
+
+
+def cloud_pack(tekst, k_enc, k_mac):
+    """Versleutel tekst voor de cloud in hetzelfde formaat als de telefoon-app (n1.)."""
+    return "n1." + ntfy_seal(gzip.compress(tekst.encode("utf-8")), k_enc, k_mac)
+
+
+def cloud_open(enc, k_enc, k_mac):
+    """Open een clouddocument (n1.), gemaakt door de telefoon of de Mac."""
+    if not isinstance(enc, str) or not enc.startswith("n1."):
+        raise ValueError("onbekend formaat")
+    return ntfy_open(enc[3:], k_enc, k_mac)
+
+
 class WorkHoursApp:
     def __init__(self, root):
         self.root = root
@@ -376,6 +405,17 @@ class WorkHoursApp:
         self._pc_last = 0
         self._pc_next = 0
         self._pc_busy = None       # generatie die nu publiceert (None = niemand)
+        self._cloud_q = queue.Queue()
+        self._cloud_gen = 0
+        self._cloud_seen_t = None
+        self._cloud_status = ""
+        self._cloud_note = ""
+        self._cloud_sig = None
+        self._cloud_pub_last = 0
+        self._cloud_pub_next = 0
+        self._cloud_pub_busy = False
+        self._cloud_pub_fail = False
+        self._cloud_status_shown = None
         self.root.after(1200, self._ntfy_start)
         self.root.after(1500, self._ntfy_pump)
         self.root.after(2500, self._publish_widget_year_async)
@@ -2453,7 +2493,7 @@ class WorkHoursApp:
                     schoon[key] = value
                 else:
                     aangepast = True
-            elif key in ("last_exported", "last_check"):
+            elif key in ("last_exported", "last_check", "cloud_url"):
                 if isinstance(value, str):
                     schoon[key] = value
                 else:
@@ -2641,7 +2681,13 @@ class WorkHoursApp:
                     dagen = li.get("days", 0)
                     if isinstance(dagen, bool) or not isinstance(dagen, (int, float)) or not math.isfinite(dagen):
                         dagen = 0
-                    via = "ontvangen" if li.get("via") == "ntfy" else "in map"
+                    soort = li.get("via")
+                    if soort == "ntfy":
+                        via = "ontvangen"
+                    elif soort == "cloud":
+                        via = "cloud" + (" (" + str(li.get("by")) + ")" if li.get("by") else "")
+                    else:
+                        via = "in map"
                     text = (f"Laatste import: {at} ({dagen} dag(en))  •  "
                             f"verstuurd {hms(li.get('sent'))}  •  {via} {hms(li.get('arrived'))}")
                 else:
@@ -2655,6 +2701,10 @@ class WorkHoursApp:
                     text += f", {self._ntfy_count} bericht(en) ontvangen"
                 if self._ntfy_note:
                     text += f" ({self._ntfy_note})"
+            if st.get("ntfy_code") and st.get("cloud_url"):
+                text += f"  •  cloud: {self._cloud_status or 'starten…'}"
+                if self._cloud_note:
+                    text += f" ({self._cloud_note})"
         pending = st.get("pending_conflicts", [])
         if isinstance(pending, list) and pending:
             datums = ", ".join(p.get("date", "") for p in pending[:6])
@@ -2713,9 +2763,9 @@ class WorkHoursApp:
             if not st.get("ntfy_code"):
                 kleur = "#94a3b8"
             elif ("verbroken" in status or "te groot" in status or "ontcijferd" in note
-                  or self._pc_pub_fail):
+                  or "ontcijferen" in self._cloud_note or self._pc_pub_fail or self._cloud_pub_fail):
                 kleur = "#dc2626"
-            elif status == "verbonden":
+            elif status == "verbonden" or self._cloud_status == "verbonden":
                 kleur = "#16a34a"
             else:
                 kleur = "#f59e0b"
@@ -2862,6 +2912,7 @@ class WorkHoursApp:
                             "in de telefoon-app, onderaan bij Koppel:").pack(padx=20, pady=(16, 8))
         ttk.Label(win, text=pretty, font=("Consolas", 20, "bold")).pack(padx=24, pady=8)
         ttk.Label(win, text=f"Controlegetal: {ntfy_keys(st['ntfy_code'])[0][3:9]}  (moet gelijk zijn aan dat op de telefoon)").pack(pady=(0, 4))
+        ttk.Label(win, text="De cloud-sync gebruikt dezelfde code als sleutel. Het database-adres\nkrijgt de Mac automatisch van je telefoon.").pack(pady=(0, 4))
 
         ttk.Label(win, text="Al eerder gekoppeld? Plak de 24-teken code van telefoon/Windows:").pack(
             anchor="w", padx=20, pady=(6, 0))
@@ -2912,21 +2963,32 @@ class WorkHoursApp:
         self._pc_sig = None                 # nieuwe code: meteen een verse snapshot sturen
         self._pc_last = 0
         self._pc_next = 0
+        self._cloud_gen += 1
+        self._cloud_seen_t = None
+        self._cloud_sig = None
+        self._cloud_pub_last = 0
+        self._cloud_pub_next = 0
+        self._cloud_pub_busy = False
         code = self._load_settings().get("ntfy_code")
         if not code:
             self._ntfy_status = ""
+            self._cloud_status = ""
             self._ntfy_code = None
             return
         self._ntfy_code = code
-        threading.Thread(target=self._ntfy_worker, args=(self._ntfy_gen, ntfy_keys(code)[0]), daemon=True).start()
+        topic = ntfy_keys(code)[0]
+        for host in NTFY_HOSTS:
+            threading.Thread(target=self._ntfy_worker, args=(self._ntfy_gen, topic, host), daemon=True).start()
+        threading.Thread(target=self._cloud_worker, args=(self._cloud_gen,), daemon=True).start()
 
-    def _ntfy_worker(self, gen, topic):
+    def _ntfy_worker(self, gen, topic, host=None):
         """Achtergrondthread: houdt een verbinding met ntfy open en zet berichten in een wachtrij."""
         delay = 3
+        basis = host or NTFY_URL
         while gen == self._ntfy_gen:
             reconnect_quiet = False
             try:
-                req = urllib.request.Request(f"{NTFY_URL}{topic}/json?since=all", headers={"User-Agent": "werkuren"})
+                req = urllib.request.Request(f"{basis}{topic}/json?since=all", headers={"User-Agent": "werkuren"})
                 with urllib.request.urlopen(req, timeout=100, context=_https_context()) as resp:
                     self._ntfy_status = "verbonden"
                     delay = 3
@@ -2992,11 +3054,20 @@ class WorkHoursApp:
                     self._pc_next = time.time() + 3600   # niet elke minuut blind opnieuw
                 return
             gid = secrets.token_hex(8)
-            for k in range(n):
-                body = json.dumps({"i": gid, "k": k, "n": n, "d": blob[k * 3000:(k + 1) * 3000]}).encode("utf-8")
-                req = urllib.request.Request(NTFY_URL + topic, data=body, method="POST",
-                                             headers={"User-Agent": "werkuren", "Content-Type": "text/plain; charset=utf-8"})
-                urllib.request.urlopen(req, timeout=30, context=_https_context()).read()
+            fout = None
+            for base in NTFY_HOSTS:
+                try:
+                    for k in range(n):
+                        body = json.dumps({"i": gid, "k": k, "n": n, "d": blob[k * 3000:(k + 1) * 3000]}).encode("utf-8")
+                        req = urllib.request.Request(base + topic, data=body, method="POST",
+                                                     headers={"User-Agent": "werkuren", "Content-Type": "text/plain; charset=utf-8"})
+                        urllib.request.urlopen(req, timeout=30, context=_https_context()).read()
+                    fout = None
+                    break
+                except Exception as exc:
+                    fout = exc
+            if fout is not None:
+                raise fout
             if gen == self._pc_gen:
                 self._pc_sig, self._pc_last = sig, time.time()
                 self._pc_pub_fail = False
@@ -3007,6 +3078,122 @@ class WorkHoursApp:
         finally:
             if gen == self._pc_gen:
                 self._pc_busy = None
+
+    # ------------------------------------------------------------------
+    # Cloud-sync: lees het telefoondocument en zet het pc-snapshot in dezelfde cloud
+    # ------------------------------------------------------------------
+    def _cloud_worker(self, gen):
+        """Lees het telefoondocument uit de cloud en zet nieuwe gegevens in de wachtrij."""
+        time.sleep(3)
+        while gen == self._cloud_gen:
+            try:
+                st = self._load_settings()
+                code = st.get("ntfy_code") or ""
+                base = st.get("cloud_url") or ""
+                if code and base:
+                    req = urllib.request.Request(cloud_doc_url(base, code), headers={"User-Agent": "werkuren"})
+                    try:
+                        with urllib.request.urlopen(req, timeout=15, context=_https_context()) as resp:
+                            raw = resp.read()
+                    except urllib.error.HTTPError as exc:
+                        self._cloud_status = "wacht op telefoon" if exc.code == 404 else f"fout {exc.code}"
+                        raw = None
+                    if raw is not None:
+                        self._cloud_status = "verbonden"
+                        try:
+                            doc = json.loads(raw.decode("utf-8"))
+                        except Exception:
+                            doc = None
+                        if isinstance(doc, dict) and isinstance(doc.get("enc"), str):
+                            t = int(doc.get("t") or 0)
+                            if t != self._cloud_seen_t:
+                                _, k_enc, k_mac = ntfy_keys(code, "-cloud")
+                                try:
+                                    payload = cloud_open(doc["enc"], k_enc, k_mac)
+                                    self._cloud_note = ""
+                                except Exception:
+                                    payload = None
+                                    self._cloud_note = "kon cloud niet ontcijferen"
+                                if isinstance(payload, dict):
+                                    self._cloud_seen_t = t
+                                    self._cloud_q.put(payload)
+            except Exception:
+                self._cloud_status = "niet bereikbaar"
+            for _ in range(15):
+                if gen != self._cloud_gen:
+                    return
+                time.sleep(1)
+
+    def _cloud_apply(self, payload):
+        """Verwerk het telefoondocument uit de cloud (zelfde samenvoeging als via ntfy)."""
+        data_in = payload.get("data")
+        if not isinstance(data_in, dict) or not isinstance(data_in.get("records"), dict):
+            return
+        exported = str(payload.get("exported") or "")
+        by = str(payload.get("by") or "")[:40]
+        st = self._load_settings()
+        if exported and st.get("last_exported") and ts_seconds(exported) <= ts_seconds(st.get("last_exported")):
+            return
+        data = {"format": "werkuren-telefoon", "version": 1, "exported": exported,
+                "records": data_in.get("records", {}), "deleted": data_in.get("deleted", {})}
+        self._syncing = True
+        self._auto_quiet = True
+        try:
+            self._autosave_day(refresh=False)
+            result = self._apply_import(data, st, auto=True)   # cloud: nooit een dialoog
+            if result is None:
+                return
+            if exported:
+                st["last_exported"] = max_ts(st.get("last_exported", ""), exported)
+            st["last_contact"] = datetime.now().isoformat(timespec="seconds")
+            st["last_import"] = {"at": datetime.now().isoformat(timespec="seconds"), "file": "cloud", "via": "cloud",
+                                 "by": by, "days": result[0] + result[1] + result[3], "sent": exported,
+                                 "arrived": datetime.now().isoformat(timespec="seconds")}
+            self._save_settings(st)
+            self._report_import(result, "cloud", True)
+            if st.get("sync_folder"):
+                self._write_snapshot(st["sync_folder"])
+            self._update_sync_label()
+        finally:
+            self._auto_quiet = False
+            self._syncing = False
+
+    def _cloud_publish_tick(self):
+        st = self._load_settings()
+        code = st.get("ntfy_code") or ""
+        base = st.get("cloud_url") or ""
+        if not (code and base) or self._cloud_pub_busy or time.time() < self._cloud_pub_next:
+            return
+        recs = self._pc_records()
+        sig = json.dumps([recs, self.deleted, self.rate], sort_keys=True, ensure_ascii=False)
+        if sig == self._cloud_sig and self._cloud_pub_last and time.time() - self._cloud_pub_last < 4 * 3600:
+            return
+        payload = json.dumps({"format": "werkuren-pc", "version": 1, "written": utc_iso(),
+                              "app": APP_VERSION,
+                              "records": recs, "deleted": self.deleted, "rate": self.rate}, ensure_ascii=False)
+        self._cloud_pub_next = time.time() + 5
+        self._cloud_pub_busy = True
+        threading.Thread(target=self._cloud_publish, args=(self._ntfy_gen, code, base, payload, sig), daemon=True).start()
+
+    def _cloud_publish(self, gen, code, base, payload, sig):
+        try:
+            _, k_enc, k_mac = ntfy_keys(code, "-cloud-pc")
+            enc = cloud_pack(payload, k_enc, k_mac)
+            body = json.dumps({"t": int(time.time() * 1000), "enc": enc, "by": "Mac"},
+                              ensure_ascii=False).encode("utf-8")
+            req = urllib.request.Request(cloud_doc_url(base, code, CLOUD_PC_SUFFIX), data=body, method="PUT",
+                                         headers={"User-Agent": "werkuren", "Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=30, context=_https_context()).read()
+            if gen == self._ntfy_gen:
+                self._cloud_sig, self._cloud_pub_last = sig, time.time()
+                self._cloud_pub_fail = False
+        except Exception:
+            if gen == self._ntfy_gen:
+                self._cloud_pub_next = time.time() + 60
+                self._cloud_pub_fail = True
+        finally:
+            if gen == self._ntfy_gen:
+                self._cloud_pub_busy = False
 
     def _tidy_ntfy_memory(self):
         """Begrens ID's en fragmenten, ook als er geen nieuw bericht binnenkomt."""
@@ -3027,6 +3214,7 @@ class WorkHoursApp:
         try:
             self._tidy_ntfy_memory()
             self._pc_publish_tick()
+            self._cloud_publish_tick()
             if self._pc_last and self._pc_last != getattr(self, "_pc_last_saved", 0):
                 self._pc_last_saved = self._pc_last      # snapshot naar de telefoon verstuurd
                 try:
@@ -3042,7 +3230,14 @@ class WorkHoursApp:
                     except queue.Empty:
                         break
                     self._ntfy_handle(ev)
-            cur = (self._ntfy_status, self._ntfy_count, self._ntfy_note, self._pc_pub_fail)
+                while True:
+                    try:
+                        payload = self._cloud_q.get_nowait()
+                    except queue.Empty:
+                        break
+                    self._cloud_apply(payload)
+            cur = (self._ntfy_status, self._ntfy_count, self._ntfy_note, self._pc_pub_fail,
+                   self._cloud_status, self._cloud_note, self._cloud_pub_fail)
             if cur != self._ntfy_status_shown:
                 self._ntfy_status_shown = cur
                 self._update_sync_label()
@@ -3083,6 +3278,19 @@ class WorkHoursApp:
             return                                       # niet van onze telefoon of beschadigd: negeren
         if not isinstance(data, dict) or data.get("format") != "werkuren-telefoon" or not isinstance(data.get("records"), dict):
             return
+        # Het database-adres van de cloud komt van de telefoon. De telefoon stuurt
+        # het alleen als de cloudsleutel gelijk is aan de koppelcode. Stuurt de
+        # telefoon een leeg veld, dan gebruikt de Mac de cloud niet meer.
+        if "cloud" in data:
+            base = data.get("cloud")
+            if isinstance(base, str) and base.startswith("https://") and len(base) <= 300:
+                if st.get("cloud_url") != base.rstrip("/"):
+                    st["cloud_url"] = base.rstrip("/")
+                    self._save_settings(st)
+            elif not base and st.get("cloud_url"):
+                st["cloud_url"] = ""
+                self._cloud_status = ""
+                self._save_settings(st)
         exported = str(data.get("exported", ""))
         laatste = st.get("last_exported", "")
         if exported and laatste and ts_seconds(exported) <= ts_seconds(laatste):

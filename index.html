@@ -566,20 +566,22 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
       <p id="cloudInfo" style="margin:4px 0 10px">Nog niet aan.</p>
       <div id="cloudAan">
         <input id="cloudUrl" style="width:100%;margin:0 0 8px" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Database-adres (van Firebase)">
-        <input id="cloudSleutel" style="width:100%;margin:0 0 8px" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Sleutel (laat leeg op het eerste toestel)">
+        <input id="cloudSleutel" style="width:100%;margin:0 0 8px" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Sleutel (leeg en gekoppeld = je koppelcode, na een vraag)">
         <div class="btns"><button class="primary" id="cloudKoppel">Cloud-back-up aanzetten</button></div>
       </div>
       <div id="cloudUit" hidden>
         <p>Database: <span id="cloudUrlTekst"></span><br>Sleutel: <b id="cloudSleutelTekst"></b></p>
         <p id="cloudWeekTekst"></p>
+        <p id="cloudToestellen" style="white-space:pre-line;font-size:13px"></p>
         <div class="btns">
           <button id="cloudHerstel" hidden>Laatste weekback-up herstellen</button>
           <button id="cloudKopieer">Kopieer sleutel</button>
           <button id="cloudNu">Nu bewaren</button>
+          <button id="cloudWissel" hidden>Gebruik koppelcode als sleutel</button>
           <button id="cloudLos">Cloud-back-up uitzetten</button>
         </div>
       </div>
-      <p class="hint" style="margin-top:8px">De app bewaart je uren dan automatisch in je eigen Firebase-database. Elke week bewaart de app ook een extra weekback-up. De gegevens worden met je sleutel versleuteld. Zonder sleutel kan niemand ze lezen, ook niet wie het database-adres kent.</p>
+      <p class="hint" style="margin-top:8px">De app bewaart je uren dan automatisch in je eigen Firebase-database. Elke week bewaart de app ook een extra weekback-up. De gegevens worden met je sleutel versleuteld. Zonder sleutel kan niemand ze lezen, ook niet wie het database-adres kent. Ben je gekoppeld met de pc, dan kun je je koppelcode als sleutel gebruiken, zodat telefoon, Chrome en de Mac dezelfde versleutelde opslag delen. De app vraagt dat altijd eerst. Een bestaande cloud-back-up met een eigen sleutel blijft gewoon staan tot je akkoord geeft.</p>
     </div>
     <div class="sync blk">
       <h2>Koppelen met de pc</h2>
@@ -682,7 +684,7 @@ const WEBAPP_OPEN_URL = "webapp://christophecuppens.github.io/astyle-uren/";
 const FROM_WIDGET = new URLSearchParams(location.search).get("fromWidget") === "1";
 
 /* ---------- opslag ---------- */
-let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, adressen: {}, pcVer: "", pcWeek: null, syncConflicts: [], lastSyncError: "" };
+let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, adressen: {}, pcVer: "", pcWeek: null, syncConflicts: [], lastSyncError: "", sentDays: {} };
 
 /* ---------- opslag valideren: geen enkele consument mag op vuile data crashen ---------- */
 function validDayKey(k) {
@@ -814,6 +816,7 @@ function loadState() {
       state.vrij = cleanVrij(p.vrij);
       state.deposits = cleanDeposits(p.deposits); state.corrections = cleanCorrections(p.corrections);
       state.pair = p.pair || ""; state.fp = p.fp || ""; state.lastPc = p.lastPc || ""; state.dirty = !!p.dirty; state.lastSent = p.lastSent || null;
+      state.sentDays = p.sentDays && typeof p.sentDays === "object" && !Array.isArray(p.sentDays) ? p.sentDays : {};
       state.pcVer = typeof p.pcVer === "string" ? p.pcVer : ""; state.pcWeek = cleanPcWeek(p.pcWeek);
       state.syncConflicts = Array.isArray(p.syncConflicts) ? p.syncConflicts.filter(c => c && typeof c.date === "string").slice(-30) : [];
       state.lastSyncError = typeof p.lastSyncError === "string" ? p.lastSyncError : "";
@@ -969,11 +972,21 @@ const CLOUD_WEKEN_KEY = "werkuren-cloud.weken.v1";
 const CLOUD_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const CLOUD_WEEK_MAX = 4;
 const CLOUD_OUD_MS = 7 * 24 * 60 * 60 * 1000;
-let cloud = { url: "", code: "", laatst: 0, hash: "", lokaal: 0 };
+let cloud = { url: "", code: "", laatst: 0, hash: "", lokaal: 0, remoteAt: 0, remoteBy: "" };
 let cloudWeken = [];
 let cloudStil = false;
+let cloudBezig = false;
 function cloudActief() { return !!(cloud.url && cloud.code); }
 function cloudKlaar() { return !!(window.crypto && window.crypto.subtle && window.TextEncoder && window.TextDecoder && window.btoa && window.atob); }
+function toestelNaam() {
+  const ua = navigator.userAgent || "";
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/iPad/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "iPad";
+  if (/Android/.test(ua)) return "Android";
+  if (/Macintosh/.test(ua)) return /Chrome\//.test(ua) ? "Chrome (Mac)" : "Safari (Mac)";
+  if (/Windows/.test(ua)) return /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : "Browser";
+  return /Chrome\//.test(ua) ? "Chrome" : "Browser";
+}
 function laadCloud() {
   const c = Astyle.backupLees(CLOUD_KEY);
   cloud = {
@@ -981,10 +994,24 @@ function laadCloud() {
     code: c && typeof c.code === "string" ? c.code.slice(0, 60) : "",
     laatst: Number(c && c.laatst) || 0,
     hash: c && typeof c.hash === "string" ? c.hash : "",
-    lokaal: Number(c && c.lokaal) || 0
+    lokaal: Number(c && c.lokaal) || 0,
+    remoteAt: Number(c && c.remoteAt) || 0,
+    remoteBy: c && typeof c.remoteBy === "string" ? c.remoteBy.slice(0, 40) : ""
   };
 }
 function bewaarCloudInstellingen() { Astyle.backupBewaar(CLOUD_KEY, cloud); }
+/* De koppelcode is niet stilzwijgend de sleutel van de cloud-back-up.
+   Wisselen naar de koppelcode gebeurt alleen na toestemming. Anders blijft de
+   bestaande sleutel staan, zodat een oude back-up bereikbaar blijft. */
+function magCloudWisselen() {
+  return confirm("Je cloud-back-up gebruikt nu een eigen sleutel. Wil je je koppelcode als sleutel gebruiken? De oude back-up blijft in de cloud staan, maar is daarna niet meer via de app te openen.");
+}
+function zetCloudSleutel(code) {
+  if (!code || cloud.code === code) return false;
+  cloud.code = code; cloud.laatst = 0; cloud.hash = ""; cloud.lokaal = 0; cloud.remoteAt = 0; cloud.remoteBy = "";
+  bewaarCloudInstellingen();
+  return true;
+}
 function laadCloudWeken() {
   const raw = Astyle.backupLees(CLOUD_WEKEN_KEY);
   cloudWeken = Array.isArray(raw) ? raw.map(w => ({ t: Number(w && w.t) || 0, data: schoonCloudData(w && w.data) })).filter(w => w.t > 0 && w.data).slice(0, CLOUD_WEEK_MAX) : [];
@@ -1017,21 +1044,33 @@ async function cloudPad() {
   return Array.from(new Uint8Array(d)).map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
 }
 async function cloudUrl() { return cloud.url + "/uren/" + (await cloudPad()) + ".json"; }
-async function cloudSleutel() {
-  const basis = await crypto.subtle.importKey("raw", new TextEncoder().encode(cloud.code), "PBKDF2", false, ["deriveKey"]);
+async function cloudSleutel(code) {
+  const basis = await crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey({ name: "PBKDF2", salt: new TextEncoder().encode("astyle-uren-cloud-v1"), iterations: 120000, hash: "SHA-256" }, basis, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
-async function cloudVersleutel(tekst) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, await cloudSleutel(), new TextEncoder().encode(tekst));
-  return "v1." + cloudB64Van(iv) + "." + cloudB64Van(ct);
-}
-async function cloudOntsleutel(s) {
+/* Oud formaat (v1.): AES-GCM. Nog leesbaar voor bestaande back-ups. */
+async function cloudOntsleutel(s, code) {
   const d = String(s).split(".");
   if (d.length !== 3 || d[0] !== "v1") throw new Error("vorm");
-  const tekst = await crypto.subtle.decrypt({ name: "AES-GCM", iv: cloudVanB64(d[1]) }, await cloudSleutel(), cloudVanB64(d[2]));
+  const tekst = await crypto.subtle.decrypt({ name: "AES-GCM", iv: cloudVanB64(d[1]) }, await cloudSleutel(code || cloud.code), cloudVanB64(d[2]));
   return new TextDecoder().decode(tekst);
 }
+/* Nieuw formaat (n1.): dezelfde HMAC-versleuteling als de koppelcode-sync.
+   De Mac-app kan dit ook lezen en schrijven. */
+async function cloudSealTekst(tekst, sleutel, sfx) {
+  const d = await derive(sleutel, sfx);
+  return "n1." + b64(await seal(d.kEnc, d.kMac, await gzip(tekst)));
+}
+async function cloudOpenTekst(enc, sleutel, sfx) {
+  if (typeof enc !== "string") throw new Error("vorm");
+  if (enc.indexOf("v1.") === 0) return cloudOntsleutel(enc, sleutel);
+  if (enc.indexOf("n1.") === 0) {
+    const d = await derive(sleutel, sfx);
+    return JSON.stringify(await unseal(d.kEnc, d.kMac, unb64(enc.slice(3))));
+  }
+  throw new Error("vorm");
+}
+async function cloudPcUrl() { return cloud.url + "/uren/" + (await cloudPad()) + "-pc.json"; }
 async function leesCloudRemote() {
   const r = await fetch(await cloudUrl(), { cache: "no-store" });
   if (r.status === 404) return null;
@@ -1039,20 +1078,37 @@ async function leesCloudRemote() {
   const j = await r.json();
   if (!j || typeof j.enc !== "string") return null;
   let binnen;
-  try { binnen = JSON.parse(await cloudOntsleutel(j.enc)); }
+  try { binnen = JSON.parse(await cloudOpenTekst(j.enc, cloud.code, "-cloud")); }
   catch (e) { const fout = new Error("sleutel"); fout.sleutel = true; throw fout; }
   const data = schoonCloudData(binnen && binnen.data);
   if (!data) return null;
   const weken = Array.isArray(binnen && binnen.weken)
     ? binnen.weken.map(w => ({ t: Number(w && w.t) || 0, data: schoonCloudData(w && w.data) })).filter(w => w.t > 0 && w.data).slice(0, CLOUD_WEEK_MAX) : [];
-  return { t: Number(j.t) || 0, data: data, weken: weken };
+  return { t: Number(j.t) || 0, data: data, weken: weken,
+    exported: typeof binnen.exported === "string" ? binnen.exported : "",
+    by: typeof binnen.by === "string" ? binnen.by.slice(0, 40) : (typeof j.by === "string" ? j.by.slice(0, 40) : "") };
 }
 async function schrijfCloudRemote() {
-  const enc = await cloudVersleutel(JSON.stringify({ data: backupData(), weken: cloudWeekBijwerken() }));
+  const enc = await cloudSealTekst(JSON.stringify({ data: backupData(), weken: cloudWeekBijwerken(), exported: new Date().toISOString(), by: toestelNaam() }), cloud.code, "-cloud");
   const t = Date.now();
-  const r = await fetch(await cloudUrl(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: t, enc: enc }) });
+  const r = await fetch(await cloudUrl(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: t, enc: enc, by: toestelNaam() }) });
   if (!r.ok) throw new Error(String(r.status));
   return t;
+}
+/* De Mac-app bewaart zijn snapshot in dezelfde cloud, onder "<pad>-pc.json". */
+async function leesCloudPc() {
+  if (!cloudActief() || !state.pair) return null;
+  try {
+    const r = await fetch(await cloudPcUrl(), { cache: "no-store" });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!j || typeof j.enc !== "string") return null;
+    let d;
+    try { d = JSON.parse(await cloudOpenTekst(j.enc, state.pair, "-cloud-pc")); } catch (e) { return null; }
+    const nu = Date.now(), t = Date.parse(d && d.written || "");
+    if (!d || d.format !== "werkuren-pc" || !Number.isFinite(t) || t > nu + 5 * 60 * 1000) return null;
+    return d;
+  } catch (e) { return null; }
 }
 function nieuweCloudSleutel() {
   const a = new Uint8Array(12);
@@ -1075,11 +1131,22 @@ function toonCloudInfo(fout) {
   $("cloudUit").hidden = false;
   $("cloudUrlTekst").textContent = cloud.url;
   $("cloudSleutelTekst").textContent = cloud.code;
+  const wb = $("cloudWissel");
+  if (wb) wb.hidden = !(state.pair && cloud.code !== state.pair);
   const wk = cloudWeken[0];
   $("cloudWeekTekst").textContent = wk
     ? "Laatste weekback-up: " + cloudDatum(wk.t) + " (" + Object.keys(wk.data.records || {}).length + " dagen)."
     : "Nog geen weekback-up. De app maakt er elke week een in de cloud.";
   $("cloudHerstel").hidden = !wk;
+  const toest = $("cloudToestellen");
+  if (toest) {
+    const regels = [];
+    regels.push("Dit toestel (" + toestelNaam() + "): " + (cloud.laatst ? "bewaard " + cloudDatum(cloud.laatst) : "nog niet bewaard") + (cloud.lokaal ? " • wijziging wacht op verzending" : ""));
+    if (cloud.remoteAt) regels.push("Cloud: " + (cloud.remoteBy ? "bewaard door " + cloud.remoteBy + ", " : "") + cloudDatum(cloud.remoteAt));
+    if (state.pair) regels.push("Mac: " + (state.lastPc ? cloudDatum(Date.parse(state.lastPc) || 0) + (state.pcVer ? " (pc-app " + state.pcVer + ")" : "") : "nog niets ontvangen"));
+    if (state.pair) regels.push(cloud.code === state.pair ? "Sleutel = koppelcode: de Mac gebruikt dezelfde cloud-opslag." : "Sleutel wijkt af van je koppelcode: de Mac gebruikt de cloud niet; sync met de Mac loopt via ntfy.");
+    toest.textContent = regels.join("\n");
+  }
   info.textContent = fout ? "Bewaren in de cloud is niet gelukt. Probeer het straks opnieuw."
     : cloud.laatst ? "Laatst bewaard in de cloud: " + cloudDatum(cloud.laatst) + "."
     : "Nog niet bewaard in de cloud.";
@@ -1113,54 +1180,107 @@ function cloudUpload(metToast) {
   schrijfCloudRemote().then(t => {
     cloud.laatst = t || Date.now(); cloud.hash = tekst;
     if (JSON.stringify(backupData()) === tekst) cloud.lokaal = 0;   // geen nieuwe wijziging tijdens het bewaren
+    cloud.remoteAt = cloud.laatst; cloud.remoteBy = toestelNaam();
     bewaarCloudInstellingen();
     toonCloudInfo();
     if (metToast) toast("Bewaard in de cloud.");
+    setTimeout(() => cloudHaal(true), 2500);   // kijk nog eens of een ander toestel tegelijk iets bewaarde
   }).catch(() => { toonCloudInfo(true); if (metToast) toast("Bewaren in de cloud is niet gelukt."); });
 }
+/* Samenvoegen per dag: het nieuwste tijdstip per dag wint, net als bij de pc.
+   Zo hoeft niemand nog te kiezen of "alles" vervangen wordt. */
+function mergeCloud(remote) {
+  const ts = v => { const t = Date.parse(v); return Number.isFinite(t) ? t : -Infinity; };
+  const d = remote.data;
+  const rRecs = cleanRecords(d.records), rDel = cleanDeleted(d.deleted);
+  const written = remote.exported || new Date(remote.t || Date.now()).toISOString();
+  let n = 0; const conflicts = [];
+  const voor = JSON.stringify(backupData());
+  for (const k in rRecs) {
+    const r = rRecs[k], ru = r.updated || written;
+    if (state.deleted[k] && ts(state.deleted[k]) >= ts(ru)) { conflicts.push({ date: k, winner: "telefoon", reason: "eerder gewist op dit toestel" }); continue; }
+    const cur = state.records[k];
+    const sameContent = !!cur && JSON.stringify([cur.start, cur.end, cur.clients, cur.purchases, cur.clients_text, cur.purchases_text]) === JSON.stringify([r.start, r.end, r.clients, r.purchases, r.clients_text, r.purchases_text]);
+    if (cur && ts(cur.updated) >= ts(ru)) {
+      if (!sameContent) conflicts.push({ date: k, winner: "telefoon", reason: "dit toestel is nieuwer" });
+      continue;
+    }
+    state.records[k] = { start: r.start, end: r.end, clients: r.clients, purchases: r.purchases,
+      clients_text: r.clients_text, purchases_text: r.purchases_text, updated: ru };
+    delete state.deleted[k];
+    if (!sameContent) { n++; conflicts.push({ date: k, winner: "cloud", reason: "cloud is nieuwer" }); }
+  }
+  for (const k in rDel) {
+    const stamp = rDel[k], cur = state.records[k];
+    if (cur && ts(cur.updated) > ts(stamp)) { conflicts.push({ date: k, winner: "telefoon", reason: "dit toestel is nieuwer" }); continue; }
+    if (state.deleted[k] && ts(state.deleted[k]) >= ts(stamp)) continue;
+    if (cur) { n++; conflicts.push({ date: k, winner: "cloud", reason: "gewist in de cloud" }); }
+    delete state.records[k]; state.deleted[k] = stamp;
+  }
+  // Overige gegevens (tarief, stortingen, ...): de nieuwste bewaaractie in de cloud wint.
+  if ((remote.t || 0) > (cloud.laatst || 0)) {
+    if (Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000) state.rate = d.rate;
+    if (d.rateHistory) state.rateHistory = cleanRateHistory(d.rateHistory);
+    if (d.vrij) state.vrij = cleanVrij(d.vrij);
+    if (d.deposits) state.deposits = cleanDeposits(d.deposits);
+    if (d.corrections) state.corrections = cleanCorrections(d.corrections);
+    if (d.adressen) state.adressen = cleanAdressen(d.adressen);
+  }
+  return { n, conflicts, changed: JSON.stringify(backupData()) !== voor };
+}
+function bewaarConflicten(lijst, at) {
+  if (!Array.isArray(lijst) || !lijst.length) return;
+  const map = {};
+  (state.syncConflicts || []).forEach(c => { if (c && c.date) map[c.date] = c; });
+  lijst.forEach(c => { map[c.date] = { date: c.date, winner: c.winner, reason: c.reason, at: at }; });
+  state.syncConflicts = Object.keys(map).map(k => map[k]).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 30);
+}
 function cloudHaal(stil) {
-  if (!cloudActief() || !navigator.onLine || !cloudKlaar()) return;
+  if (!cloudActief() || !navigator.onLine || !cloudKlaar() || cloudBezig) return;
+  cloudBezig = true;
+  const klaar = () => { cloudBezig = false; };
   leesCloudRemote().then(remote => {
-    if (!remote) { if (Object.keys(state.records).length) cloudUpload(false); return; }
+    if (!remote) {
+      klaar();
+      if (Object.keys(state.records).length || Object.keys(state.deleted).length) cloudUpload(false);
+      return;
+    }
     if (remote.weken.length) { cloudWeken = remote.weken; bewaarCloudWeken(); }
-    const lokaal = JSON.stringify(backupData());
+    cloud.remoteAt = remote.t || cloud.remoteAt; cloud.remoteBy = remote.by || cloud.remoteBy;
     const nieuw = JSON.stringify(remote.data);
-    const leeg = !Object.keys(state.records).length;
-    const weekOud = !cloudWeken.length || Date.now() - cloudWeken[0].t >= CLOUD_WEEK_MS;
-    if (nieuw === lokaal) {
+    const leeg = !Object.keys(state.records).length && !Object.keys(state.deleted).length;
+    if (nieuw === JSON.stringify(backupData())) {
       if (remote.t > cloud.laatst) cloud.laatst = remote.t;
-      cloud.hash = lokaal;
+      cloud.hash = nieuw;
       const moestNog = cloud.lokaal > 0;
       cloud.lokaal = 0;
-      bewaarCloudInstellingen(); toonCloudInfo();
+      bewaarCloudInstellingen(); toonCloudInfo(); klaar();
+      const weekOud = !cloudWeken.length || Date.now() - cloudWeken[0].t >= CLOUD_WEEK_MS;
       if (moestNog || weekOud) cloudUpload(false);
       return;
     }
-    // Ander toestel heeft sinds onze laatste bewaaractie iets gewijzigd, of dit toestel is leeg.
-    if (leeg || (lokaal === cloud.hash && !cloud.lokaal)) {
-      cloudStil = true;
-      try { pasBackupToe(remote.data); markDirty(); saveState(); } finally { cloudStil = false; }
-      render();
-      cloud.laatst = remote.t || Date.now(); cloud.hash = nieuw; cloud.lokaal = 0;
-      bewaarCloudInstellingen(); toonCloudInfo();
-      if (!stil) toast("Uren uit de cloud geladen.");
-      return;
-    }
-    // Eigen wijzigingen die nog niet naar de cloud gingen, zijn nieuwer dan de cloud.
-    if (cloud.lokaal) { cloudUpload(false); return; }
-    const vraag = "De cloud heeft andere uren (laatst bewaard: " + cloudDatum(remote.t) + "). Wil je die laden? Kies Annuleer om je eigen uren te houden en naar de cloud te sturen.";
-    if (confirm(vraag)) {
-      cloudStil = true;
-      try { pasBackupToe(remote.data); markDirty(); saveState(); } finally { cloudStil = false; }
-      render();
-      cloud.laatst = remote.t || Date.now(); cloud.hash = nieuw; cloud.lokaal = 0;
-      bewaarCloudInstellingen(); toonCloudInfo();
-      toast("Uren uit de cloud geladen.");
-    } else cloudUpload(true);
+    let m = { n: 0, conflicts: [], changed: false };
+    cloudStil = true;
+    try {
+      if (leeg) { pasBackupToe(remote.data); markDirty(); m = { n: Object.keys(remote.data.records).length, conflicts: [], changed: true }; }
+      else m = mergeCloud(remote);
+      bewaarConflicten(m.conflicts, new Date(remote.t || Date.now()).toISOString());
+      if (m.changed) { markDirty(); saveState(); }
+      saveState();
+    } finally { cloudStil = false; }
+    if (m.changed) { render(); refreshHeaders(); }
+    const na = JSON.stringify(backupData());
+    if (na !== nieuw) cloudUpload(false);              // dit toestel heeft nog iets dat de cloud niet heeft
+    else { cloud.laatst = remote.t || cloud.laatst; cloud.hash = nieuw; cloud.lokaal = 0; bewaarCloudInstellingen(); }
+    toonCloudInfo(); setPairStatus();
+    if (!stil && m.n) toast(m.n + " dag(en) uit de cloud");
+    klaar();
   }).catch(err => {
+    klaar();
     if (err && err.sleutel) { toast("De sleutel past niet bij de gegevens in de cloud."); return; }
     if (!stil) toast("De cloud is niet bereikbaar."); else toonCloudInfo(true);
   });
+  haalPcCloud();
 }
 
 /* ---------- Uren doorgeven aan de Scriptable-widget ----------
@@ -1170,6 +1290,7 @@ function cloudHaal(stil) {
    Zonder koppelcode gaat er niets naar buiten. Geen klanten, aankopen of
    koppelcode in het bericht. */
 const WIDGET_SFX = "widget";
+const WIDGET_NTFY = "https://ntfy.envs.net/";   // de widgets lezen alleen deze server
 const WIDGET_LAST_START_KEY = "werkuren-widget-last-start";
 const WIDGET_LAST_BODY_KEY = "werkuren-widget-last-body";
 let widgetTimer = null, widgetPending = false;
@@ -1249,11 +1370,11 @@ async function publiceerWidgetNu(beacon) {
         enc.encode(JSON.stringify(Object.assign({ at: Date.now() }, payload)))));
       if (beacon && navigator.sendBeacon) {
         // Bij sluiten/achtergronden mag iOS de fetch annuleren; beacon komt wél aan.
-        const ok = navigator.sendBeacon(NTFY + sleutels.topic,
+        const ok = navigator.sendBeacon(WIDGET_NTFY + sleutels.topic,
           new Blob([body], { type: "text/plain;charset=UTF-8" }));
         if (!ok) throw new Error("beacon geweigerd");   // wachtrij vol: niet als bezorgd markeren
       } else {
-        const antwoord = await fetchMetTimeout(NTFY + sleutels.topic, {
+        const antwoord = await fetchMetTimeout(WIDGET_NTFY + sleutels.topic, {
           method: "POST", body: body,
           headers: { "X-Title": "Werkuren widget" },
           keepalive: !!beacon
@@ -3004,7 +3125,19 @@ $("restoreFile").addEventListener("change", async e => {
 // ntfy.sh blokkeert sinds 2026-12-16 browser-POST (CORS/403).
 // ntfy.envs.net staat browser-POST wel toe (getest). Mac en iPhone gebruiken
 // daarom dezelfde publieke ntfy-server.
-const NTFY = "https://ntfy.envs.net/", WINDOW_DAYS = 28, CHUNK = 3000;
+const NTFY_HOSTS = ["https://ntfy.envs.net/", "https://ntfy.sh/"], WINDOW_DAYS = 28, CHUNK = 3000;
+/* Stuur naar de eerste server die werkt; de tweede is de reserve. */
+async function postNtfy(topic, body, leave) {
+  let fout = null;
+  for (const host of NTFY_HOSTS) {
+    try {
+      const r = await fetchMetTimeout(host + topic, { method: "POST", body: body, keepalive: !!leave }, 20000);
+      if (r.ok) return host;
+      fout = new Error("HTTP " + r.status);
+    } catch (e) { fout = e; }
+  }
+  throw fout || new Error("geen server");
+}
 /*CRYPTO-START*/
 const enc = new TextEncoder();
 const b64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); };
@@ -3056,14 +3189,33 @@ async function unseal(kEnc, kMac, raw) {
   return JSON.parse(new TextDecoder().decode(plain));
 }
 /*CRYPTO-END*/
-function buildWindow() {
+/* Alleen dagen die sinds de vorige geslaagde verzending veranderden. Af en toe
+   (of bij een nieuwe koppeling) gaat het volledige venster mee. */
+function buildDelta(volledig) {
   const lim = new Date(); lim.setDate(lim.getDate() - WINDOW_DAYS);
-  const limK = iso(lim), limT = lim.toISOString(), recs = {}, del = {};
-  for (const k in state.records) if (validDayKey(k) && (k >= limK || (state.records[k].updated || "") >= limT)) recs[k] = state.records[k];
-  for (const k in state.deleted) if (validDayKey(k) && (k >= limK || state.deleted[k] >= limT)) del[k] = state.deleted[k];
-  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: del });
+  const limK = iso(lim), limT = lim.toISOString();
+  const sent = state.sentDays && typeof state.sentDays === "object" ? state.sentDays : {};
+  const recs = {}, del = {}, nieuw = {};
+  for (const k in state.records) {
+    const r = state.records[k];
+    if (!validDayKey(k) || !(k >= limK || (r.updated || "") >= limT)) continue;
+    const sig = "r:" + (r.updated || "");
+    if (!volledig && sent[k] === sig) continue;
+    recs[k] = r; nieuw[k] = sig;
+  }
+  for (const k in state.deleted) {
+    if (!validDayKey(k) || !(k >= limK || state.deleted[k] >= limT)) continue;
+    const sig = "d:" + state.deleted[k];
+    if (!volledig && sent[k] === sig) continue;
+    del[k] = state.deleted[k]; nieuw[k] = sig;
+  }
+  return {
+    json: JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: del,
+      cloud: cloudActief() && cloud.code === state.pair ? cloud.url : "", by: toestelNaam() }),
+    nieuw: nieuw
+  };
 }
-// Oude tombstones mogen weg: zelfde venster als buildWindow() gebruikt.
+// Oude tombstones mogen weg: zelfde venster als buildDelta() gebruikt.
 function ruimOudeTombstones() {
   const lim = new Date(); lim.setDate(lim.getDate() - WINDOW_DAYS);
   const limK = iso(lim), limT = lim.toISOString();
@@ -3085,10 +3237,19 @@ async function trySend(force, leave) {
   if (!state.pair || sending || (!state.dirty && !force)) return;
   flush(); const r0 = rev, e0 = mergeEpoch; sending = true; setPairStatus("Verzenden…");
   try {
-    const { topic, msgs } = await pack(buildWindow(), state.pair);
-    for (const m of msgs) { const r = await fetchMetTimeout(NTFY + topic, { method: "POST", body: m, keepalive: !!leave }, 20000); if (!r.ok) throw new Error("HTTP " + r.status); }
+    const laatste = state.lastSent ? Date.parse(state.lastSent) : 0;
+    const volledig = !state.sentDays || !Object.keys(state.sentDays).length || !laatste || Date.now() - laatste > 6 * 3600 * 1000;
+    const d = buildDelta(volledig);
+    const { topic, msgs } = await pack(d.json, state.pair);
+    for (const m of msgs) await postNtfy(topic, m, !!leave);
     // Een pc-merge tijdens het verzenden mag de wachtrij niet als afgehandeld markeren.
-    if (rev === r0 && mergeEpoch === e0) state.dirty = false;
+    if (rev === r0 && mergeEpoch === e0) {
+      state.dirty = false;
+      const sd = {};
+      Object.keys(state.records).forEach(k => { sd[k] = "r:" + (state.records[k].updated || ""); });
+      Object.keys(state.deleted).forEach(k => { sd[k] = "d:" + state.deleted[k]; });
+      state.sentDays = sd;
+    } else state.sentDays = Object.assign({}, state.sentDays, d.nieuw);
     state.lastSent = new Date().toISOString(); state.lastSyncError = ""; saveState(); sendFout = false;
   } catch (e) { state.dirty = true; state.lastSyncError = "Verzenden mislukt: " + (e && e.message ? e.message : e); saveState(); sendFout = true; }
   sending = false; setPairStatus();
@@ -3185,10 +3346,18 @@ async function pullPc(force) {
     const { topic, kEnc, kMac } = await derive(state.pair, "-pc");
     // Cache-buster + no-store: iOS mag een oude poll nooit als "nieuwste pc-data"
     // teruggeven. Zonder dit kan een snapshot urenlang uit de HTTP-cache komen.
-    const r = await fetchMetTimeout(NTFY + topic + "/json?poll=1&since=all&_=" + Date.now(), { cache: "no-store" }, 30000);
-    if (!r.ok) throw new Error("HTTP " + r.status);
+    let regels = [], gelukt = 0;
+    for (const host of NTFY_HOSTS) {
+      try {
+        const r = await fetchMetTimeout(host + topic + "/json?poll=1&since=all&_=" + Date.now(), { cache: "no-store" }, 30000);
+        if (!r.ok) continue;
+        gelukt++;
+        regels = regels.concat((await r.text()).split("\n"));
+      } catch (e) {}
+    }
+    if (!gelukt) throw new Error("geen server");
     const groups = {};
-    (await r.text()).split("\n").forEach(line => {
+    regels.forEach(line => {
       try {
         const ev = JSON.parse(line); if (ev.event !== "message") return;
         const m = JSON.parse(ev.message); (groups[m.i] = groups[m.i] || { n: m.n, p: {} }).p[m.k] = m.d;
@@ -3212,35 +3381,41 @@ async function pullPc(force) {
     }
     if (!ids.length) pullNote = "geen bericht van de pc gevonden";
     else if (!best) pullNote = teOud ? "pc-snapshot ouder dan 24 uur" : "pc-bericht niet te ontcijferen";
-    else {
-      const tijd = new Date(best.written).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" });
-      if (!force && state.lastPc === best.written) {
-        pullNote = "pc " + tijd + ": ongewijzigd";       // zelfde snapshot niet opnieuw verwerken
-      } else {
-        // Versie van de pc-app en de pc-weekminuten onthouden voor de controles.
-        state.pcVer = typeof best.app === "string" ? best.app : "";
-        state.pcWeek = pcWeekVanSnapshot(best, new Date());
-        const m = mergePc(best, force, beschermKey);
-        skipDelCount = m.skipDel; state.lastPc = best.written; state.lastSyncError = "";
-        // Conflicten bijhouden (max 30, nieuwste eerst, per datum alleen de laatste).
-        if (Array.isArray(m.conflicts) && m.conflicts.length) {
-          const map = {};
-          (state.syncConflicts || []).forEach(c => { if (c && c.date) map[c.date] = c; });
-          m.conflicts.forEach(c => { map[c.date] = { date: c.date, winner: c.winner, reason: c.reason, at: best.written }; });
-          state.syncConflicts = Object.keys(map).map(k => map[k]).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 30);
-        }
-        saveState();
-        if (m.n || m.cash) { if (editorOpen && !force) refreshHeaders(); else render(); }
-        if (m.n) toast(m.n + " dag(en) van de pc");
-        pullNote = "pc " + tijd + ": " + m.n + " bijgewerkt"
-          + (m.skipDel ? ", " + m.skipDel + " eerder gewist" : "")
-          + (m.blocked ? ", open dag niet bijgewerkt (pc heeft nieuwere uren)" : "")
-          + (m.conflicts && m.conflicts.length ? ", " + m.conflicts.length + " conflict(en)" : "");
-      }
-    }
+    else verwerkPcSnapshot(best, force, beschermKey, editorOpen, "pc");
   } catch (e) { pullNote = "pc: fout (" + (e && e.message ? e.message : e) + ")"; state.lastSyncError = pullNote; try { saveState(); } catch (x) {} }
   pulling = false; setPairStatus();
   if (force) toast(pullNote);
+}
+/* Eén pc-snapshot verwerken, of die nu via ntfy of via de cloud kwam. */
+function verwerkPcSnapshot(best, force, beschermKey, editorOpen, bron) {
+  const tijd = new Date(best.written).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" });
+  if (!force && state.lastPc === best.written) { pullNote = "pc " + tijd + ": ongewijzigd"; return 0; }   // zelfde snapshot niet opnieuw verwerken
+  // Versie van de pc-app en de pc-weekminuten onthouden voor de controles.
+  state.pcVer = typeof best.app === "string" ? best.app : "";
+  state.pcWeek = pcWeekVanSnapshot(best, new Date());
+  const m = mergePc(best, force, beschermKey);
+  skipDelCount = m.skipDel; state.lastPc = best.written; state.lastSyncError = "";
+  bewaarConflicten(m.conflicts, best.written);
+  saveState();
+  if (m.n || m.cash) { if (editorOpen && !force) refreshHeaders(); else render(); }
+  if (m.n) toast(m.n + " dag(en) van de " + (bron || "pc"));
+  pullNote = (bron === "cloud" ? "pc (cloud) " : "pc ") + tijd + ": " + m.n + " bijgewerkt"
+    + (m.skipDel ? ", " + m.skipDel + " eerder gewist" : "")
+    + (m.blocked ? ", open dag niet bijgewerkt (pc heeft nieuwere uren)" : "")
+    + (m.conflicts && m.conflicts.length ? ", " + m.conflicts.length + " conflict(en)" : "");
+  return m.n;
+}
+/* Haal het pc-snapshot uit de cloud (zelfde opslag, geen verlopen berichten). */
+function haalPcCloud() {
+  if (!cloudActief() || !state.pair || !navigator.onLine) return;
+  leesCloudPc().then(best => {
+    if (!best || best.written === state.lastPc) return;
+    const editorOpen = !!(editorRefs && document.body.contains(editorRefs.start));
+    if (editorOpen) flush();
+    const beschermKey = editorOpen && (state.records[editorRefs.key] || state.deleted[editorRefs.key]) ? editorRefs.key : null;
+    verwerkPcSnapshot(best, false, beschermKey, editorOpen, "cloud");
+    setPairStatus();
+  }).catch(() => {});
 }
 function maybeSend() {
   if (state.pair && (state.dirty || !state.lastSent || Date.now() - Date.parse(state.lastSent) > 600000)) trySend(true);
@@ -3302,6 +3477,7 @@ function setPairStatus(t) {
       else regels.push("Status: gesynchroniseerd");
       if (state.lastSent) regels.push("Laatst verzonden: " + new Date(state.lastSent).toLocaleString("nl-BE"));
       if (state.lastPc) regels.push("Laatst van pc ontvangen: " + new Date(state.lastPc).toLocaleString("nl-BE"));
+      if (cloudActief() && cloud.remoteAt) regels.push("Cloud: bewaard door " + (cloud.remoteBy || "ander toestel") + " om " + new Date(cloud.remoteAt).toLocaleString("nl-BE"));
       regels.push("Wachtend: " + (state.dirty ? "ja" : "nee"));
       box.textContent = regels.join("\n");
       box.style.whiteSpace = "pre-line";
@@ -3313,13 +3489,14 @@ function setPairStatus(t) {
   const clist = $("syncConflictList");
   if (cbox && clist) {
     const arr = Array.isArray(state.syncConflicts) ? state.syncConflicts : [];
-    if (!state.pair || !arr.length) { cbox.hidden = true; clist.innerHTML = ""; }
+    if (!arr.length) { cbox.hidden = true; clist.innerHTML = ""; }
     else {
       cbox.hidden = false;
       clist.innerHTML = "";
       arr.slice(0, 12).forEach(c => {
         const li = document.createElement("li");
-        li.textContent = c.date + " — " + (c.winner === "pc" ? "pc wint" : "telefoon wint") + " (" + c.reason + ")";
+        const win = c.winner === "pc" ? "pc wint" : c.winner === "cloud" ? "cloud wint" : "dit toestel wint";
+        li.textContent = c.date + " — " + win + " (" + c.reason + ")";
         clist.appendChild(li);
       });
       if (arr.length > 12) { const li = document.createElement("li"); li.textContent = "… en " + (arr.length - 12) + " meer"; clist.appendChild(li); }
@@ -3356,7 +3533,10 @@ $("pairBtn").addEventListener("click", () => {
   const c = $("pairCode").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (c.length !== 24) { toast("Code heeft " + c.length + " tekens, het moeten er 24 zijn."); return; }
   if (!/^[A-HJKMNP-Z2-9]{24}$/.test(c)) { toast("De code bevat een ongeldig teken (geen 0, 1, O, I of L)."); return; }
-  state.pair = c; state.fp = ""; state.dirty = true; state.pcVer = ""; state.pcWeek = null; state.lastPc = ""; saveState(); $("pairCode").value = "";
+  state.pair = c; state.fp = ""; state.dirty = true; state.pcVer = ""; state.pcWeek = null; state.lastPc = ""; state.sentDays = {}; saveState(); $("pairCode").value = "";
+  // Nooit stilzwijgend wisselen: vraag eerst toestemming, of laat de bestaande sleutel staan.
+  if (cloud.url && cloud.code && cloud.code !== c && magCloudWisselen()) { zetCloudSleutel(c); cloudHaal(true); }
+  toonCloudInfo();
   widgetLastBody = ""; publishStart();   // koppelcode veranderd: widget meteen naar het nieuwe kanaal
   derive(c).then(d => { state.fp = d.topic.slice(3, 9); saveState(); setPairStatus(); })
     .catch(() => { pullNote = "versleuteling niet beschikbaar (https nodig?)"; setPairStatus(); });
@@ -3456,7 +3636,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v86";
+const APP_VER = "v88";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
@@ -3524,11 +3704,15 @@ $("backupFile").addEventListener("click", bewaarBackupBestand);
 $("cloudKoppel").addEventListener("click", () => {
   const url = String($("cloudUrl").value || "").trim().slice(0, 300).replace(/\/+$/, "");
   const ingevuld = String($("cloudSleutel").value || "").trim().slice(0, 60);
-  const sleutel = ingevuld || nieuweCloudSleutel();
+  if (!ingevuld && state.pair && !magCloudWisselen()) {
+    toast("Vul een eigen sleutel in als je je koppelcode niet wilt gebruiken.");
+    return;
+  }
+  const sleutel = ingevuld || state.pair || nieuweCloudSleutel();
   if (!/^https:\/\/[^\s]+$/i.test(url)) { toast("Vul een database-adres in dat begint met https://"); return; }
   if (!cloudKlaar()) { toast("De cloud werkt alleen op de beveiligde pagina (https)."); return; }
   const vorige = { cloud: Object.assign({}, cloud), weken: cloudWeken.slice() };
-  cloud = { url: url, code: sleutel, laatst: 0, hash: "", lokaal: 0 };
+  cloud = { url: url, code: sleutel, laatst: 0, hash: "", lokaal: 0, remoteAt: 0, remoteBy: "" };
   bewaarCloudInstellingen();
   cloudWeken = []; bewaarCloudWeken();
   $("cloudSleutel").value = "";
@@ -3543,14 +3727,10 @@ $("cloudKoppel").addEventListener("click", () => {
       return;
     }
     if (rd) {
-      const aantal = Object.keys(rd.records).length + " dag(en)";
-      if (leegLokaal || confirm("De cloud heeft al uren (" + aantal + "). Wil je die laden en je huidige uren vervangen?")) {
-        cloudStil = true;
-        try { pasBackupToe(rd); markDirty(); saveState(); } finally { cloudStil = false; }
-        render();
-        cloud.laatst = remote.t || Date.now(); cloud.hash = JSON.stringify(rd); bewaarCloudInstellingen();
-        if (!leegLokaal) toast("Uren uit de cloud geladen.");
-      } else cloudUpload(true);
+      cloud.remoteAt = remote.t || 0; cloud.remoteBy = remote.by || "";
+      cloud.laatst = 0; cloud.lokaal = 0; bewaarCloudInstellingen();
+      cloudHaal(true);                        // voegt per dag samen, zonder vragen
+      if (!leegLokaal) toast("Uren uit de cloud samengevoegd.");
     } else cloudUpload(true);
     toonCloudInfo();
     if (Object.keys(state.records).length && !rd) toast("Cloud-back-up staat aan. Bewaar de sleutel voor je andere toestel.");
@@ -3575,9 +3755,17 @@ $("cloudKopieer").addEventListener("click", () => {
   Astyle.kopieerNaarKlembord(cloud.code).then(ok => toast(ok ? "Sleutel gekopieerd." : "Kopiëren is niet gelukt."));
 });
 $("cloudNu").addEventListener("click", () => cloudUpload(true));
+$("cloudWissel").addEventListener("click", () => {
+  if (!state.pair || !cloudActief() || cloud.code === state.pair) return;
+  if (!magCloudWisselen()) return;
+  zetCloudSleutel(state.pair);
+  cloudHaal(true);
+  toonCloudInfo();
+  toast("De cloud-back-up gebruikt nu je koppelcode als sleutel.");
+});
 $("cloudLos").addEventListener("click", () => {
   if (!confirm("Cloud-back-up uitzetten? De uren in de cloud blijven staan.")) return;
-  cloud = { url: "", code: "", laatst: 0, hash: "", lokaal: 0 };
+  cloud = { url: "", code: "", laatst: 0, hash: "", lokaal: 0, remoteAt: 0, remoteBy: "" };
   bewaarCloudInstellingen();
   cloudWeken = []; bewaarCloudWeken();
   toonCloudInfo();
@@ -3594,10 +3782,12 @@ ruimOudeTombstones();
 maakAutoBackup();
 laadCloud();
 laadCloudWeken();
+// Bestaande cloudsleutel blijft staan; wisselen naar de koppelcode gaat alleen na toestemming.
 render();
 renderHeat();
 toonCloudInfo();
 cloudHaal(true);
+haalPcCloud();
 controleerUpdate(false);
 Astyle.volgStandalone(pwa => {
   IS_PWA = pwa;
@@ -3612,8 +3802,10 @@ maybeSend();
 pullPc();
 publishStart();
 // Kom je terug in de app of krijg je weer internet, kijk dan of de cloud nieuwe gegevens heeft.
-document.addEventListener("visibilitychange", () => { if (!document.hidden) cloudHaal(true); });
-window.addEventListener("online", () => cloudHaal(true));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { cloudHaal(true); haalPcCloud(); pullPc(); maybeSend(); } });
+window.addEventListener("focus", () => { cloudHaal(true); haalPcCloud(); });
+window.addEventListener("online", () => { cloudHaal(true); haalPcCloud(); pullPc(); });
+setInterval(() => { if (document.visibilityState === "visible") cloudHaal(true); }, 45000);
 </script>
 </body>
 </html>
