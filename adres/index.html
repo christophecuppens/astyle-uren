@@ -643,7 +643,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "74";
+const APP_VERSIE = "75";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 const PRULLEN_KEY = "astyle-adressen.prullenbak.v1";
@@ -768,7 +768,7 @@ document.querySelectorAll(".wieKies").forEach(box => {
   const vlag = box.dataset.vlag === "1";
   const lijst = () => meer ? (vlag ? (doel.dataset.taal || "") : doel.value).split(",").map(s => s.trim()).filter(Boolean) : [];
   const tekenAan = () => {
-    const nu = meer ? lijst().map(x => x.toLowerCase()) : [ doel.value ];
+    const nu = meer ? lijst().map(x => x.toLowerCase()) : [ String(doel.value || "").toLowerCase() ];
     box.querySelectorAll("button").forEach(x => x.classList.toggle("aan", nu.includes((x.dataset.keuze || "").toLowerCase())));
   };
   keuzes.forEach(keuze => {
