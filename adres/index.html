@@ -448,7 +448,7 @@
         <button type="button" id="cloudLos">Cloud-back-up uitzetten</button>
       </div>
     </div>
-    <p>De app bewaart je adressen en foto's dan automatisch in je eigen Firebase-database. Elke week bewaart de app ook een extra weekback-up in de cloud. De gegevens worden versleuteld met je sleutel. Zonder sleutel kan niemand ze lezen, ook niet wie het database-adres kent.</p>
+    <p>De app bewaart je adressen, de prullenbak en je foto's dan automatisch in je eigen Firebase-database. Alleen wat veranderd is, wordt verstuurd. Elke week bewaart de app ook een extra weekback-up in de cloud. De gegevens worden versleuteld met je sleutel. Zonder sleutel kan niemand ze lezen, ook niet wie het database-adres kent.</p>
   </div>
   </div></div>
   <div class="backuppaneel" id="prulPaneel"><div class="backupbinnen">
@@ -640,7 +640,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "71";
+const APP_VERSIE = "72";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 const PRULLEN_KEY = "astyle-adressen.prullenbak.v1";
@@ -904,7 +904,16 @@ const TESTKLANTEN = [
   ["Zo\u00eb Vanden Broucke", "Statiestraat 3", "9800", "Deinze"]
 ];
 const SYNC_KEY = "astyle-adressen.sync.v1";
+const SYNC_FOTOS_KEY = "astyle-adressen.syncfotos.v1";
 let sync = { url: "", code: "", laatst: 0, hash: "", oud: false };
+let syncFotos = {};
+function laadSyncFotos() {
+  try {
+    const j = JSON.parse(localStorage.getItem(SYNC_FOTOS_KEY) || "{}");
+    syncFotos = j && typeof j === "object" && !Array.isArray(j) ? j : {};
+  } catch (e) { syncFotos = {}; }
+}
+function bewaarSyncFotos() { try { localStorage.setItem(SYNC_FOTOS_KEY, JSON.stringify(syncFotos)); } catch (e) {} }
 const WEKEN_KEY = "astyle-adressen.weken.v1";
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 let cloudWeken = [];
@@ -968,10 +977,11 @@ async function leesRemote() {
       catch (e) { const fout = new Error("sleutel"); fout.sleutel = true; throw fout; }
       const weken = Array.isArray(binnen && binnen.weken)
         ? binnen.weken.map(w => ({ t: Number(w && w.t) || 0, klanten: schoonLijst(w && w.klanten) })).filter(w => w.t > 0).slice(0, 4) : [];
-      return { t: Number(j.t) || 0, klanten: schoonLijst(binnen && binnen.klanten), enc: true, weken: weken,
+      const prullenR = schoonPrullen(binnen && binnen.prullen).filter(x => x.t > Date.now() - PRULLEN_DAGEN * 24 * 60 * 60 * 1000);
+      return { t: Number(j.t) || 0, klanten: schoonLijst(binnen && binnen.klanten), enc: true, weken: weken, prullen: prullenR,
         fotos: binnen && binnen.fotos && typeof binnen.fotos === "object" ? binnen.fotos : null };
     }
-    if (Array.isArray(j.klanten)) return { t: Number(j.t) || 0, klanten: schoonLijst(j.klanten), enc: false, oud: true, weken: [] };
+    if (Array.isArray(j.klanten)) return { t: Number(j.t) || 0, klanten: schoonLijst(j.klanten), enc: false, oud: true, weken: [], prullen: [] };
     return null;
   }
   if (r.status !== 404) throw new Error(String(r.status));
@@ -981,10 +991,38 @@ async function leesRemote() {
   if (!oud.ok) throw new Error(String(oud.status));
   const j = await oud.json();
   if (!j || !Array.isArray(j.klanten)) return null;
-  return { t: Number(j.t) || 0, klanten: schoonLijst(j.klanten), enc: false, oud: true, weken: [] };
+  return { t: Number(j.t) || 0, klanten: schoonLijst(j.klanten), enc: false, oud: true, weken: [], prullen: [] };
+}
+async function fotoRemoteUrl(k, id) {
+  return sync.url + "/adres/" + (await cloudPad()) + "_foto/" + encodeURIComponent(k + "_" + id) + ".json";
 }
 async function schrijfRemote() {
-  const enc = await versleutel(JSON.stringify({ klanten: klanten, weken: weekBijwerken(), fotos: fotosVoorBackup() }));
+  // Eerst de foto's die nieuw of gewijzigd zijn, elk apart bewaard. Daarna de lijst zelf.
+  if (fotoLaadTaak) { try { await fotoLaadTaak; } catch (e) {} }
+  const index = fotoIndex();
+  const inCloud = new Set(index.map(f => f.k + "|" + f.id));
+  for (const f of index) {
+    const sleutel = f.k + "|" + f.id;
+    if (syncFotos[sleutel] === f.h) continue;
+    const foto = (fotos.get(f.k) || []).find(x => x.id === f.id);
+    if (!foto || !foto.data) continue;
+    const inhoud = await versleutel(JSON.stringify({ k: f.k, id: f.id, datum: f.d, data: foto.data }));
+    const r = await fetch(await fotoRemoteUrl(f.k, f.id), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: Date.now(), enc: inhoud }) });
+    if (!r.ok) throw new Error(String(r.status));
+    syncFotos[sleutel] = f.h;
+  }
+  for (const sleutel of Object.keys(syncFotos)) {
+    if (inCloud.has(sleutel)) continue;
+    const deel = sleutel.split("|");
+    if (deel.length !== 2) { delete syncFotos[sleutel]; continue; }
+    try {
+      const r = await fetch(await fotoRemoteUrl(deel[0], deel[1]), { method: "DELETE" });
+      if (r.ok || r.status === 404) delete syncFotos[sleutel];
+    } catch (e) {}
+  }
+  bewaarSyncFotos();
+  const enc = await versleutel(JSON.stringify({ v: 2, klanten: klanten, weken: weekBijwerken(), prullen: prullen,
+    fotos: index.map(f => ({ k: f.k, id: f.id, d: f.d, h: f.h })) }));
   const t = Date.now();
   const r = await fetch(await cloudUrl(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: t, enc: enc }) });
   if (!r.ok) throw new Error(String(r.status));
@@ -1061,14 +1099,15 @@ function cloudHaal(stil) {
       const nieuw = JSON.stringify(rk);
       if (nieuw === lokaal) {
         if (remote.t > sync.laatst) { sync.laatst = remote.t; sync.hash = lokaal; bewaarSyncInstellingen(); toonCloudInfo(); }
+        const prulBij = prullenSamen(remote.prullen || []);
+        prullenOpschonen();
         neemCloudFotosOver(remote.fotos);
         if (remote.oud || !remote.enc) cloudUpload(false);
+        else if (prulBij) cloudUpload(false);
         return;
       }
       if (lokaal === sync.hash || klanten.length === 0) {
-        klanten = rk;
-        sync.laatst = remote.t || Date.now(); sync.hash = nieuw; bewaarSyncInstellingen();
-        bewaar(); toon(); wisWeesFotos(); neemCloudFotosOver(remote.fotos, true); toonCloudInfo();
+        pasCloudAan(remote);
         if (remote.oud) cloudUpload(false);
         if (!stil) toast("Adressen uit de cloud geladen.");
         return;
@@ -1076,9 +1115,7 @@ function cloudHaal(stil) {
       const vraag = "De cloud heeft een andere lijst (" + rk.length + " klanten" + (remote.t ? ", van " + datumTekst(Number(remote.t)) : "") +
         "). Wil je die laden? Kies Annuleer om je eigen lijst te houden en naar de cloud te sturen.";
       if (confirm(vraag)) {
-        klanten = rk;
-        sync.laatst = remote.t || Date.now(); sync.hash = nieuw; bewaarSyncInstellingen();
-        bewaar(); toon(); wisWeesFotos(); neemCloudFotosOver(remote.fotos, true); toonCloudInfo();
+        pasCloudAan(remote);
         toast("Adressen uit de cloud geladen.");
       } else {
         cloudUpload(true);
@@ -1088,6 +1125,14 @@ function cloudHaal(stil) {
       if (err && err.sleutel) { toast("De sleutel past niet bij de gegevens in de cloud."); return; }
       if (!stil) toast("De cloud is niet bereikbaar."); else toonCloudInfo(true);
     });
+}
+function pasCloudAan(remote) {
+  // Neem de klanten, prullenbak en foto's uit de cloud over.
+  klanten = remote.klanten;
+  sync.laatst = remote.t || Date.now(); sync.hash = JSON.stringify(klanten); bewaarSyncInstellingen();
+  prullenSamen(remote.prullen || []);
+  prullenOpschonen();
+  bewaar(); toon(); wisWeesFotos(); neemCloudFotosOver(remote.fotos, true); toonCloudInfo();
 }
 function laad() {
   try { return schoonLijst(JSON.parse(localStorage.getItem(KEY) || "[]")); }
@@ -1368,14 +1413,16 @@ function wisWeesFotos() {
   prullen.forEach(x => ids.add(x.klant.id));
   Array.from(fotos.keys()).forEach(id => { if (!ids.has(id)) wisFotosVan(id); });
 }
+function schoonPrullen(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.map(x => ({ t: Number(x && x.t) || 0, plek: Math.max(0, Number(x && x.plek) || 0), klant: schoonKlant(x && x.klant) }))
+    .filter(x => x.t > 0 && x.klant)
+    .sort((a, b) => b.t - a.t).slice(0, PRULLEN_MAX);
+}
 function leesPrullen() {
   try {
-    const raw = JSON.parse(localStorage.getItem(PRULLEN_KEY) || "[]");
-    if (!Array.isArray(raw)) return [];
     const grens = Date.now() - PRULLEN_DAGEN * 24 * 60 * 60 * 1000;
-    return raw.map(x => ({ t: Number(x && x.t) || 0, plek: Math.max(0, Number(x && x.plek) || 0), klant: schoonKlant(x && x.klant) }))
-      .filter(x => x.t > grens && x.klant)
-      .sort((a, b) => b.t - a.t).slice(0, PRULLEN_MAX);
+    return schoonPrullen(JSON.parse(localStorage.getItem(PRULLEN_KEY) || "[]")).filter(x => x.t > grens);
   } catch (e) { return []; }
 }
 function bewaarPrullen() {
@@ -1386,6 +1433,31 @@ function prullenBij() {
   prullen = leesPrullen();
   bewaarPrullen();
   toonPrullen();
+}
+function prullenSamen(lijst) {
+  // Voeg verwijderde klanten uit de cloud toe aan de prullenbak.
+  const ids = new Set(prullen.map(x => x.klant.id));
+  let veranderd = false;
+  lijst.forEach(x => {
+    if (!x || !x.klant || x.t <= Date.now() - PRULLEN_DAGEN * 24 * 60 * 60 * 1000) return;
+    if (ids.has(x.klant.id) || klanten.some(k => k.id === x.klant.id)) return;
+    prullen.push(x); ids.add(x.klant.id); veranderd = true;
+  });
+  if (!veranderd) return false;
+  prullen.sort((a, b) => b.t - a.t);
+  while (prullen.length > PRULLEN_MAX) {
+    const weg = prullen.pop();
+    if (!klanten.some(k => k.id === weg.klant.id)) wisFotosVan(weg.klant.id);
+  }
+  bewaarPrullen();
+  toonPrullen();
+  return true;
+}
+function prullenOpschonen() {
+  // Haal klanten die weer in de lijst staan uit de prullenbak.
+  const voor = prullen.length;
+  prullen = prullen.filter(x => !klanten.some(k => k.id === x.klant.id));
+  if (prullen.length !== voor) { bewaarPrullen(); toonPrullen(); }
 }
 function prullenZet(k, plek) {
   // Zet een verwijderde klant in de prullenbak. De foto's blijven bewaard.
@@ -1409,6 +1481,8 @@ function herstelKlant(id) {
     detailId = id;
     bewaar();
     toon();
+  } else {
+    cloudBewaar();
   }
   toonPrullen();
   return true;
@@ -1420,6 +1494,7 @@ function prulWeg(id) {
   prullen.splice(i, 1);
   bewaarPrullen();
   toonPrullen();
+  cloudBewaar();
 }
 function toonPrullen() {
   const wrap = $("prulLijst");
@@ -1494,11 +1569,63 @@ function fotosUitBackup(raw) {
   });
   return Promise.all(taken).then(() => n);
 }
+function fotoHash(data) {
+  // Korte vingerafdruk van een foto, om te zien of hij al in de cloud staat.
+  const s = String(data || "");
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return s.length + "-" + (h >>> 0).toString(36);
+}
+function fotoIndex() {
+  // Foto's van klanten en van de prullenbak, zonder de foto zelf. Deze lijst gaat naar de cloud.
+  const ids = new Set(klanten.map(k => k.id));
+  prullen.forEach(x => ids.add(x.klant.id));
+  const uit = [];
+  Array.from(fotos.keys()).forEach(klantId => {
+    if (!ids.has(klantId)) return;
+    (fotos.get(klantId) || []).forEach(f => {
+      if (f && f.data && /^data:image\//.test(String(f.data))) uit.push({ k: klantId, id: f.id, d: Number(f.datum) || 0, h: fotoHash(f.data) });
+    });
+  });
+  return uit;
+}
+let fotoLaadTaak = null;
+async function laadCloudFotos(index, altijd) {
+  // Haal alleen de foto's op die nog niet op dit toestel staan (of die uit de cloud komen als de lijst vervangen werd).
+  let n = 0;
+  for (const f of index) {
+    if (!f || !f.k || !f.id || !f.h) continue;
+    const sleutel = f.k + "|" + f.id;
+    const lokaal = (fotos.get(f.k) || []).find(x => x.id === f.id);
+    if (lokaal && fotoHash(lokaal.data) === f.h) { syncFotos[sleutel] = f.h; continue; }
+    if (lokaal && !altijd) continue;
+    try {
+      const r = await fetch(await fotoRemoteUrl(f.k, f.id), { cache: "no-store" });
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (!j || typeof j.enc !== "string") continue;
+      const binnen = JSON.parse(await ontsleutel(j.enc));
+      if (!binnen || !binnen.data || !/^data:image\//.test(String(binnen.data))) continue;
+      const datum = Number(binnen.datum || f.d) || Date.now();
+      if (lokaal) { lokaal.data = binnen.data; lokaal.datum = datum; }
+      else voegFotoGeheugen({ klantId: f.k, id: f.id, data: binnen.data, datum: datum });
+      await bewaarFoto({ klantId: f.k, id: f.id, data: binnen.data, datum: datum });
+      syncFotos[sleutel] = f.h;
+      n++;
+    } catch (e) {}
+  }
+  bewaarSyncFotos();
+  if (n) { detailBijwerken(); toonFotoInfo(); }
+}
 function neemCloudFotosOver(raw, altijd) {
-  // Foto's uit de cloud laden. Alleen op een leeg toestel, of als de klantenlijst uit de cloud komt.
+  // Foto's uit de cloud laden.
   if (!raw) return;
+  if (Array.isArray(raw)) {
+    fotoLaadTaak = laadCloudFotos(raw, altijd).catch(() => {});
+    return;
+  }
   if (!altijd && Array.from(fotos.values()).some(l => l && l.length)) return;
-  fotosUitBackup(raw).then(n => { if (n) detailBijwerken(); });
+  fotosUitBackup(raw).then(n => { if (n) { detailBijwerken(); toonFotoInfo(); } });
 }
 function kiesFoto(k) {
   if (!fotoDb) { toast("Foto's bewaren lukt niet op dit toestel."); return; }
@@ -3220,7 +3347,7 @@ $("cloudKoppel").addEventListener("click", () => {
       if (remote && remote.oud) sync.oud = true;
       if (rk.length) {
         if (!klanten.length || confirm("De cloud heeft al " + rk.length + " klanten. Wil je die laden en je huidige lijst vervangen?")) {
-          klanten = rk; bewaar(); toon(); wisWeesFotos(); neemCloudFotosOver(remote && remote.fotos, true);
+          pasCloudAan(remote);
         } else {
           cloudUpload(true);
         }
@@ -3498,6 +3625,7 @@ function toonOffline() {
 window.addEventListener("online", toonOffline);
 window.addEventListener("offline", toonOffline);
 laadSync();
+laadSyncFotos();
 toonOffline();
 Astyle.volgStandalone(pwa => Astyle.toonSafariHint($("safariHint"), pwa));
 laadWeken();
