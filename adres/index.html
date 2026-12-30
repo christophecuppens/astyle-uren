@@ -594,6 +594,9 @@
     <label for="f-taal">Taal (optioneel)</label>
     <input id="f-taal" autocomplete="off" autocapitalize="words" maxlength="60" placeholder="Kies een of meer talen">
     <div class="wieKies" data-doel="f-taal" data-meer="1" data-vlag="1" data-keuzes="Nederlands|Frans|Engels|Duits|Spaans|Russisch" role="group" aria-label="Talen van de klant"></div>
+    <label for="f-klantvan">Klant van</label>
+    <input id="f-klantvan" autocomplete="off" autocapitalize="words" maxlength="20" placeholder="Kies een naam" readonly>
+    <div class="wieKies" data-doel="f-klantvan" data-keuzes="Carmen|David|Bjorn|Noa|Onbekend" role="group" aria-label="Klant van wie"></div>
     <p class="formkop">Extra</p>
     <label for="f-notitie">Notitie (persoonlijk)</label>
     <textarea id="f-notitie" maxlength="1000"></textarea>
@@ -640,7 +643,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "73";
+const APP_VERSIE = "74";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 const PRULLEN_KEY = "astyle-adressen.prullenbak.v1";
@@ -822,6 +825,12 @@ window.addEventListener("popstate", () => {
   if (open.id === "dlg") sluitForm(); else open.close();
   geschiedenisBezig = false;
 });
+const KLANT_VAN = ["Carmen", "David", "Bjorn", "Noa", "Onbekend"];
+function klantVanNet(waarde) {
+  // Alleen de vaste keuzes bewaren. Iets anders wordt leeg.
+  const t = schoon(waarde, 20).toLowerCase();
+  return KLANT_VAN.find(x => x.toLowerCase() === t) || "";
+}
 function schoonKlant(k) {
   if (!k || typeof k !== "object") return null;
   const naam = schoon(k.naam, 120);
@@ -830,6 +839,7 @@ function schoonKlant(k) {
     id: schoon(k.id, 40) || Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
     naam: naam, bedrijf: schoon(k.bedrijf, 120), adres: schoon(k.adres, 160), postcode: schoon(k.postcode, 12).toUpperCase(),
     taal: schoon(taalNet(k.taal), 60),
+    klantVan: klantVanNet(k.klantVan),
     gemeente: schoon(k.gemeente, 80), urbanisatie: schoon(k.urbanisatie, 120), blok: schoon(k.blok, 40),
     verdieping: schoon(k.verdieping, 40), appartement: schoon(k.appartement, 40),
     tel: schoon(k.tel, 40), telLabel: schoon(k.telLabel, 20), tel2: schoon(k.tel2, 40), tel2Label: schoon(k.tel2Label, 20),
@@ -1243,7 +1253,7 @@ function fotoBestanden(k) {
 }
 function deelKlant(k) {
   // Elke gegevensregel apart, met een lege lijn ertussen. De foto gaat eronder mee.
-  const tekst = [k.naam, k.bedrijf, k.taal && taalVlag(k.taal), adresTekst(k), k.poort && "Poortcode: " + k.poort, k.alarm && "Alarmcode: " + k.alarm, k.sleutelnr && "Sleutelnummer: " + k.sleutelnr, k.sleutel && "Sleutel ligt bij: " + k.sleutel, k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel), k.tel2 && "Tel. " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2), k.tel3 && "Tel. " + (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3), k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
+  const tekst = [k.naam, k.bedrijf, k.taal && taalVlag(k.taal), k.klantVan && "Klant van: " + k.klantVan, adresTekst(k), k.poort && "Poortcode: " + k.poort, k.alarm && "Alarmcode: " + k.alarm, k.sleutelnr && "Sleutelnummer: " + k.sleutelnr, k.sleutel && "Sleutel ligt bij: " + k.sleutel, k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel), k.tel2 && "Tel. " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2), k.tel3 && "Tel. " + (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3), k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
   const deel = data => navigator.share(data);
   if (navigator.share) {
     const bestanden = fotoBestanden(k);
@@ -2201,7 +2211,7 @@ function zichtbaar(zoek) {
   // Zoek op alle velden. Hoofdletters, accenten en de volgorde van de woorden maken niet uit.
   const woorden = normTekst(zoek).split(" ").filter(Boolean);
   const tekstVan = k => normTekst([k.naam, k.adres, k.postcode, k.gemeente,
-    k.urbanisatie, k.blok, k.verdieping, k.appartement, k.tel, k.mail, k.bedrijf, k.taal, k.notitie].join(" "));
+    k.urbanisatie, k.blok, k.verdieping, k.appartement, k.tel, k.mail, k.bedrijf, k.taal, k.klantVan, k.notitie].join(" "));
   let lijst = klanten.filter(k => !woorden.length || woorden.every(w => tekstVan(k).includes(w)));
   // Geen klant gevonden? Zoek dan met één tikfout (twee bij lange woorden).
   if (!lijst.length && woorden.length) {
@@ -2488,6 +2498,7 @@ function vulDetail(k, wrap) {
 
   if (k.bedrijf) rij("Bedrijf", k.bedrijf);
   if (k.taal) { const tv = document.createElement("span"); tv.className = "taalvlag"; tv.textContent = taalVlag(k.taal); rij("Taal", tv); }
+  if (k.klantVan) rij("Klant van", k.klantVan);
   const adr = volAdres(k);
   if (adr) {
     const b = document.createElement("button");
@@ -2725,7 +2736,7 @@ function afdrukKlantHtml(k, metFotos, zonderCodes) {
     ["Tel.", k.tel && ((k.telLabel ? k.telLabel + " " : "") + netNr(k.tel))],
     ["Tel.", k.tel2 && ((k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2))],
     ["Tel.", k.tel3 && ((k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3))],
-    ["E-mail", k.mail], ["Taal", k.taal && taalVlag(k.taal)]
+    ["E-mail", k.mail], ["Taal", k.taal && taalVlag(k.taal)], ["Klant van", k.klantVan]
   ]);
   // "Zonder codes" laat poortcode, alarmcode en sleutelnummer weg.
   const toegang = rijen([["Poortcode", !zonderCodes && k.poort], ["Alarmcode", !zonderCodes && k.alarm],
@@ -2771,7 +2782,8 @@ function afdrukLijstHtml(lijst, zoek, zonderCodes) {
       k.tel2 && "Tel. " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2),
       k.tel3 && "Tel. " + (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3),
       k.mail,
-      k.taal && "Taal: " + taalVlag(k.taal)
+      k.taal && "Taal: " + taalVlag(k.taal),
+      k.klantVan && "Klant van: " + k.klantVan
     ].filter(Boolean).map(escHtml));
     if (k.notitieAfdruk) rij("Notitie", [escHtml(k.notitieAfdruk)], "ak-note");
     if (!rijen.length) rijen.push("<dt>Adres</dt><dd>&mdash;</dd>");
@@ -2932,6 +2944,8 @@ function openForm(k) {
   $("f-mail").value = k ? k.mail : "";
   taalVeldZet(k ? (k.taal || "") : "");
   $("f-taal").dispatchEvent(new Event("input"));
+  $("f-klantvan").value = k ? (k.klantVan || "") : "";
+  $("f-klantvan").dispatchEvent(new Event("input"));
   $("f-notitie").value = k ? k.notitie : "";
   $("f-notitieAfdruk").value = k ? (k.notitieAfdruk || "") : "";
   const beginVelden = formVelden();
@@ -2940,7 +2954,7 @@ function openForm(k) {
       && JSON.stringify(klad.velden) !== JSON.stringify(formVelden())
       && confirm("Je begon eerder met invullen. Verder invullen?")) {
     FORM_IDS.forEach((id, i) => { const el = $(id); if (el) el.value = klad.velden[i] || ""; });
-    ["f-tellabel", "f-tel2label", "f-tel3label", "f-taal"].forEach(id => $(id).dispatchEvent(new Event("input")));
+    ["f-tellabel", "f-tel2label", "f-tel3label", "f-taal", "f-klantvan"].forEach(id => $(id).dispatchEvent(new Event("input")));
     taalVeldZet(taalVeldWaarde());
     $("f-taal").dispatchEvent(new Event("input"));
   }
@@ -2955,7 +2969,7 @@ function openForm(k) {
 }
 let formBegin = "";
 const FORM_IDS = ["f-naam", "f-bedrijf", "f-adres", "f-postcode", "f-gemeente", "f-urbanisatie", "f-blok", "f-verdieping", "f-appartement",
-  "f-poort", "f-alarm", "f-sleutelnr", "f-sleutel", "f-tel", "f-tellabel", "f-tel2", "f-tel2label", "f-tel3", "f-tel3label", "f-mail", "f-taal", "f-notitie", "f-notitieAfdruk"];
+  "f-poort", "f-alarm", "f-sleutelnr", "f-sleutel", "f-tel", "f-tellabel", "f-tel2", "f-tel2label", "f-tel3", "f-tel3label", "f-mail", "f-taal", "f-klantvan", "f-notitie", "f-notitieAfdruk"];
 function formVelden() { return FORM_IDS.map(id => $(id).value); }
 function dubbelHints() {
   // Waarschuw al tijdens het invullen als een klant al bestaat (naam, adres of telefoonnummer).
@@ -3173,7 +3187,7 @@ $("form").addEventListener("submit", async ev => {
     tel: schoon($("f-tel").value, 40), telLabel: hoofdletters(schoon($("f-tellabel").value, 20)),
     tel2: schoon($("f-tel2").value, 40), tel2Label: hoofdletters(schoon($("f-tel2label").value, 20)),
     tel3: schoon($("f-tel3").value, 40), tel3Label: hoofdletters(schoon($("f-tel3label").value, 20)),
-    mail: schoon($("f-mail").value, 120), taal: hoofdletters(schoon(taalVeldWaarde(), 60)),
+    mail: schoon($("f-mail").value, 120), taal: hoofdletters(schoon(taalVeldWaarde(), 60)), klantVan: klantVanNet($("f-klantvan").value),
     notitie: $("f-notitie").value.trim().slice(0, 1000),
     notitieAfdruk: $("f-notitieAfdruk").value.trim().slice(0, 1000)
   };
