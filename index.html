@@ -3620,7 +3620,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v89";
+const APP_VER = "v90";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
@@ -3783,9 +3783,9 @@ pullPc();
 publishStart();
 // Kom je terug in de app of krijg je weer internet, kijk dan of de cloud nieuwe gegevens heeft.
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { cloudHaal(); haalPcCloud(); pullPc(); maybeSend(); } });
-window.addEventListener("focus", () => { cloudHaal(); haalPcCloud(); });
+window.addEventListener("focus", () => { cloudHaal(); haalPcCloud(); pullPc(); maybeSend(); });
 window.addEventListener("online", () => { cloudHaal(); haalPcCloud(); pullPc(); });
-setInterval(() => { if (document.visibilityState === "visible") cloudHaal(); }, 45000);
+setInterval(() => { if (document.visibilityState === "visible") { cloudHaal(); pullPc(); maybeSend(); } }, 45000);
 </script>
 </body>
 </html>
