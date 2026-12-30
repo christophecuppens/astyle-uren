@@ -215,6 +215,7 @@
   .klant .btns button:active { transform: scale(.97); }
   .klant .btns button.wide { flex: 1 0 100%; }
   .klant .btns button.locbtn { flex: 1 1 auto; min-height: 34px; padding: 5px 12px; font-size: 14px; color: var(--muted); }
+  .klant .btns button.locbtn.klein { flex: 0 0 auto; min-height: 28px; padding: 3px 9px; font-size: 12px; }
   .klant .btns.los { margin-top: 6px; }
   .klant .btns button.kaart { background: var(--tint); color: var(--navy); border-color: var(--navy); font-weight: 600; }
   html[data-thema="donker"] .klant .btns button.kaart { color: #bcd8ff; border-color: #7fb0ea; }
@@ -270,6 +271,7 @@
   .wieKies { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .wieKies button { min-height: 32px; padding: 4px 11px; font-size: 13px; border-radius: 999px; }
   .wieKies button.aan { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .wieKies button.vlagknop { font-size: 17px; line-height: 1.2; padding: 3px 12px; }
   .adresKies { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
   .adresKies[hidden] { display: none; }
   .adresKies button { text-align: left; min-height: 34px; padding: 6px 10px; font-size: 14px; line-height: 1.25; border-radius: 10px; }
@@ -454,6 +456,16 @@
   <label class="afdrukvink" id="afdrukCodesLabel" for="afdrukCodes"><input type="checkbox" id="afdrukCodes"> Zonder codes (poort, alarm, sleutelnummer)</label>
   <div class="acts"><button type="button" id="afdrukAnnuleer">Annuleer</button><button type="button" id="afdrukStart" class="primary">Afdrukken</button></div>
 </dialog>
+<dialog id="mapsDlg">
+  <h2>Open in kaart</h2>
+  <p id="mapsAdres" style="margin:0;color:var(--muted);font-size:14px"></p>
+  <div class="themaKies" role="group" aria-label="Kies een kaart-app">
+    <button type="button" data-map="apple">Apple Maps</button>
+    <button type="button" data-map="google">Google Maps</button>
+    <button type="button" data-map="waze">Waze</button>
+  </div>
+  <div class="acts"><button type="button" id="mapsSluit">Annuleer</button></div>
+</dialog>
 <button class="fab primary" id="nieuw">+ Klant toevoegen</button>
 <button type="button" class="naarboven" id="naarBoven" aria-label="Terug naar boven" hidden>&uarr;</button>
 
@@ -520,7 +532,7 @@
     <p class="formkop">Contact</p>
     <div class="row">
       <div>
-        <label for="f-tel">Telefoon</label>
+        <label for="f-tel">Tel</label>
         <input id="f-tel" type="tel" autocomplete="off" maxlength="40">
       </div>
       <div class="smal">
@@ -529,10 +541,10 @@
       </div>
     </div>
     <p class="hint" id="telHint" hidden></p>
-    <div class="wieKies" data-doel="f-tellabel" role="group" aria-label="Van wie bij telefoon"></div>
+    <div class="wieKies" data-doel="f-tellabel" role="group" aria-label="Van wie bij deze telefoon"></div>
     <div class="row">
       <div>
-        <label for="f-tel2">Telefoon 2 (optioneel)</label>
+        <label for="f-tel2">Tel</label>
         <input id="f-tel2" type="tel" autocomplete="off">
       </div>
       <div class="smal">
@@ -540,10 +552,10 @@
         <input id="f-tel2label" autocomplete="off" autocapitalize="words" maxlength="20" placeholder="bv. man of vrouw">
       </div>
     </div>
-    <div class="wieKies" data-doel="f-tel2label" role="group" aria-label="Van wie bij telefoon 2"></div>
+    <div class="wieKies" data-doel="f-tel2label" role="group" aria-label="Van wie bij deze telefoon"></div>
     <div class="row">
       <div>
-        <label for="f-tel3">Telefoon 3 (optioneel)</label>
+        <label for="f-tel3">Tel</label>
         <input id="f-tel3" type="tel" autocomplete="off">
       </div>
       <div class="smal">
@@ -551,12 +563,12 @@
         <input id="f-tel3label" autocomplete="off" autocapitalize="words" maxlength="20" placeholder="bv. man of vrouw">
       </div>
     </div>
-    <div class="wieKies" data-doel="f-tel3label" role="group" aria-label="Van wie bij telefoon 3"></div>
+    <div class="wieKies" data-doel="f-tel3label" role="group" aria-label="Van wie bij deze telefoon"></div>
     <label for="f-mail">E-mail</label>
     <input id="f-mail" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120">
     <label for="f-taal">Taal (optioneel)</label>
     <input id="f-taal" autocomplete="off" autocapitalize="words" maxlength="60" placeholder="Kies een of meer talen">
-    <div class="wieKies" data-doel="f-taal" data-meer="1" data-keuzes="Nederlands|Frans|Engels|Duits|Spaans|Russisch" role="group" aria-label="Talen van de klant"></div>
+    <div class="wieKies" data-doel="f-taal" data-meer="1" data-vlag="1" data-keuzes="Nederlands|Frans|Engels|Duits|Spaans|Russisch" role="group" aria-label="Talen van de klant"></div>
     <p class="formkop">Extra</p>
     <label for="f-notitie">Notitie (persoonlijk)</label>
     <textarea id="f-notitie" maxlength="1000"></textarea>
@@ -603,7 +615,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "60";
+const APP_VERSIE = "61";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -675,20 +687,51 @@ function nrSleutel(s) {
   d = d.replace(/[^0-9]/g, "");
   return d.length >= 8 ? d : "";
 }
+const TAAL_VLAG = { nederlands: "\ud83c\udde7\ud83c\uddea", frans: "\ud83c\uddeb\ud83c\uddf7", engels: "\ud83c\uddec\ud83c\udde7", duits: "\ud83c\udde9\ud83c\uddea", spaans: "\ud83c\uddea\ud83c\uddf8", russisch: "\ud83c\uddf7\ud83c\uddfa" };
+function taalVlag(waarde) {
+  // Talen als vlaggetjes tonen. Nederlands krijgt de Belgische vlag. Onbekende talen blijven als woord staan.
+  return String(waarde || "").split(/[,;]/).map(s => s.trim()).filter(Boolean)
+    .map(s => TAAL_VLAG[s.toLowerCase()] || s).join(" ");
+}
+const TAAL_NAAM = {};
+Object.keys(TAAL_VLAG).forEach(sleutel => { TAAL_NAAM[TAAL_VLAG[sleutel]] = sleutel.charAt(0).toUpperCase() + sleutel.slice(1); });
+function taalVanVlag(tekst) {
+  // Vlaggen terug naar taalnamen. Getypte woorden en onbekende talen blijven staan.
+  return String(tekst || "").split(/[,;\s]+/).map(s => s.trim()).filter(Boolean)
+    .map(s => TAAL_NAAM[s] || s).join(", ");
+}
+function taalVeldZet(waarde) {
+  // Het tekstveld toont vlaggen; de taalnamen staan in data-taal.
+  const veld = $("f-taal");
+  const woorden = String(waarde || "").split(/[,;]/).map(s => s.trim()).filter(Boolean);
+  veld.dataset.taal = woorden.join(", ");
+  veld.value = taalVlag(veld.dataset.taal);
+}
+function taalVeldWaarde() {
+  const veld = $("f-taal");
+  return veld.dataset.taal != null ? veld.dataset.taal : veld.value;
+}
 const WIE_KEUZES = ["Man", "Vrouw", "Zoon", "Dochter", "Poetsvrouw", "Sleutelbeheer"];
 document.querySelectorAll(".wieKies").forEach(box => {
   const doel = $(box.dataset.doel);
   const keuzes = box.dataset.keuzes ? box.dataset.keuzes.split("|") : WIE_KEUZES;
   const meer = box.dataset.meer === "1";
-  const lijst = () => meer ? doel.value.split(",").map(s => s.trim()).filter(Boolean) : [];
+  const vlag = box.dataset.vlag === "1";
+  const lijst = () => meer ? (vlag ? (doel.dataset.taal || "") : doel.value).split(",").map(s => s.trim()).filter(Boolean) : [];
   const tekenAan = () => {
     const nu = meer ? lijst().map(x => x.toLowerCase()) : [ doel.value ];
-    box.querySelectorAll("button").forEach(x => x.classList.toggle("aan", nu.includes(x.textContent.toLowerCase())));
+    box.querySelectorAll("button").forEach(x => x.classList.toggle("aan", nu.includes((x.dataset.keuze || "").toLowerCase())));
   };
   keuzes.forEach(keuze => {
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = keuze;
+    b.dataset.keuze = keuze;
+    if (vlag) {
+      b.classList.add("vlagknop");
+      b.textContent = taalVlag(keuze);
+      b.title = keuze;
+      b.setAttribute("aria-label", keuze);
+    } else b.textContent = keuze;
     b.addEventListener("click", () => {
       if (!meer) {
         doel.value = doel.value === keuze ? "" : keuze;
@@ -697,13 +740,19 @@ document.querySelectorAll(".wieKies").forEach(box => {
         const nu = lijst();
         const i = nu.findIndex(x => x.toLowerCase() === keuze.toLowerCase());
         if (i >= 0) nu.splice(i, 1); else nu.push(keuze);
-        doel.value = nu.join(", ");
+        if (vlag) {
+          doel.dataset.taal = nu.join(", ");
+          doel.value = taalVlag(doel.dataset.taal);
+        } else doel.value = nu.join(", ");
       }
       tekenAan();
     });
     box.appendChild(b);
   });
-  if (doel) doel.addEventListener("input", tekenAan);
+  if (doel) doel.addEventListener("input", () => {
+    if (vlag) doel.dataset.taal = taalVanVlag(doel.value);
+    tekenAan();
+  });
 });
 let geschiedenisBezig = false;
 function openVenster(dlg) {
@@ -1103,7 +1152,7 @@ function fotoBestanden(k) {
 }
 function deelKlant(k) {
   // Elke gegevensregel apart, met een lege lijn ertussen. De foto gaat eronder mee.
-  const tekst = [k.naam, k.bedrijf, k.taal, adresTekst(k), k.poort && "Poortcode: " + k.poort, k.alarm && "Alarmcode: " + k.alarm, k.sleutelnr && "Sleutelnummer: " + k.sleutelnr, k.sleutel && "Sleutel ligt bij: " + k.sleutel, k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel), k.tel2 && "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2), k.tel3 && "Tel. 3 " + (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3), k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
+  const tekst = [k.naam, k.bedrijf, k.taal && taalVlag(k.taal), adresTekst(k), k.poort && "Poortcode: " + k.poort, k.alarm && "Alarmcode: " + k.alarm, k.sleutelnr && "Sleutelnummer: " + k.sleutelnr, k.sleutel && "Sleutel ligt bij: " + k.sleutel, k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel), k.tel2 && "Tel. " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2), k.tel3 && "Tel. " + (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3), k.mail, deelMapUrl(k), k.notitie && "NOTA: " + k.notitie].filter(Boolean).join("\n\n");
   const deel = data => navigator.share(data);
   if (navigator.share) {
     const bestanden = fotoBestanden(k);
@@ -1711,6 +1760,31 @@ function isApple() {
   const ua = navigator.userAgent || "";
   return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
+let mapsKlant = null;
+function appleMapUrl(k) {
+  if (k.lat != null && k.lon != null) return "https://maps.apple.com/?ll=" + k.lat + "," + k.lon + "&q=" + encodeURIComponent(k.naam);
+  const adr = [k.adres, [k.postcode, k.gemeente].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  return "https://maps.apple.com/?address=" + encodeURIComponent(adr || volAdres(k));
+}
+function wazeMapUrl(k) {
+  if (k.lat != null && k.lon != null) return "https://www.waze.com/ul?ll=" + k.lat + "%2C" + k.lon + "&navigate=yes";
+  return "https://www.waze.com/ul?q=" + encodeURIComponent(volAdres(k)) + "&navigate=yes";
+}
+function openMaps(k) {
+  mapsKlant = k;
+  $("mapsAdres").textContent = volAdres(k) || "";
+  openVenster($("mapsDlg"));
+}
+document.querySelectorAll("#mapsDlg [data-map]").forEach(b => {
+  b.addEventListener("click", () => {
+    const k = mapsKlant;
+    $("mapsDlg").close();
+    if (!k) return;
+    const url = b.dataset.map === "apple" ? appleMapUrl(k) : b.dataset.map === "waze" ? wazeMapUrl(k) : deelMapUrl(k);
+    window.location.href = url;
+  });
+});
+$("mapsSluit").addEventListener("click", () => $("mapsDlg").close());
 function kaartUrl(k) {
   // Op een iPhone of iPad opent de app Kaarten. Op een ander toestel opent de app Google Maps.
   const apple = isApple();
@@ -2016,7 +2090,7 @@ function vulDetail(k, wrap) {
   }
 
   if (k.bedrijf) rij("Bedrijf", k.bedrijf);
-  if (k.taal) rij("Taal", k.taal);
+  if (k.taal) rij("Taal", taalVlag(k.taal));
   const adr = volAdres(k);
   if (adr) {
     const b = document.createElement("button");
@@ -2055,12 +2129,12 @@ function vulDetail(k, wrap) {
   if (k.tel2) {
     const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel2.replace(/[^0-9+]/g, "");
     a.textContent = (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2);
-    rij("Tel. 2", a);
+    rij("Tel.", a);
   }
   if (k.tel3) {
     const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel3.replace(/[^0-9+]/g, "");
     a.textContent = (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3);
-    rij("Tel. 3", a);
+    rij("Tel.", a);
   }
   if (k.mail) {
     const a = document.createElement("a"); a.className = "lnk"; a.href = "mailto:" + k.mail;
@@ -2133,12 +2207,12 @@ function vulDetail(k, wrap) {
     b.className = "kaart";
     b.type = "button";
     b.textContent = "Maps";
-    b.addEventListener("click", () => { window.location.href = kaartUrl(k); });
+    b.addEventListener("click", () => openMaps(k));
     btns.appendChild(b);
   }
   const e = document.createElement("button");
   e.type = "button";
-  e.textContent = "Bewerk";
+  e.textContent = "Edit";
   e.addEventListener("click", () => openForm(k));
   btns.appendChild(e);
   const v = document.createElement("button");
@@ -2183,15 +2257,6 @@ function vulDetail(k, wrap) {
   contactBtn.title = "Bewaar of stuur deze klant als contact";
   contactBtn.addEventListener("click", () => bewaarContact(k));
   btns2.appendChild(contactBtn);
-  if (adr || (k.lat != null && k.lon != null)) {
-    const gmBtn = document.createElement("button");
-    gmBtn.type = "button";
-    gmBtn.className = "locbtn";
-    gmBtn.textContent = "Google Maps";
-    gmBtn.title = "Open het adres in Google Maps";
-    gmBtn.addEventListener("click", () => { window.location.href = deelMapUrl(k); });
-    btns2.appendChild(gmBtn);
-  }
   if (whatsappNummer(k)) {
     const waBtn = document.createElement("button");
     waBtn.type = "button";
@@ -2217,8 +2282,8 @@ function vulDetail(k, wrap) {
   btns2.appendChild(deelBtn);
   const afdrukBtn = document.createElement("button");
   afdrukBtn.type = "button";
-  afdrukBtn.className = "locbtn";
-  afdrukBtn.textContent = "Afdrukken";
+  afdrukBtn.className = "locbtn klein";
+  afdrukBtn.textContent = "Print";
   afdrukBtn.title = "Druk de gegevens van deze klant af";
   afdrukBtn.addEventListener("click", () => openAfdruk(k.id, "klant"));
   btns2.appendChild(afdrukBtn);
@@ -2267,10 +2332,10 @@ function afdrukKlantHtml(k, metFotos, zonderCodes) {
   const rijen = paren => paren.filter(x => x[1])
     .map(x => "<dt>" + escHtml(x[0]) + "</dt><dd>" + escHtml(x[1]) + "</dd>").join("");
   const contact = rijen([
-    ["Telefoon", k.tel && ((k.telLabel ? k.telLabel + " " : "") + netNr(k.tel))],
-    ["Telefoon 2", k.tel2 && ((k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2))],
-    ["Telefoon 3", k.tel3 && ((k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3))],
-    ["E-mail", k.mail], ["Taal", k.taal]
+    ["Tel.", k.tel && ((k.telLabel ? k.telLabel + " " : "") + netNr(k.tel))],
+    ["Tel.", k.tel2 && ((k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2))],
+    ["Tel.", k.tel3 && ((k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3))],
+    ["E-mail", k.mail], ["Taal", k.taal && taalVlag(k.taal)]
   ]);
   // "Zonder codes" laat poortcode, alarmcode en sleutelnummer weg.
   const toegang = rijen([["Poortcode", !zonderCodes && k.poort], ["Alarmcode", !zonderCodes && k.alarm],
@@ -2313,10 +2378,10 @@ function afdrukLijstHtml(lijst, zoek, zonderCodes) {
       .filter(x => x[1]).map(x => escHtml(x[0] + ": " + x[1])));
     rij("Contact", [
       k.tel && "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel),
-      k.tel2 && "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2),
-      k.tel3 && "Tel. 3 " + (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3),
+      k.tel2 && "Tel. " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2),
+      k.tel3 && "Tel. " + (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3),
       k.mail,
-      k.taal && "Taal: " + k.taal
+      k.taal && "Taal: " + taalVlag(k.taal)
     ].filter(Boolean).map(escHtml));
     if (k.notitieAfdruk) rij("Notitie", [escHtml(k.notitieAfdruk)], "ak-note");
     if (!rijen.length) rijen.push("<dt>Adres</dt><dd>&mdash;</dd>");
@@ -2475,7 +2540,7 @@ function openForm(k) {
   $("f-tel2label").dispatchEvent(new Event("input"));
   $("f-tel3label").dispatchEvent(new Event("input"));
   $("f-mail").value = k ? k.mail : "";
-  $("f-taal").value = k ? (k.taal || "") : "";
+  taalVeldZet(k ? (k.taal || "") : "");
   $("f-taal").dispatchEvent(new Event("input"));
   $("f-notitie").value = k ? k.notitie : "";
   $("f-notitieAfdruk").value = k ? (k.notitieAfdruk || "") : "";
@@ -2486,6 +2551,8 @@ function openForm(k) {
       && confirm("Je begon eerder met invullen. Verder invullen?")) {
     FORM_IDS.forEach((id, i) => { const el = $(id); if (el) el.value = klad.velden[i] || ""; });
     ["f-tellabel", "f-tel2label", "f-tel3label", "f-taal"].forEach(id => $(id).dispatchEvent(new Event("input")));
+    taalVeldZet(taalVeldWaarde());
+    $("f-taal").dispatchEvent(new Event("input"));
   }
   dubbelHints();
   wisStraatVoorstellen();
@@ -2696,7 +2763,7 @@ $("form").addEventListener("submit", async ev => {
     tel: schoon($("f-tel").value, 40), telLabel: hoofdletters(schoon($("f-tellabel").value, 20)),
     tel2: schoon($("f-tel2").value, 40), tel2Label: hoofdletters(schoon($("f-tel2label").value, 20)),
     tel3: schoon($("f-tel3").value, 40), tel3Label: hoofdletters(schoon($("f-tel3label").value, 20)),
-    mail: schoon($("f-mail").value, 120), taal: hoofdletters(schoon($("f-taal").value, 60)),
+    mail: schoon($("f-mail").value, 120), taal: hoofdletters(schoon(taalVeldWaarde(), 60)),
     notitie: $("f-notitie").value.trim().slice(0, 1000),
     notitieAfdruk: $("f-notitieAfdruk").value.trim().slice(0, 1000)
   };
