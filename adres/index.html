@@ -16,11 +16,15 @@
   :root {
     --navy: #17365d; --green: #176b45; --bg: #f1f5f9; --card: #ffffff;
     --line: #dde3ec; --text: #14202e; --muted: #64748b; --danger: #d70015;
+    --tint: #eaf0f8; --groen-zacht: #e6f4ed;
+    --amber-bg: #fff4d6; --amber-text: #6b4e00; --amber-line: #efc75e;
     --r: 16px; --r-sm: 12px;
     --shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 18px rgba(15,23,42,.06);
   }
   
   html[data-thema="donker"] { color-scheme: dark; --bg: #0e1620; --card: #17222f; --line: #2b3a4c; --text: #e8eef5; --muted: #93a4b8; --green: #5fd09a; --danger: #ff5c5c;
+      --tint: #1e2f44; --groen-zacht: #14322a;
+      --amber-bg: #3a2f12; --amber-text: #ffe08a; --amber-line: #7a6320;
       --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 22px rgba(0,0,0,.28); }
 
   html[data-thema="licht"] { color-scheme: light; }
@@ -85,26 +89,15 @@
   button.mini { min-height: 30px; padding: 4px 12px; font-size: 13px; }
   .contactvinkje { margin-left: 6px; color: var(--green); font-size: 14px; font-weight: 700; }
   .contactvink { color: var(--green); font-size: 14px; font-weight: 600; margin: 2px 0; }
-  .klant .lnk { color: var(--navy); text-decoration: none; }
-  .klant .note .lnk { text-decoration: underline; }
-  
+  .klant .lnk { color: var(--navy); text-decoration: underline; }
   html[data-thema="donker"] .klant .lnk { color: #bcd8ff; }
   .klant button.adrklant { display: inline; background: none; border: 0; padding: 0; min-height: 0; font: inherit;
     color: var(--navy); text-decoration: underline; cursor: pointer; }
   html[data-thema="donker"] .klant button.adrklant { color: #bcd8ff; }
   .klant button.adrklant:active { transform: none; }
-
-  .klantkop { display: flex; align-items: center; gap: 8px; padding-right: 10px; }
-  .klantkop .naamknop { flex: 1 1 auto; min-width: 0; }
-  a.belknop { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 6px 16px;
-    border: 1px solid var(--navy); border-radius: 10px; color: var(--navy); font-size: 15px; font-weight: 600; text-decoration: none; }
-  a.belknop:active { transform: scale(.95); }
-  
-  html[data-thema="donker"] a.belknop { color: #bcd8ff; border-color: #7fb0ea; }
-
   .klant button.adr2 { display: inline-flex; align-items: baseline; gap: 6px; text-align: left; background: none; border: 0;
-    padding: 0; min-height: 0; margin: 2px 0 0; font-size: 17px; line-height: 1.35; color: var(--text); border-radius: 6px; }
-  .klant button.adr2 .kopieer-ic { color: var(--muted); font-size: 15px; }
+    padding: 0; min-height: 0; font: inherit; font-size: 15px; font-weight: 500; line-height: 1.35; color: var(--text); border-radius: 6px; }
+  .klant button.adr2 .kopieer-ic { color: var(--muted); font-size: 14px; }
   .klant button.adr2:active { transform: none; }
   #kaartDlg .muted { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
   #kaartMap { height: 58vh; border-radius: 12px; border: 1px solid var(--line); margin-top: 10px; }
@@ -132,39 +125,99 @@
   
   html[data-thema="donker"] .klant.flash { outline-color: #7fb0ea; }
 
-  .klant { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 0;
-    margin-bottom: 8px; box-shadow: var(--shadow); }
-  .naamknop { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px;
-    background: none; border: 0; border-radius: var(--r); padding: 11px 14px; min-height: 46px;
-    font-size: 16px; font-weight: 600; text-align: left; color: var(--text); }
-  .naamknop:active { transform: none; background: var(--bg); }
-  .naamknop .pijl { color: var(--muted); font-size: 22px; line-height: 1; flex: none; transition: transform .32s cubic-bezier(.22,.8,.28,1); }
-  .klant.open .naamknop .pijl { transform: rotate(90deg); }
+  /* Klantkaart, look 5B: crème kaart, blauwe kop, avatar in inktkleur, gevulde chips. */
+  .klant { --card: #fdf8ee; --bg: #f4ecdc; --line: #e5dac2; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 0;
+    margin-bottom: 8px; box-shadow: var(--shadow); overflow: hidden; }
+  html[data-thema="donker"] .klant { --card: #17222f; --bg: #0e1620; --line: #2b3a4c; }
+  .klant.open { border-color: var(--navy); box-shadow: 0 10px 26px rgba(23,54,93,.16); }
+  html[data-thema="donker"] .klant.open { border-color: #7fb0ea; box-shadow: 0 10px 26px rgba(0,0,0,.42); }
+  .klant .ico { width: 16px; height: 16px; fill: currentColor; flex: none; }
+
+  .klantkop { display: flex; align-items: center; gap: 9px; padding: 9px 10px 9px 12px;
+    background: linear-gradient(135deg, var(--tint) 0%, #dbe7f6 100%); border-bottom: 1px solid var(--line); }
+  html[data-thema="donker"] .klantkop { background: linear-gradient(135deg, #1e2f44 0%, #243a55 100%); }
+  .klant .avatar { flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--text); color: var(--card);
+    display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; letter-spacing: .4px; }
+  .naamknop { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 9px; width: auto;
+    background: none; border: 0; border-radius: 12px; padding: 0; min-height: 44px;
+    text-align: left; color: var(--text); }
+  .naamknop:active { transform: none; background: rgba(23,54,93,.08); }
+  .koptekst { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+  .koptekst .naam { font-size: 16px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  .koptekst .bedrijf { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  a.belknop { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 6px 13px;
+    border: 0; border-radius: 999px; background: var(--navy); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none;
+    box-shadow: 0 2px 6px rgba(23,54,93,.25); }
+  html[data-thema="donker"] a.belknop { background: #2c5a94; }
+  a.belknop .ico { width: 17px; height: 17px; }
+  a.belknop:active { transform: scale(.96); }
+
+  .bodyknop { display: flex; align-items: flex-start; gap: 8px; width: 100%; background: none; border: 0; border-radius: 0;
+    padding: 9px 12px 10px 13px; min-height: 48px; text-align: left; color: var(--text); }
+  .bodyknop:active { transform: none; background: var(--bg); }
+  .plek { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  .adreslijn { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 14px; font-weight: 500; }
+  .adreslijn .ico { width: 15px; height: 15px; color: var(--muted); }
+  .adreslijn .tekst { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .adreslijn.geen { color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; line-height: 1.2;
+    padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+  .chip .ico { width: 11px; height: 11px; }
+  .chip.toegang { background: var(--amber-line); color: var(--amber-text); border-color: var(--amber-line); }
+  .chip.locatie { background: var(--green); color: var(--card); border-color: var(--green); }
+  .klant .pijl { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--card);
+    color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font-size: 19px; line-height: 1;
+    transition: transform .28s ease, background .2s ease; }
+  .klant.open .pijl { transform: rotate(90deg); background: var(--tint); }
+  .klant.open .chips { display: none; }
+
   .detailvak { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s cubic-bezier(.22,.8,.28,1); }
   .detailvak > .detailbinnen { overflow: hidden; min-height: 0; opacity: 0; transition: opacity .18s ease; }
   .klant.open .detailvak { grid-template-rows: 1fr; }
   .klant.open .detailvak > .detailbinnen { opacity: 1; transition: opacity .28s ease .1s; }
-  .detailkader { padding: 10px 14px 12px; border-top: 1px solid var(--line); }
-  .klant h2 { margin: 0 0 3px; font-size: 19px; overflow-wrap: anywhere; }
-  .klant p { margin: 2px 0; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
-  .klant .muted { color: var(--muted); font-size: 15px; }
-  .klant .note { margin-top: 5px; white-space: pre-wrap; }
-  .klant .adr2 { margin-top: 2px; }
-  .klant .loc { margin-top: 3px; color: var(--green); font-size: 14px; font-weight: 600; }
-  .klant .toegang { margin: 6px 0 2px; padding: 7px 10px; border-radius: 10px; background: var(--bg); border: 1px dashed var(--line); }
-  .klant .toegang p { margin: 1px 0; font-size: 15px; }
-  .klant .toegang b { font-weight: 600; }
-  .klant .vinkjes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .klant .vinkjes label { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 5px 12px;
-    border: 1px solid var(--line); border-radius: 999px; background: var(--bg); font-size: 15px; cursor: pointer; }
-  .klant .vinkjes input { width: 20px; height: 20px; margin: 0; padding: 0; accent-color: var(--green); flex: none; }
+  .detailkader { padding: 11px 13px 13px; border-top: 1px solid var(--line); }
+  .klant .rijen { margin: 0; display: flex; flex-direction: column; }
+  .klant .rij { display: grid; grid-template-columns: 80px 1fr; gap: 8px; align-items: baseline; padding: 6px 0;
+    border-bottom: 1px dashed var(--line); }
+  .klant .rij:first-child { padding-top: 0; }
+  .klant .rij:last-child { border-bottom: 0; padding-bottom: 0; }
+  .klant .rij dt { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; padding-top: 2px; }
+  .klant .rij dd { margin: 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+  .klant .rij dd.groen { color: var(--green); font-weight: 600; }
+  .klant p { margin: 2px 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+  .klant .muted { color: var(--muted); font-size: 14px; }
+  .klant .toegangvak { margin-top: 10px; padding: 8px 10px 9px; border-radius: 12px; background: var(--card); border: 1px dashed var(--line); }
+  .klant .vaklabel { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 700; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .klant .vaklabel .ico { width: 13px; height: 13px; }
+  .klant .codes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .klant .code { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 9px; border-radius: 9px;
+    background: var(--navy); border: 1px solid var(--navy); color: #fff; }
+  html[data-thema="donker"] .klant .code { background: #2c5a94; border-color: #2c5a94; }
+  .klant .code span { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; opacity: .75; }
+  .klant .code b { font-size: 15px; font-weight: 700; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  .klant .notitievak { margin-top: 10px; padding: 7px 10px 8px; border-radius: 10px; background: var(--bg); border-left: 3px solid var(--navy); }
+  html[data-thema="donker"] .klant .notitievak { border-left-color: #7fb0ea; }
+  .klant .notitievak .vaklabel { margin-bottom: 2px; }
+  .klant .notitievak p { margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .klant .notitievak .lnk { text-decoration: underline; }
+  .klant .notitievak.zacht { border-left-color: var(--muted); }
+  .klant .vinkjes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .klant .vinkjes label { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 11px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--bg); font-size: 14px; cursor: pointer; }
+  .klant .vinkjes label:has(input:checked) { border-color: var(--green); background: var(--groen-zacht); }
+  .klant .vinkjes input { width: 18px; height: 18px; margin: 0; padding: 0; accent-color: var(--green); flex: none; }
   dialog .formkop { font-size: 13px; font-weight: 700; color: var(--muted); margin: 16px 0 0; }
   .klant .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .klant .btns button { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 6px 6px; font-size: 15px; white-space: nowrap; }
+  .klant .btns button { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 6px; font-size: 14px; white-space: nowrap;
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px; color: var(--text); }
+  .klant .btns button:active { transform: scale(.97); }
   .klant .btns button.wide { flex: 1 0 100%; }
   .klant .btns button.locbtn { flex: 1 1 auto; min-height: 34px; padding: 5px 12px; font-size: 14px; color: var(--muted); }
   .klant .btns.los { margin-top: 6px; }
-  .klant .btns button.kaart { color: var(--navy); border-color: var(--navy); font-weight: 600; }
+  .klant .btns button.kaart { background: var(--tint); color: var(--navy); border-color: var(--navy); font-weight: 600; }
+  html[data-thema="donker"] .klant .btns button.kaart { color: #bcd8ff; border-color: #7fb0ea; }
   .klant .fotos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .klant .fotos button { width: 68px; height: 68px; min-height: 0; padding: 0; flex: none; border-radius: 10px; overflow: hidden; }
   .klant .fotos img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -183,8 +236,6 @@
   #fotoGroot.zoom { transform: scale(2.5); cursor: zoom-out; }
   .fotokader.zoom { overflow: hidden; }
   
-  html[data-thema="donker"] .klant .btns button.kaart { color: #bcd8ff; border-color: #7fb0ea; }
-
   .leeg { background: var(--card); border: 1px dashed var(--line); border-radius: var(--r); padding: 22px 16px;
     color: var(--muted); text-align: center; font-size: 14px; line-height: 1.45; }
   .leeg b { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
@@ -291,10 +342,15 @@
     #afdruk .ak-item dd { font-weight: 400; }
     #afdruk .ak-item .ak-note { white-space: pre-wrap; }
   }
-  @media (prefers-reduced-motion: reduce) { button, .toast, .naamknop .pijl, .detailvak, .detailvak > .detailbinnen, .backuppaneel { transition: none; } button:active, .fab:active { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { button, .toast, .pijl, .detailvak, .detailvak > .detailbinnen, .backuppaneel { transition: none; } button:active, .fab:active { transform: none; } }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-tel" viewBox="0 0 24 24"><path d="M6.6 10.8c1.4 2.8 3.8 5.2 6.6 6.6l2.2-2.2c.3-.3.7-.4 1.1-.2 1.1.4 2.3.6 3.5.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.5.1.4 0 .8-.2 1.1l-2.3 2.2z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></symbol>
+  <symbol id="i-sleutel" viewBox="0 0 24 24"><path d="M7 14a5 5 0 1 1 4.6-7H21v3h-2v2h-3v-2h-2.4A5 5 0 0 1 7 14zm0-3a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></symbol>
+</svg>
 <header>
   <img src="icon-192.png?v=2" alt="" class="logo">
   <h1>Astyle adressen</h1>
@@ -547,7 +603,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "59";
+const APP_VERSIE = "60";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 let klanten = [];
@@ -1616,6 +1672,18 @@ function letterVan(naam) {
   const m = String(naam || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().match(/[A-Z]/);
   return m ? m[0] : "";
 }
+function initialenVan(naam) {
+  // Eerste letter van het eerste woord en van het laatste woord. Bv. "An Peeters" wordt AP.
+  const delen = String(naam || "").trim().split(/\s+/).filter(Boolean);
+  if (!delen.length) return "?";
+  const eerste = delen[0].charAt(0);
+  const laatste = delen.length > 1 ? delen[delen.length - 1].charAt(0) : "";
+  return (eerste + laatste).toLocaleUpperCase("nl");
+}
+function zetOpenKnoppen(card, open) {
+  if (!card) return;
+  card.querySelectorAll(".naamknop, .bodyknop").forEach(b => b.setAttribute("aria-expanded", open ? "true" : "false"));
+}
 function toonLetters(lijstInBeeld, wrap) {
   const az = $("az");
   az.textContent = "";
@@ -1725,11 +1793,20 @@ function toon() {
     card.className = "klant";
     card.dataset.letter = letterVan(k.naam);
     card.dataset.id = k.id;
+    const kop = document.createElement("div");
+    kop.className = "klantkop";
     const knop = document.createElement("button");
     knop.type = "button";
     knop.className = "naamknop";
     knop.setAttribute("aria-expanded", detailId === k.id ? "true" : "false");
+    const av = document.createElement("span");
+    av.className = "avatar";
+    av.setAttribute("aria-hidden", "true");
+    av.textContent = initialenVan(k.naam);
+    const tekst = document.createElement("span");
+    tekst.className = "koptekst";
     const naam = document.createElement("span");
+    naam.className = "naam";
     naam.textContent = k.naam;
     if (bekendContact.has(k.id)) {
       const vk = document.createElement("span");
@@ -1739,26 +1816,74 @@ function toon() {
       vk.setAttribute("aria-label", "Staat al in je contacten");
       naam.appendChild(vk);
     }
-    const pijl = document.createElement("span");
-    pijl.className = "pijl";
-    pijl.setAttribute("aria-hidden", "true");
-    pijl.textContent = "\u203a";
-    knop.appendChild(naam);
-    knop.appendChild(pijl);
+    tekst.appendChild(naam);
+    const sub = k.bedrijf || k.gemeente || "";
+    if (sub) {
+      const sb = document.createElement("span");
+      sb.className = "bedrijf";
+      sb.textContent = sub;
+      tekst.appendChild(sb);
+    }
+    knop.appendChild(av);
+    knop.appendChild(tekst);
     knop.addEventListener("click", () => openDetail(k.id));
-    const kop = document.createElement("div");
-    kop.className = "klantkop";
     kop.appendChild(knop);
     const belNr = (k.tel || k.tel2 || k.tel3 || "").replace(/[^0-9+]/g, "");
     if (belNr) {
       const bel = document.createElement("a");
       bel.className = "belknop";
       bel.href = "tel:" + belNr;
-      bel.textContent = "Bel";
       bel.setAttribute("aria-label", "Bel " + k.naam);
+      bel.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-tel"/></svg><span>Bel</span>';
       kop.appendChild(bel);
     }
     card.appendChild(kop);
+
+    const bodyKnop = document.createElement("button");
+    bodyKnop.type = "button";
+    bodyKnop.className = "bodyknop";
+    bodyKnop.setAttribute("aria-expanded", detailId === k.id ? "true" : "false");
+    bodyKnop.addEventListener("click", () => openDetail(k.id));
+    const plek = document.createElement("span");
+    plek.className = "plek";
+    const adresTekst2 = volAdres(k);
+    const lijn = document.createElement("span");
+    lijn.className = "adreslijn" + (adresTekst2 ? "" : " geen");
+    lijn.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>';
+    const lijnTekst = document.createElement("span");
+    lijnTekst.className = "tekst";
+    lijnTekst.textContent = adresTekst2 || "Geen adres";
+    lijn.appendChild(lijnTekst);
+    plek.appendChild(lijn);
+    const heeftToegang = !!(k.poort || k.alarm || k.sleutelnr || k.sleutel);
+    if (heeftToegang || (k.lat != null && k.lon != null)) {
+      const chips = document.createElement("span");
+      chips.className = "chips";
+      if (heeftToegang) {
+        const lbl = (k.poort && (k.alarm || k.sleutelnr || k.sleutel)) ? "Toegang"
+          : (k.poort ? "Poortcode" : (k.alarm ? "Alarmcode" : (k.sleutelnr ? "Sleutelnr." : "Sleutel")));
+        const ch = document.createElement("span");
+        ch.className = "chip toegang";
+        ch.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-sleutel"/></svg>';
+        ch.appendChild(document.createTextNode(lbl));
+        chips.appendChild(ch);
+      }
+      if (k.lat != null && k.lon != null) {
+        const ch = document.createElement("span");
+        ch.className = "chip locatie";
+        ch.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>';
+        ch.appendChild(document.createTextNode("Locatie"));
+        chips.appendChild(ch);
+      }
+      plek.appendChild(chips);
+    }
+    bodyKnop.appendChild(plek);
+    const pijl = document.createElement("span");
+    pijl.className = "pijl";
+    pijl.setAttribute("aria-hidden", "true");
+    pijl.textContent = "\u203a";
+    bodyKnop.appendChild(pijl);
+    card.appendChild(bodyKnop);
     wrap.appendChild(card);
   });
   toonLetters(lijst, wrap);
@@ -1799,8 +1924,7 @@ function openDetail(id, altijdOpen) {
   detailId = id;
   zetLijstKeuze(id);
   vulOpen(card, k, false);
-  const knop = card.querySelector(".naamknop");
-  if (knop) knop.setAttribute("aria-expanded", "true");
+  zetOpenKnoppen(card, true);
   card.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 function vulOpen(card, k, direct) {
@@ -1827,8 +1951,7 @@ function vulOpen(card, k, direct) {
 function closeKaart(card) {
   if (!card) return;
   card.classList.remove("open");
-  const knop = card.querySelector(".naamknop");
-  if (knop) knop.setAttribute("aria-expanded", "false");
+  zetOpenKnoppen(card, false);
   const vak = card.querySelector(".detailvak");
   if (vak) setTimeout(() => { if (!card.classList.contains("open")) vak.remove(); }, 360);
 }
@@ -1875,12 +1998,25 @@ function vulDetail(k, wrap) {
   wrap.textContent = "";
   const card = document.createElement("div");
   card.className = "inhoud";
-  const h = document.createElement("h2");
-  h.textContent = k.naam;
-  card.appendChild(h);
-  if (leesContactIds().has(k.id)) { const p = document.createElement("p"); p.className = "contactvink"; p.textContent = "\u2713 Staat al in je contacten"; card.appendChild(p); }
-  if (k.bedrijf) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Bedrijf: " + k.bedrijf; card.appendChild(p); }
-  if (k.taal) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Taal: " + k.taal; card.appendChild(p); }
+
+  const rijen = document.createElement("dl");
+  rijen.className = "rijen";
+  function rij(label, waarde) {
+    const el = document.createElement("div");
+    el.className = "rij";
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    if ((typeof waarde === "string")) dd.textContent = waarde;
+    else if (waarde) dd.appendChild(waarde);
+    el.appendChild(dt);
+    el.appendChild(dd);
+    rijen.appendChild(el);
+    return dd;
+  }
+
+  if (k.bedrijf) rij("Bedrijf", k.bedrijf);
+  if (k.taal) rij("Taal", k.taal);
   const adr = volAdres(k);
   if (adr) {
     const b = document.createElement("button");
@@ -1890,14 +2026,13 @@ function vulDetail(k, wrap) {
     const ic = document.createElement("span"); ic.className = "kopieer-ic"; ic.setAttribute("aria-hidden", "true"); ic.textContent = "\u29c9";
     b.appendChild(ic);
     b.addEventListener("click", () => kopieer(adresTekst(k)));
-    card.appendChild(b);
+    rij("Adres", b);
   }
   const nAdr = normTekst(k.adres);
   if (nAdr) {
     const zelfdeAdr = klanten.filter(x => x.id !== k.id && normTekst(x.adres) === nAdr && (!normTekst(x.postcode) || !normTekst(k.postcode) || normTekst(x.postcode) === normTekst(k.postcode)));
     if (zelfdeAdr.length) {
-      const p = document.createElement("p"); p.className = "muted";
-      p.appendChild(document.createTextNode("Zelfde adres als: "));
+      const p = document.createElement("span");
       zelfdeAdr.forEach((x, i) => {
         if (i) p.appendChild(document.createTextNode(", "));
         const b = document.createElement("button");
@@ -1907,63 +2042,67 @@ function vulDetail(k, wrap) {
         b.addEventListener("click", () => openKlant(x.id));
         p.appendChild(b);
       });
-      card.appendChild(p);
+      rij("Zelfde adres", p);
     }
   }
   const laag = laagAdres(k);
-  if (laag) { const p = document.createElement("p"); p.className = "muted"; p.textContent = laag; card.appendChild(p); }
-  const toegang = [["Poortcode", k.poort], ["Alarmcode", k.alarm], ["Sleutelnummer", k.sleutelnr], ["Sleutel", k.sleutel]].filter(x => x[1]);
-  if (toegang.length) {
-    const box = document.createElement("div"); box.className = "toegang";
-    toegang.forEach(([label, waarde]) => {
-      const p = document.createElement("p");
-      const b = document.createElement("b"); b.textContent = label + ": ";
-      p.appendChild(b); p.appendChild(document.createTextNode(waarde));
-      box.appendChild(p);
-    });
-    card.appendChild(box);
-  }
-  const vinkjes = document.createElement("div");
-  vinkjes.className = "vinkjes";
-  [["koffie", "Koffie"], ["drinkgeld", "Drinkgeld"]].forEach(([veld, label]) => {
-    const lab = document.createElement("label");
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.checked = !!k[veld];
-    cb.addEventListener("change", () => {
-      const k2 = klanten.find(x => x.id === k.id);
-      if (!k2) return;
-      k2[veld] = cb.checked;
-      bewaar();
-    });
-    lab.appendChild(cb);
-    lab.appendChild(document.createTextNode(label));
-    vinkjes.appendChild(lab);
-  });
-  card.appendChild(vinkjes);
-  if (k.lat != null && k.lon != null) { const p = document.createElement("p"); p.className = "loc"; p.textContent = "Locatie bewaard" + (k.acc != null ? " (\u00b1 " + Math.max(1, Math.round(k.acc)) + " m)" : ""); card.appendChild(p); }
+  if (laag) rij("Ligging", laag);
   if (k.tel) {
-    const p = document.createElement("p"); p.className = "muted";
     const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel.replace(/[^0-9+]/g, "");
-    a.textContent = "Tel. " + (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel); p.appendChild(a); card.appendChild(p);
+    a.textContent = (k.telLabel ? k.telLabel + " " : "") + netNr(k.tel);
+    rij("Tel.", a);
   }
   if (k.tel2) {
-    const p = document.createElement("p"); p.className = "muted";
     const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel2.replace(/[^0-9+]/g, "");
-    a.textContent = "Tel. 2 " + (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2); p.appendChild(a); card.appendChild(p);
+    a.textContent = (k.tel2Label ? k.tel2Label + " " : "") + netNr(k.tel2);
+    rij("Tel. 2", a);
   }
   if (k.tel3) {
-    const p = document.createElement("p"); p.className = "muted";
     const a = document.createElement("a"); a.className = "lnk"; a.href = "tel:" + k.tel3.replace(/[^0-9+]/g, "");
-    a.textContent = "Tel. 3 " + (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3); p.appendChild(a); card.appendChild(p);
+    a.textContent = (k.tel3Label ? k.tel3Label + " " : "") + netNr(k.tel3);
+    rij("Tel. 3", a);
   }
   if (k.mail) {
-    const p = document.createElement("p"); p.className = "muted";
     const a = document.createElement("a"); a.className = "lnk"; a.href = "mailto:" + k.mail;
-    a.textContent = k.mail; p.appendChild(a); card.appendChild(p);
+    a.textContent = k.mail;
+    rij("E-mail", a);
   }
-  if (k.notitie) { const p = document.createElement("p"); p.className = "note"; notitieLinks(p, k.notitie); card.appendChild(p); }
-  if (k.notitieAfdruk) { const p = document.createElement("p"); p.className = "note"; p.style.color = "var(--muted)"; notitieLinks(p, k.notitieAfdruk); card.appendChild(p); }
+  if (k.lat != null && k.lon != null) {
+    const dd = rij("Locatie", "Bewaard" + (k.acc != null ? " (\u00b1 " + Math.max(1, Math.round(k.acc)) + " m)" : ""));
+    dd.className = "groen";
+  }
+  if (rijen.children.length) card.appendChild(rijen);
+
+  const toegang = [["Poortcode", k.poort], ["Alarmcode", k.alarm], ["Sleutelnummer", k.sleutelnr], ["Sleutel", k.sleutel]].filter(x => x[1]);
+  if (toegang.length) {
+    const box = document.createElement("div"); box.className = "toegangvak";
+    const lab = document.createElement("div"); lab.className = "vaklabel";
+    lab.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-sleutel"/></svg>';
+    lab.appendChild(document.createTextNode("Toegang"));
+    box.appendChild(lab);
+    const codes = document.createElement("div"); codes.className = "codes";
+    toegang.forEach(([label, waarde]) => {
+      const code = document.createElement("div"); code.className = "code";
+      const cs = document.createElement("span"); cs.textContent = label;
+      const cb = document.createElement("b"); cb.textContent = waarde;
+      code.appendChild(cs); code.appendChild(cb);
+      codes.appendChild(code);
+    });
+    box.appendChild(codes);
+    card.appendChild(box);
+  }
+
+  function notitieVak(label, tekst, zacht) {
+    const vak = document.createElement("div");
+    vak.className = "notitievak" + (zacht ? " zacht" : "");
+    const lab = document.createElement("div"); lab.className = "vaklabel"; lab.textContent = label;
+    const p = document.createElement("p");
+    notitieLinks(p, tekst);
+    vak.appendChild(lab); vak.appendChild(p);
+    card.appendChild(vak);
+  }
+  if (k.notitie) notitieVak("Notitie", k.notitie, false);
+  if (k.notitieAfdruk) notitieVak("Notitie (afdruk)", k.notitieAfdruk, true);
   const fotosVan = fotos.get(k.id) || [];
   if (fotosVan.length) {
     const rij = document.createElement("div");
