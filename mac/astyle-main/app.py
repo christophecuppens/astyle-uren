@@ -955,6 +955,46 @@ class WorkHoursApp:
         self._refresh_loon()
 
     @staticmethod
+    def _loon_schoon(raw):
+        """Lees de loon-teller uit een bestand of snapshot; None als er niets geldigs in staat."""
+        if not isinstance(raw, dict):
+            return None
+        sinds = str(raw.get("sinds", "") or "")
+        try:
+            sinds_d = date.fromisoformat(sinds) if sinds else None
+        except ValueError:
+            sinds_d = None
+        try:
+            doel = float(raw.get("doel", LOON_DOEL_STANDAARD))
+        except (TypeError, ValueError):
+            doel = LOON_DOEL_STANDAARD
+        if not (math.isfinite(doel) and 0 < doel <= 100000):
+            doel = LOON_DOEL_STANDAARD
+        at = str(raw.get("at", "") or "")
+        if not math.isfinite(ts_seconds(at)):
+            at = ""
+        return {"sinds": sinds_d.isoformat() if sinds_d else "", "doel": round(doel, 2), "at": at}
+
+    def _loon_overneem(self, raw, fallback_ts=""):
+        """Neem de loon-teller van de telefoon (of een pc-snapshot) over als die nieuwer is."""
+        nieuw = self._loon_schoon(raw)
+        if nieuw is None:
+            return False
+        huidig = self._loon_schoon(self.loon) or {"sinds": "", "doel": LOON_DOEL_STANDAARD, "at": ""}
+        if nieuw == huidig:
+            return False
+        tn = ts_seconds(nieuw.get("at") or fallback_ts)
+        th = ts_seconds(huidig.get("at"))
+        if not math.isfinite(tn):
+            # Geen tijdstip: alleen overnemen als de pc nog geen teller heeft.
+            if huidig.get("sinds") or not nieuw.get("sinds"):
+                return False
+        elif tn <= th:
+            return False
+        self.loon = nieuw
+        return True
+
+    @staticmethod
     def _loon_parse_datum(tekst):
         t = str(tekst or "").strip()
         for fmt in ("%d-%m-%Y", "%d/%m/%Y", "%d.%m.%Y", "%Y-%m-%d", "%d-%m-%y", "%d/%m/%y"):
@@ -1113,7 +1153,7 @@ class WorkHoursApp:
             doel = float(loon.get("doel", LOON_DOEL_STANDAARD))
         except (TypeError, ValueError):
             doel = LOON_DOEL_STANDAARD
-        self.loon = {"sinds": date.today().isoformat(), "doel": doel}
+        self.loon = {"sinds": date.today().isoformat(), "doel": doel, "at": utc_iso()}
         self._loon_form_open = False
         self._persist()
         self._refresh_loon()
@@ -1134,7 +1174,7 @@ class WorkHoursApp:
             doel = float(loon.get("doel", LOON_DOEL_STANDAARD))
         except (TypeError, ValueError):
             doel = LOON_DOEL_STANDAARD
-        self.loon = {"sinds": "", "doel": doel}
+        self.loon = {"sinds": "", "doel": doel, "at": utc_iso()}
         self._loon_form_open = False
         self._persist()
         self._loon_form_vul()
@@ -1157,7 +1197,7 @@ class WorkHoursApp:
         except ValueError:
             messagebox.showerror(APP_NAME, "Vul een geldig doelbedrag in, bijvoorbeeld 1600.")
             return
-        self.loon = {"sinds": datum.isoformat(), "doel": round(doel, 2)}
+        self.loon = {"sinds": datum.isoformat(), "doel": round(doel, 2), "at": utc_iso()}
         self._loon_form_open = False
         self._persist()
         self._refresh_loon()
@@ -2071,18 +2111,7 @@ class WorkHoursApp:
                         continue
                     self.vrij[str(k)] = str(v) if str(v) in VRIJ_TYPES else "Overig"
             loon = data.get("loon", {})
-            if isinstance(loon, dict):
-                try:
-                    sinds_d = date.fromisoformat(str(loon.get("sinds", "") or ""))
-                except ValueError:
-                    sinds_d = None
-                try:
-                    doel = float(loon.get("doel", LOON_DOEL_STANDAARD))
-                except (TypeError, ValueError):
-                    doel = LOON_DOEL_STANDAARD
-                if not (math.isfinite(doel) and 0 < doel <= 100000):
-                    doel = LOON_DOEL_STANDAARD
-                self.loon = {"sinds": sinds_d.isoformat() if sinds_d else "", "doel": round(doel, 2)}
+            self.loon = self._loon_schoon(loon) or {"sinds": "", "doel": LOON_DOEL_STANDAARD, "at": ""}
         except Exception:
             # Corrupt bestand bewaren, niet direct overschrijven.
             naam = DATA_FILE.name + ".corrupt-" + datetime.now().strftime("%Y%m%d-%H%M%S-%f")
@@ -3087,14 +3116,16 @@ class WorkHoursApp:
         """
         try:
             recs = self._pc_records()             # inclusief 'updated' per dag
-            sig = json.dumps([recs, self.deleted, self.rate], sort_keys=True, ensure_ascii=False)
+            loon = self._loon_schoon(self.loon) or {"sinds": "", "doel": LOON_DOEL_STANDAARD, "at": ""}
+            sig = json.dumps([recs, self.deleted, self.rate, loon], sort_keys=True, ensure_ascii=False)
             if sig == getattr(self, "_snap_sig", None) or not os.path.isdir(folder):
                 return
             target = Path(folder) / f"{SNAPSHOT_PREFIX}-{datetime.now():%Y-%m-%d}.json"
             atomic_write(target, json.dumps({"format": "werkuren-pc", "version": 1,
                                              "written": utc_iso(),
                                              "app": APP_VERSION,
-                                             "records": recs, "deleted": self.deleted, "rate": self.rate},
+                                             "records": recs, "deleted": self.deleted, "rate": self.rate,
+                                             "loon": loon},
                                             ensure_ascii=False, indent=1))
             self._snap_sig = sig
         except Exception:
@@ -3336,10 +3367,12 @@ class WorkHoursApp:
     def _pc_snapshot(self):
         """Handtekening en inhoud van het pc-snapshot, gelijk voor ntfy en cloud."""
         recs = self._pc_records()
-        sig = json.dumps([recs, self.deleted, self.rate], sort_keys=True, ensure_ascii=False)
+        loon = self._loon_schoon(self.loon) or {"sinds": "", "doel": LOON_DOEL_STANDAARD, "at": ""}
+        sig = json.dumps([recs, self.deleted, self.rate, loon], sort_keys=True, ensure_ascii=False)
         payload = json.dumps({"format": "werkuren-pc", "version": 1, "written": utc_iso(),
                               "app": APP_VERSION,
-                              "records": recs, "deleted": self.deleted, "rate": self.rate}, ensure_ascii=False)
+                              "records": recs, "deleted": self.deleted, "rate": self.rate,
+                              "loon": loon}, ensure_ascii=False)
         return sig, payload
 
     def _pc_publish_tick(self):
@@ -3446,7 +3479,8 @@ class WorkHoursApp:
         if exported and st.get("last_exported") and ts_seconds(exported) <= ts_seconds(st.get("last_exported")):
             return
         data = {"format": "werkuren-telefoon", "version": 1, "exported": exported,
-                "records": data_in.get("records", {}), "deleted": data_in.get("deleted", {})}
+                "records": data_in.get("records", {}), "deleted": data_in.get("deleted", {}),
+                "loon": data_in.get("loon")}
         self._apply_phone_doc(data, st, exported, "cloud", by, datetime.now().isoformat(timespec="seconds"))
 
     def _cloud_publish_tick(self):
@@ -3732,6 +3766,7 @@ class WorkHoursApp:
         conflict of een verwijdering en de gebruiker krijgt alleen een statusmelding.
         """
         incoming = data.get("records", {})
+        loon_gewijzigd = self._loon_overneem(data.get("loon"), str(data.get("exported") or ""))
         seen = settings.setdefault("seen", {})
         if not isinstance(seen, dict):
             seen = settings["seen"] = {}
@@ -3874,7 +3909,7 @@ class WorkHoursApp:
                                "phone_updated": deletion_ts.get(key, "")}
             settings["pending_conflicts"] = sorted(bydate.values(), key=lambda p: p["date"])
 
-        if new_days or (conflicts and overwrite) or (deletions and remove):
+        if new_days or (conflicts and overwrite) or (deletions and remove) or loon_gewijzigd:
             # Veiligheidskopie vóór het wijzigen (zelfde back-up als bij afdrukken).
             try:
                 if time.time() - getattr(self, "_last_backup_t", 0) > 6 * 3600:
@@ -3905,6 +3940,8 @@ class WorkHoursApp:
                     self._touch_meta(key, stamp)
             self._persist()
             self._refresh_all()
+            if loon_gewijzigd and hasattr(self, "loon_datum_var"):
+                self._loon_form_vul()
             # Public widget-topic meteen verversen na een sync, zodat iPhone en
             # Watch niet op de volgende 5-minutenronde hoeven te wachten.
             self._widget_next = 0
