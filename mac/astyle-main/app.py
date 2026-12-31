@@ -110,6 +110,9 @@ KEEP_EXPORTS = 3           # aantal telefoonbestanden dat in de synchronisatiema
 KEEP_BACKUPS = 30          # aantal back-ups (zip + handleiding) in Documents\A-style uren back-ups
 SNAPSHOT_PREFIX = "werkuren-pc-snapshot"
 VRIJ_TYPES = ["Vakantie", "Feestdag", "Ziek", "Overig"]
+MAANDEN_NL = ["januari", "februari", "maart", "april", "mei", "juni", "juli",
+              "augustus", "september", "oktober", "november", "december"]
+LOON_DOEL_STANDAARD = 1600.0
 CHECK_EVERY_MS = 60000     # elke minuut de synchronisatiemap controleren
 WIDGET_INTERVAL = 300      # het widget-topic hoogstens één keer per 5 minuten verversen
 MAX_PC_PARTS = 40          # ntfy accepteert maximaal 40 fragmenten per bericht
@@ -365,6 +368,7 @@ class WorkHoursApp:
         self.deleted = {}          # verwijdermarkeringen, ook naar de telefoon
         self.meta = {}             # dag -> eigen 'updated'-tijdstempel (tegen terugzetten van oude data)
         self.rate = DEFAULT_RATE
+        self.loon = {"sinds": "", "doel": LOON_DOEL_STANDAARD}   # loon teller: sinds welke dag en welk doelbedrag
         self._autosave_after_id = None
         self._loading_editor = False
         self.week_start = monday_of(date.today())
@@ -560,7 +564,9 @@ class WorkHoursApp:
         self.scatter_tab = ttk.Frame(notebook, padding=(16, 14, 16, 12))
         self.heat_tab = ttk.Frame(notebook, padding=(4, 6, 4, 6))
         self.cum_tab = ttk.Frame(notebook, padding=(16, 14, 16, 12))
+        self.loon_tab = ttk.Frame(notebook, padding=(16, 14, 16, 12))
         notebook.add(week_tab, text="Week invoeren")
+        notebook.add(self.loon_tab, text="Loon teller")
         notebook.add(self.year_tab, text="Jaaroverzicht weken")
         notebook.add(self.month_tab, text="Maandtotalen")
         notebook.add(self.month_chart_tab, text="Maandgrafiek")
@@ -872,6 +878,290 @@ class WorkHoursApp:
                        self.scatter_canvas, self.heatmap_canvas, self.cum_canvas):
             canvas.bind("<Configure>", lambda _e: self._refresh_charts())
         self.heatmap_canvas.bind("<Button-1>", self._on_heatmap_click)
+        self._build_loon_tab()
+
+    # ------------------------------------------------------------------
+    # Loon teller: uren en facturen aftellen tot het doelbedrag
+    # ------------------------------------------------------------------
+    def _build_loon_tab(self):
+        ui = self._ui
+        tab = self.loon_tab
+        ttk.Label(tab, text="Loon teller", style="Section.TLabel",
+                  font=("SF Pro Display", 16, "bold")).pack(anchor="w", pady=(0, 8))
+        card = ttk.Frame(tab, style="Card.TFrame", padding=16)
+        card.pack(fill="x")
+
+        # Actief: aftellen vanaf de dag dat je loon ontving.
+        self.loon_active = ttk.Frame(card, style="Card.TFrame")
+        self.loon_sinds_label = ttk.Label(self.loon_active, text="", style="Card.TLabel",
+                                          foreground=ui["muted"], font=ui["font_small"])
+        self.loon_sinds_label.pack(anchor="w")
+        self.loon_groot_label = ttk.Label(self.loon_active, text="", style="Card.TLabel",
+                                          font=("SF Pro Display", 24, "bold"))
+        self.loon_groot_label.pack(anchor="w", pady=(6, 0))
+        self.loon_sub_label = ttk.Label(self.loon_active, text="", style="Card.TLabel",
+                                        foreground=ui["muted"])
+        self.loon_sub_label.pack(anchor="w", pady=(2, 0))
+        try:
+            ttk.Style().configure("Loon.Horizontal.TProgressbar", troughcolor="#e6ecf3",
+                                  background="#176b45", bordercolor="#d2d2d7",
+                                  lightcolor="#176b45", darkcolor="#176b45", thickness=10)
+        except tk.TclError:
+            pass
+        self.loon_bar = ttk.Progressbar(self.loon_active, style="Loon.Horizontal.TProgressbar",
+                                        mode="determinate", maximum=100, length=560)
+        self.loon_bar.pack(fill="x", pady=(12, 0))
+        self.loon_verdiend_label = ttk.Label(self.loon_active, text="", style="Card.TLabel",
+                                             font=ui["font_bold"])
+        self.loon_verdiend_label.pack(anchor="w", pady=(10, 0))
+        loon_btns = ttk.Frame(self.loon_active, style="Card.TFrame")
+        loon_btns.pack(anchor="w", pady=(14, 0))
+        ttk.Button(loon_btns, text="Loon ontvangen", style="Primary.TButton",
+                   command=self._loon_vandaag).pack(side="left")
+        ttk.Button(loon_btns, text="Datum aanpassen",
+                   command=self._loon_form_open_cb).pack(side="left", padx=(8, 0))
+        ttk.Button(loon_btns, text="Teller uitzetten",
+                   command=self._loon_stop).pack(side="left", padx=(8, 0))
+
+        # Formulier: datum en doelbedrag.
+        self.loon_form = ttk.Frame(card, style="Card.TFrame")
+        ttk.Label(self.loon_form,
+                  text="Klik op \u201cLoon ontvangen\u201d als je loon gestort is. De teller telt dan je uren en je "
+                       "facturen (aankopen) vanaf die dag op tot je het doelbedrag hebt verdiend.",
+                  style="Card.TLabel", wraplength=640, justify="left").pack(anchor="w")
+        ttk.Label(self.loon_form, text="Datum loon ontvangen (dd-mm-jjjj)",
+                  style="Card.TLabel").pack(anchor="w", pady=(12, 0))
+        datum_rij = ttk.Frame(self.loon_form, style="Card.TFrame")
+        datum_rij.pack(anchor="w", pady=(4, 0))
+        self.loon_datum_var = tk.StringVar()
+        self.loon_datum_entry = ttk.Entry(datum_rij, textvariable=self.loon_datum_var, width=14)
+        self.loon_datum_entry.pack(side="left")
+        self.loon_start_btn = ttk.Button(datum_rij, text="Loon ontvangen", style="Primary.TButton",
+                                         command=self._loon_start)
+        self.loon_start_btn.pack(side="left", padx=(8, 0))
+        self.loon_form_extra = ttk.Frame(self.loon_form, style="Card.TFrame")
+        ttk.Button(self.loon_form_extra, text="Annuleren", command=self._loon_annuleer).pack(side="left")
+        ttk.Button(self.loon_form_extra, text="Teller uitzetten",
+                   command=self._loon_stop).pack(side="left", padx=(8, 0))
+        doel_rij = ttk.Frame(self.loon_form, style="Card.TFrame")
+        doel_rij.pack(anchor="w", pady=(12, 0))
+        ttk.Label(doel_rij, text="Doelbedrag", style="Card.TLabel").pack(side="left")
+        self.loon_doel_var = tk.StringVar()
+        self.loon_doel_entry = ttk.Entry(doel_rij, textvariable=self.loon_doel_var, width=10, justify="right")
+        self.loon_doel_entry.pack(side="left", padx=(8, 6))
+        ttk.Label(doel_rij, text="\u20ac verdiend", style="Card.TLabel").pack(side="left")
+        self._loon_form_open = False
+        self._loon_form_vul()
+        self._refresh_loon()
+
+    @staticmethod
+    def _loon_parse_datum(tekst):
+        t = str(tekst or "").strip()
+        for fmt in ("%d-%m-%Y", "%d/%m/%Y", "%d.%m.%Y", "%Y-%m-%d", "%d-%m-%y", "%d/%m/%y"):
+            try:
+                return datetime.strptime(t, fmt).date()
+            except ValueError:
+                continue
+        return None
+
+    @staticmethod
+    def _loon_datum_tekst(key):
+        d = date.fromisoformat(key)
+        return f"{d.day} {MAANDEN_NL[d.month - 1]} {d.year}"
+
+    @staticmethod
+    def _loon_facturen(rec):
+        """Bedragen van de facturen (aankopen) van één dag."""
+        if not isinstance(rec, dict):
+            return []
+        purchases = rec.get("purchases", []) or [c for c in (rec.get("clients", []) or [])
+                                                  if isinstance(c, dict) and c.get("type") == "purchase"]
+        uit = []
+        for p in purchases:
+            if not isinstance(p, dict):
+                continue
+            try:
+                amount = float(p.get("amount", 0) or 0)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(amount) and amount > 0:
+                uit.append(amount)
+        return uit
+
+    def _loon_stand(self):
+        """Zelfde berekening als op de telefoon: uren x uurloon plus facturen sinds de startdag."""
+        loon = self.loon if isinstance(getattr(self, "loon", None), dict) else {}
+        sinds = str(loon.get("sinds", "") or "")
+        try:
+            doel = float(loon.get("doel", LOON_DOEL_STANDAARD))
+        except (TypeError, ValueError):
+            doel = LOON_DOEL_STANDAARD
+        if not (math.isfinite(doel) and 0 < doel <= 100000):
+            doel = LOON_DOEL_STANDAARD
+        sinds_d = None
+        if sinds:
+            try:
+                sinds_d = date.fromisoformat(sinds)
+            except ValueError:
+                sinds = ""
+        if sinds_d is not None:
+            sinds = sinds_d.isoformat()
+        vandaag = date.today()
+        h = 0.0
+        uren_bedrag = 0.0
+        facturen = 0.0
+        if sinds_d is not None:
+            for key, rec in (getattr(self, "records", {}) or {}).items():
+                try:
+                    d = date.fromisoformat(str(key))
+                except (TypeError, ValueError):
+                    continue
+                if d < sinds_d or d > vandaag:
+                    continue
+                if str(key) not in (getattr(self, "vrij", {}) or {}):
+                    x = self._day_hours(rec) if isinstance(rec, dict) else 0.0
+                    if x:
+                        h += x
+                        uren_bedrag += x * float(getattr(self, "rate", DEFAULT_RATE) or 0)
+                facturen += sum(self._loon_facturen(rec))
+        uren_bedrag = round(uren_bedrag, 2)
+        facturen = round(facturen, 2)
+        bedrag = round(uren_bedrag + facturen, 2)
+        try:
+            tarief = float(getattr(self, "rate", DEFAULT_RATE) or 0)
+        except (TypeError, ValueError):
+            tarief = 0.0
+        if not math.isfinite(tarief) or tarief < 0:
+            tarief = 0.0
+        return {"sinds": sinds, "doel": doel, "h": h, "uren_bedrag": uren_bedrag,
+                "facturen": facturen, "bedrag": bedrag, "tarief": tarief,
+                "tekort": max(0.0, round(doel - bedrag, 2)),
+                "extra": max(0.0, round(bedrag - doel, 2))}
+
+    @staticmethod
+    def _nl_getal(v):
+        return f"{v:.2f}".replace(".", ",")
+
+    def _loon_form_vul(self):
+        loon = self.loon if isinstance(self.loon, dict) else {}
+        d = None
+        try:
+            d = date.fromisoformat(str(loon.get("sinds", "") or ""))
+        except ValueError:
+            d = None
+        if d is None:
+            d = date.today()
+        self.loon_datum_var.set(d.strftime("%d-%m-%Y"))
+        try:
+            doel = float(loon.get("doel", LOON_DOEL_STANDAARD))
+        except (TypeError, ValueError):
+            doel = LOON_DOEL_STANDAARD
+        self.loon_doel_var.set(self._nl_getal(doel))
+
+    def _refresh_loon(self):
+        if not hasattr(self, "loon_active"):
+            return
+        s = self._loon_stand()
+        actief = bool(s["sinds"])
+        toon_form = (not actief) or bool(getattr(self, "_loon_form_open", False))
+        if toon_form:
+            self.loon_active.pack_forget()
+            self.loon_form.pack(fill="x")
+            self.loon_start_btn.configure(text="Datum opslaan" if actief else "Loon ontvangen")
+            if actief:
+                self.loon_form_extra.pack(fill="x", pady=(12, 0))
+            else:
+                self.loon_form_extra.pack_forget()
+            return
+        self.loon_form.pack_forget()
+        self.loon_active.pack(fill="x")
+        datum_tekst = self._loon_datum_tekst(s["sinds"])
+        self.loon_sinds_label.configure(text=f"Loon ontvangen op {datum_tekst}")
+        self.loon_groot_label.configure(foreground=self._ui["text"])
+        if s["tekort"] > 0.004:
+            if s["tarief"] > 0:
+                groot = f"{self._nl_getal(s['tekort'] / s['tarief'])} uur nog te werken"
+                sub = f"tot {money(s['doel'])} verdiend is"
+            else:
+                groot = f"{money(s['tekort'])} nog te verdienen"
+                sub = "Vul eerst je uurloon in."
+        elif s["extra"] > 0.004:
+            self.loon_groot_label.configure(foreground="#176b45")
+            groot = f"{money(s['extra'])} extra verdiend"
+            sub = f"boven {money(s['doel'])}"
+            if s["tarief"] > 0:
+                sub += f"  \u00b7  dat is {self._nl_getal(s['extra'] / s['tarief'])} uur aan uurloon"
+        else:
+            self.loon_groot_label.configure(foreground="#176b45")
+            groot = f"Doel bereikt {money(s['doel'])}"
+            sub = f"Je uren vanaf {datum_tekst} zijn precies genoeg."
+        self.loon_groot_label.configure(text=groot)
+        self.loon_sub_label.configure(text=sub)
+        pct = 0.0
+        if s["doel"] > 0:
+            pct = max(0.0, min(100.0, round(s["bedrag"] / s["doel"] * 1000) / 10))
+        self.loon_bar.configure(value=pct)
+        delen = f"{self._nl_getal(s['h'])} u"
+        if s["facturen"] > 0:
+            delen += f" + {money(s['facturen'])} facturen"
+        self.loon_verdiend_label.configure(
+            text=f"Verdiend sinds {datum_tekst}: {money(s['bedrag'])} ({delen})")
+
+    def _loon_vandaag(self):
+        loon = self.loon if isinstance(self.loon, dict) else {}
+        try:
+            doel = float(loon.get("doel", LOON_DOEL_STANDAARD))
+        except (TypeError, ValueError):
+            doel = LOON_DOEL_STANDAARD
+        self.loon = {"sinds": date.today().isoformat(), "doel": doel}
+        self._loon_form_open = False
+        self._persist()
+        self._refresh_loon()
+        self.status.configure(text="Loon teller gestart op vandaag.")
+
+    def _loon_form_open_cb(self):
+        self._loon_form_open = True
+        self._loon_form_vul()
+        self._refresh_loon()
+
+    def _loon_annuleer(self):
+        self._loon_form_open = False
+        self._refresh_loon()
+
+    def _loon_stop(self):
+        loon = self.loon if isinstance(self.loon, dict) else {}
+        try:
+            doel = float(loon.get("doel", LOON_DOEL_STANDAARD))
+        except (TypeError, ValueError):
+            doel = LOON_DOEL_STANDAARD
+        self.loon = {"sinds": "", "doel": doel}
+        self._loon_form_open = False
+        self._persist()
+        self._loon_form_vul()
+        self._refresh_loon()
+        self.status.configure(text="Loon teller uitgezet.")
+
+    def _loon_start(self):
+        datum = self._loon_parse_datum(self.loon_datum_var.get())
+        if datum is None:
+            messagebox.showerror(APP_NAME, "Vul een geldige datum in, bijvoorbeeld 04-01-2027.")
+            return
+        raw = self.loon_doel_var.get().strip().replace("\u20ac", "").replace(" ", "")
+        if "," in raw and "." in raw:
+            raw = raw.replace(".", "")          # duizendtallen, bv. 1.600,00
+        raw = raw.replace(",", ".")
+        try:
+            doel = float(raw)
+            if not (math.isfinite(doel) and 0 < doel <= 100000):
+                raise ValueError
+        except ValueError:
+            messagebox.showerror(APP_NAME, "Vul een geldig doelbedrag in, bijvoorbeeld 1600.")
+            return
+        self.loon = {"sinds": datum.isoformat(), "doel": round(doel, 2)}
+        self._loon_form_open = False
+        self._persist()
+        self._refresh_loon()
+        self.status.configure(text=f"Loon teller gestart op {self._loon_datum_tekst(datum.isoformat())}.")
 
     def _on_tab_changed(self, _event=None):
         """Teken de hittekaart opnieuw zodra die tab zichtbaar wordt."""
@@ -1742,6 +2032,7 @@ class WorkHoursApp:
     def _load(self):
         self.records, self.deleted, self.meta, self.rate = {}, {}, {}, DEFAULT_RATE
         self.vrij = {}
+        self.loon = {"sinds": "", "doel": LOON_DOEL_STANDAARD}
         if not DATA_FILE.exists():
             return
         try:
@@ -1779,6 +2070,19 @@ class WorkHoursApp:
                     except ValueError:
                         continue
                     self.vrij[str(k)] = str(v) if str(v) in VRIJ_TYPES else "Overig"
+            loon = data.get("loon", {})
+            if isinstance(loon, dict):
+                try:
+                    sinds_d = date.fromisoformat(str(loon.get("sinds", "") or ""))
+                except ValueError:
+                    sinds_d = None
+                try:
+                    doel = float(loon.get("doel", LOON_DOEL_STANDAARD))
+                except (TypeError, ValueError):
+                    doel = LOON_DOEL_STANDAARD
+                if not (math.isfinite(doel) and 0 < doel <= 100000):
+                    doel = LOON_DOEL_STANDAARD
+                self.loon = {"sinds": sinds_d.isoformat() if sinds_d else "", "doel": round(doel, 2)}
         except Exception:
             # Corrupt bestand bewaren, niet direct overschrijven.
             naam = DATA_FILE.name + ".corrupt-" + datetime.now().strftime("%Y%m%d-%H%M%S-%f")
@@ -1793,10 +2097,12 @@ class WorkHoursApp:
                 "Er wordt een lege registratie gestart; het oude bestand is niet verwijderd.")
             self.records, self.deleted, self.meta, self.rate = {}, {}, {}, DEFAULT_RATE
             self.vrij = {}
+            self.loon = {"sinds": "", "doel": LOON_DOEL_STANDAARD}
 
     def _persist(self):
         inhoud = json.dumps({"records": self.records, "deleted": self.deleted,
-                             "meta": self.meta, "rate": self.rate, "vrij": self.vrij},
+                             "meta": self.meta, "rate": self.rate, "vrij": self.vrij,
+                             "loon": self.loon},
                             ensure_ascii=False, indent=2)
         try:
             atomic_write(DATA_FILE, inhoud)
@@ -2033,6 +2339,7 @@ class WorkHoursApp:
         self.tree.tag_configure("todayvrijrow", background="#fde68a", font=self._ui["font_bold"])
         self.total_hours_label.configure(text=f"Totaal uren: {total_h:.2f}".replace(".", ","))
         self.total_pay_label.configure(text=f"Weekverdiensten: {money(total_pay)}")
+        self._refresh_loon()
         iid = self._date_key(self.selected_day)
         if self.tree.exists(iid):
             self.tree.selection_set(iid)
