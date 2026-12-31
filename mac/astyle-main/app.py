@@ -887,8 +887,8 @@ class WorkHoursApp:
         ui = self._ui
         tab = self.loon_tab
         ttk.Label(tab, text="Loon teller", style="Section.TLabel",
-                  font=("SF Pro Display", 16, "bold")).pack(anchor="w", pady=(0, 8))
-        card = ttk.Frame(tab, style="Card.TFrame", padding=16)
+                  font=("SF Pro Display", 16, "bold")).pack(anchor="w", pady=(0, 6))
+        card = ttk.Frame(tab, style="Card.TFrame", padding=(10, 8))
         card.pack(fill="x")
 
         # Nog niet gestart: uitleg en de knop om te beginnen.
@@ -898,8 +898,8 @@ class WorkHoursApp:
                        "facturen (aankopen) vanaf die dag op tot je het doelbedrag hebt verdiend.",
                   style="Card.TLabel", wraplength=640, justify="left").pack(anchor="w")
         loon_open_btns = ttk.Frame(self.loon_leeg, style="Card.TFrame")
-        loon_open_btns.pack(anchor="w", pady=(14, 0))
-        ttk.Button(loon_open_btns, text="Loon ontvangen", style="Primary.TButton",
+        loon_open_btns.pack(anchor="w", pady=(8, 0))
+        ttk.Button(loon_open_btns, text="Loon ontvangen", style="Primary.TButton", padding=(8, 2),
                    command=self._loon_form_open_cb).pack(side="left")
 
         # Actief: aftellen vanaf de dag dat je loon ontving.
@@ -908,11 +908,11 @@ class WorkHoursApp:
                                           foreground=ui["muted"], font=ui["font_small"])
         self.loon_sinds_label.pack(anchor="w")
         self.loon_groot_label = ttk.Label(self.loon_active, text="", style="Card.TLabel",
-                                          font=("SF Pro Display", 24, "bold"))
-        self.loon_groot_label.pack(anchor="w", pady=(6, 0))
+                                          font=("SF Pro Display", 20, "bold"))
+        self.loon_groot_label.pack(anchor="w", pady=(3, 0))
         self.loon_sub_label = ttk.Label(self.loon_active, text="", style="Card.TLabel",
                                         foreground=ui["muted"])
-        self.loon_sub_label.pack(anchor="w", pady=(2, 0))
+        self.loon_sub_label.pack(anchor="w", pady=(1, 0))
         try:
             ttk.Style().configure("Loon.Horizontal.TProgressbar", troughcolor="#e6ecf3",
                                   background="#176b45", bordercolor="#d2d2d7",
@@ -921,18 +921,18 @@ class WorkHoursApp:
             pass
         self.loon_bar = ttk.Progressbar(self.loon_active, style="Loon.Horizontal.TProgressbar",
                                         mode="determinate", maximum=100, length=560)
-        self.loon_bar.pack(fill="x", pady=(12, 0))
+        self.loon_bar.pack(fill="x", pady=(8, 0))
         self.loon_verdiend_label = ttk.Label(self.loon_active, text="", style="Card.TLabel",
                                              font=ui["font_bold"])
-        self.loon_verdiend_label.pack(anchor="w", pady=(10, 0))
+        self.loon_verdiend_label.pack(anchor="w", pady=(6, 0))
         loon_btns = ttk.Frame(self.loon_active, style="Card.TFrame")
-        loon_btns.pack(anchor="w", pady=(14, 0))
-        ttk.Button(loon_btns, text="Loon ontvangen", style="Primary.TButton",
+        loon_btns.pack(anchor="w", pady=(8, 0))
+        ttk.Button(loon_btns, text="Loon ontvangen", style="Primary.TButton", padding=(8, 2),
                    command=self._loon_vandaag).pack(side="left")
-        ttk.Button(loon_btns, text="Datum aanpassen",
-                   command=self._loon_form_open_cb).pack(side="left", padx=(8, 0))
-        ttk.Button(loon_btns, text="Teller uitzetten",
-                   command=self._loon_stop).pack(side="left", padx=(8, 0))
+        ttk.Button(loon_btns, text="Datum aanpassen", padding=(8, 2),
+                   command=self._loon_form_open_cb).pack(side="left", padx=(6, 0))
+        ttk.Button(loon_btns, text="Teller uitzetten", padding=(8, 2),
+                   command=self._loon_stop).pack(side="left", padx=(6, 0))
 
         # Formulier: datum en doelbedrag.
         self.loon_form = ttk.Frame(card, style="Card.TFrame")
@@ -940,26 +940,27 @@ class WorkHoursApp:
                   text="Vul de datum van je loon en het doelbedrag in.",
                   style="Card.TLabel", wraplength=640, justify="left").pack(anchor="w")
         ttk.Label(self.loon_form, text="Datum loon ontvangen (dd-mm-jjjj)",
-                  style="Card.TLabel").pack(anchor="w", pady=(12, 0))
+                  style="Card.TLabel").pack(anchor="w", pady=(8, 0))
         datum_rij = ttk.Frame(self.loon_form, style="Card.TFrame")
-        datum_rij.pack(anchor="w", pady=(4, 0))
+        datum_rij.pack(anchor="w", pady=(3, 0))
         self.loon_datum_var = tk.StringVar()
         self.loon_datum_entry = ttk.Entry(datum_rij, textvariable=self.loon_datum_var, width=14)
         self.loon_datum_entry.pack(side="left")
-        self.loon_start_btn = ttk.Button(datum_rij, text="Loon ontvangen", style="Primary.TButton",
+        self.loon_start_btn = ttk.Button(datum_rij, text="Loon ontvangen", style="Primary.TButton", padding=(8, 2),
                                          command=self._loon_start)
-        self.loon_start_btn.pack(side="left", padx=(8, 0))
+        self.loon_start_btn.pack(side="left", padx=(6, 0))
         self.loon_form_extra = ttk.Frame(self.loon_form, style="Card.TFrame")
-        ttk.Button(self.loon_form_extra, text="Annuleren", command=self._loon_annuleer).pack(side="left")
-        self.loon_form_stop_btn = ttk.Button(self.loon_form_extra, text="Teller uitzetten",
+        ttk.Button(self.loon_form_extra, text="Annuleren", padding=(8, 2),
+                   command=self._loon_annuleer).pack(side="left")
+        self.loon_form_stop_btn = ttk.Button(self.loon_form_extra, text="Teller uitzetten", padding=(8, 2),
                                              command=self._loon_stop)
-        self.loon_form_stop_btn.pack(side="left", padx=(8, 0))
+        self.loon_form_stop_btn.pack(side="left", padx=(6, 0))
         doel_rij = ttk.Frame(self.loon_form, style="Card.TFrame")
-        doel_rij.pack(anchor="w", pady=(12, 0))
+        doel_rij.pack(anchor="w", pady=(8, 0))
         ttk.Label(doel_rij, text="Doelbedrag", style="Card.TLabel").pack(side="left")
         self.loon_doel_var = tk.StringVar()
         self.loon_doel_entry = ttk.Entry(doel_rij, textvariable=self.loon_doel_var, width=10, justify="right")
-        self.loon_doel_entry.pack(side="left", padx=(8, 6))
+        self.loon_doel_entry.pack(side="left", padx=(6, 6))
         ttk.Label(doel_rij, text="\u20ac verdiend", style="Card.TLabel").pack(side="left")
         self._loon_form_open = False
         self._loon_form_vul()
@@ -1120,7 +1121,7 @@ class WorkHoursApp:
             self.loon_leeg.pack_forget()
             self.loon_form.pack(fill="x")
             self.loon_start_btn.configure(text="Datum opslaan" if actief else "Loon ontvangen")
-            self.loon_form_extra.pack(fill="x", pady=(12, 0))
+            self.loon_form_extra.pack(fill="x", pady=(8, 0))
             if actief:
                 self.loon_form_stop_btn.pack(side="left", padx=(8, 0))
             else:

@@ -240,25 +240,29 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   .rate-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
     font-size: 13px; color: var(--muted); }
   .rate-row input { width: 84px; font-size: 16px; text-align: right; padding: 6px 10px; }
-  /* Loon teller: uren aftellen tot het doelbedrag, daarna de extra uren. */
+  /* Loon teller: uren aftellen tot het doelbedrag, daarna de extra uren. Compact vak en knoppen. */
+  .card.loon { padding: 12px 14px; margin-bottom: 10px; }
   .loon .loonhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .loon h2 { margin: 0; }
-  .loon .groot { font-size: clamp(22px, 6.4vw, 30px); font-weight: 700; line-height: 1.15; letter-spacing: -.5px;
-    font-variant-numeric: tabular-nums; margin-top: 10px; }
+  .loon .groot { font-size: clamp(21px, 6vw, 28px); font-weight: 700; line-height: 1.15; letter-spacing: -.5px;
+    font-variant-numeric: tabular-nums; margin-top: 6px; }
   .loon .groot.klaar { color: var(--green); }
-  .loon .groot .eenheid { font-size: 15px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
-  .loon .sub { font-size: 14px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+  .loon .groot .eenheid { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+  .loon .sub { font-size: 13px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
   .loon .sub b { color: var(--text); }
-  .loon .lbar { height: 6px; border-radius: 999px; background: var(--bg); margin-top: 12px; overflow: hidden; }
+  .loon .lbar { height: 5px; border-radius: 999px; background: var(--bg); margin-top: 8px; overflow: hidden; }
   .loon .lbar i { display: block; height: 100%; width: var(--w, 0%); border-radius: 999px; background: var(--green);
     transition: width .5s cubic-bezier(.2,.7,.2,1); }
-  .loon .lnorm { font-size: 14px; font-weight: 600; color: var(--muted); margin-top: 10px; }
+  .loon .lnorm { font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 6px; }
   .loon .lnorm b { color: var(--text); font-variant-numeric: tabular-nums; }
-  .loon .lbtns { display: flex; gap: 8px; margin-top: 12px; }
-  .loon .lbtns button { flex: 1; min-width: 0; padding: 10px 8px; font-size: 14px; }
-  .loon .row2 { margin-top: 10px; }
-  .loon label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 4px; }
-  .loon .lbtns + .rate-row { margin-top: 12px; }
+  .loon .lbtns { display: flex; gap: 6px; margin-top: 8px; }
+  .loon button { min-height: 34px; padding: 6px 10px; font-size: 13px; }
+  .loon button.link { min-height: 30px; padding: 4px 6px; font-size: 13px; }
+  .loon .lbtns button { flex: 1; min-width: 0; }
+  .loon .lbtns + .rate-row { margin-top: 8px; }
+  .loon .row2 { margin-top: 8px; }
+  .loon label { display: block; font-size: 12px; color: var(--muted); margin: 0 0 3px; }
+  .loon .row2 input { min-height: 36px; padding: 6px 8px; }
   h2 { font-size: 15px; margin: 0 0 6px; }
   .sync p { margin: 4px 0 10px; font-size: 14px; color: var(--muted); line-height: 1.4; }
   .sync .btns { display: flex; flex-direction: column; gap: 8px; }
@@ -3808,7 +3812,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v93";
+const APP_VER = "v94";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
