@@ -488,8 +488,13 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
         <button type="button" id="loonWijzig">Datum aanpassen</button>
       </div>
     </div>
-    <div id="loonForm">
+    <div id="loonLeeg">
       <p class="hint" id="loonUitleg">Klik op &ldquo;Loon ontvangen&rdquo; als je loon gestort is. De teller telt dan je uren en je facturen (aankopen) vanaf die dag op tot je <b id="loonDoelHint"></b> hebt verdiend.</p>
+      <div class="lbtns">
+        <button type="button" class="primary" id="loonOpen">Loon ontvangen</button>
+      </div>
+    </div>
+    <div id="loonForm" hidden>
       <div class="row2">
         <div><label for="loonDatum">Datum loon ontvangen</label><input type="date" id="loonDatum"></div>
         <button type="button" class="primary" id="loonStart">Loon ontvangen</button>
@@ -499,7 +504,7 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
         <input id="loonDoel" inputmode="decimal" aria-label="Doelbedrag in euro">
         <span>&euro; verdiend</span>
       </div>
-      <button type="button" class="link" id="loonAnnuleer" hidden>Annuleren</button>
+      <button type="button" class="link" id="loonAnnuleer">Annuleren</button>
       <button type="button" class="link" id="loonStop" hidden>Teller uitzetten</button>
     </div>
   </div>
@@ -1727,21 +1732,21 @@ function loonFormVul() {
   $("loonDoel").value = nl(L.doel);
   $("loonDoelHint").textContent = eur(L.doel);
   $("loonStart").textContent = L.sinds ? "Datum opslaan" : "Loon ontvangen";
-  $("loonUitleg").hidden = !!L.sinds;
-  $("loonAnnuleer").hidden = !L.sinds;
-  $("loonStop").hidden = !L.sinds;
 }
 function renderLoon() {
   if (!$("loonCard")) return;
   const s = loonStand(), actief = !!s.sinds;
   $("loonActief").hidden = !actief || loonForm;
-  $("loonForm").hidden = loonForm ? false : actief;
-  if (!actief) { if (!$("loonForm").contains(document.activeElement)) loonFormVul(); return; }
+  $("loonLeeg").hidden = actief || loonForm;
+  $("loonForm").hidden = !loonForm;
+  if (!loonForm) {
+    if (!$("loonForm").contains(document.activeElement)) loonFormVul();
+    if (!actief) return;
+  }
   if (loonForm) {
-    $("loonUitleg").hidden = true;
-    $("loonStart").textContent = "Datum opslaan";
+    $("loonStart").textContent = actief ? "Datum opslaan" : "Loon ontvangen";
     $("loonAnnuleer").hidden = false;
-    $("loonStop").hidden = false;
+    $("loonStop").hidden = !actief;
     return;
   }
   const g = $("loonGroot"), sub = $("loonSub");
@@ -1788,7 +1793,9 @@ $("loonStart").addEventListener("click", () => {
 $("loonOpnieuw").addEventListener("click", () => {
   loonBewaar({ sinds: iso(new Date()), doel: cleanLoon(state.loon).doel }, "Loon teller gestart op vandaag.", true);
 });
-$("loonWijzig").addEventListener("click", () => { loonForm = true; loonFormVul(); renderLoon(); });
+function loonFormOpen() { loonForm = true; loonFormVul(); renderLoon(); }
+$("loonOpen").addEventListener("click", loonFormOpen);
+$("loonWijzig").addEventListener("click", loonFormOpen);
 $("loonAnnuleer").addEventListener("click", () => { loonForm = false; renderLoon(); });
 $("loonStop").addEventListener("click", () => { loonBewaar({ sinds: "", doel: cleanLoon(state.loon).doel }, "Loon teller uitgezet.", true); });
 
@@ -3801,7 +3808,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v92";
+const APP_VER = "v93";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
