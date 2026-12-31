@@ -886,10 +886,12 @@ class WorkHoursApp:
     def _build_loon_tab(self):
         ui = self._ui
         tab = self.loon_tab
+        tab.columnconfigure(0, minsize=800)
         ttk.Label(tab, text="Loon teller", style="Section.TLabel",
-                  font=("SF Pro Display", 16, "bold")).pack(anchor="w", pady=(0, 6))
+                  font=("SF Pro Display", 16, "bold")).grid(row=0, column=0, sticky="w", pady=(0, 6))
+        # Compacte kaart: niet over de volle breedte laten rekken.
         card = ttk.Frame(tab, style="Card.TFrame", padding=(10, 8))
-        card.pack(fill="x")
+        card.grid(row=1, column=0, sticky="ew")
 
         # Nog niet gestart: uitleg en de knop om te beginnen.
         self.loon_leeg = ttk.Frame(card, style="Card.TFrame")
@@ -923,7 +925,8 @@ class WorkHoursApp:
                                         mode="determinate", maximum=100, length=560)
         self.loon_bar.pack(fill="x", pady=(8, 0))
         self.loon_verdiend_label = ttk.Label(self.loon_active, text="", style="Card.TLabel",
-                                             font=ui["font_bold"])
+                                             font=ui["font_bold"], wraplength=760,
+                                             justify="left")
         self.loon_verdiend_label.pack(anchor="w", pady=(6, 0))
         loon_btns = ttk.Frame(self.loon_active, style="Card.TFrame")
         loon_btns.pack(anchor="w", pady=(8, 0))
