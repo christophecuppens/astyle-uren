@@ -240,6 +240,25 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   .rate-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
     font-size: 13px; color: var(--muted); }
   .rate-row input { width: 84px; font-size: 16px; text-align: right; padding: 6px 10px; }
+  /* Loon teller: uren aftellen tot het doelbedrag, daarna de extra uren. */
+  .loon .loonhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .loon h2 { margin: 0; }
+  .loon .groot { font-size: clamp(22px, 6.4vw, 30px); font-weight: 700; line-height: 1.15; letter-spacing: -.5px;
+    font-variant-numeric: tabular-nums; margin-top: 10px; }
+  .loon .groot.klaar { color: var(--green); }
+  .loon .groot .eenheid { font-size: 15px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+  .loon .sub { font-size: 14px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+  .loon .sub b { color: var(--text); }
+  .loon .lbar { height: 6px; border-radius: 999px; background: var(--bg); margin-top: 12px; overflow: hidden; }
+  .loon .lbar i { display: block; height: 100%; width: var(--w, 0%); border-radius: 999px; background: var(--green);
+    transition: width .5s cubic-bezier(.2,.7,.2,1); }
+  .loon .lnorm { font-size: 14px; font-weight: 600; color: var(--muted); margin-top: 10px; }
+  .loon .lnorm b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .loon .lbtns { display: flex; gap: 8px; margin-top: 12px; }
+  .loon .lbtns button { flex: 1; min-width: 0; padding: 10px 8px; font-size: 14px; }
+  .loon .row2 { margin-top: 10px; }
+  .loon label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 4px; }
+  .loon .lbtns + .rate-row { margin-top: 12px; }
   h2 { font-size: 15px; margin: 0 0 6px; }
   .sync p { margin: 4px 0 10px; font-size: 14px; color: var(--muted); line-height: 1.4; }
   .sync .btns { display: flex; flex-direction: column; gap: 8px; }
@@ -454,6 +473,35 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
       </div>
     </div>
     <div class="wbalk" id="totBalk" aria-hidden="true"><i></i></div>
+  </div>
+
+  <div class="card loon" id="loonCard">
+    <div class="loonhead"><h2>Loon teller</h2></div>
+    <div id="loonActief" hidden>
+      <div class="sub" id="loonSinds"></div>
+      <div class="groot" id="loonGroot"></div>
+      <div class="sub" id="loonSub"></div>
+      <div class="lbar" aria-hidden="true"><i id="loonBar"></i></div>
+      <div class="lnorm" id="loonVerdiend"></div>
+      <div class="lbtns">
+        <button type="button" class="primary" id="loonOpnieuw">Loon ontvangen</button>
+        <button type="button" id="loonWijzig">Datum aanpassen</button>
+      </div>
+    </div>
+    <div id="loonForm">
+      <p class="hint" id="loonUitleg">Klik op &ldquo;Loon ontvangen&rdquo; als je loon gestort is. De teller telt dan je uren en je facturen (aankopen) vanaf die dag op tot je <b id="loonDoelHint"></b> hebt verdiend.</p>
+      <div class="row2">
+        <div><label for="loonDatum">Datum loon ontvangen</label><input type="date" id="loonDatum"></div>
+        <button type="button" class="primary" id="loonStart">Loon ontvangen</button>
+      </div>
+      <div class="rate-row">
+        <span>Doelbedrag</span>
+        <input id="loonDoel" inputmode="decimal" aria-label="Doelbedrag in euro">
+        <span>&euro; verdiend</span>
+      </div>
+      <button type="button" class="link" id="loonAnnuleer" hidden>Annuleren</button>
+      <button type="button" class="link" id="loonStop" hidden>Teller uitzetten</button>
+    </div>
   </div>
 
   <div class="card">
@@ -684,7 +732,7 @@ const WEBAPP_OPEN_URL = "webapp://christophecuppens.github.io/astyle-uren/";
 const FROM_WIDGET = new URLSearchParams(location.search).get("fromWidget") === "1";
 
 /* ---------- opslag ---------- */
-let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, adressen: {}, pcVer: "", pcWeek: null, syncConflicts: [], lastSyncError: "", sentDays: {} };
+let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, adressen: {}, loon: { sinds: "", doel: 1600 }, pcVer: "", pcWeek: null, syncConflicts: [], lastSyncError: "", sentDays: {} };
 
 /* ---------- opslag valideren: geen enkele consument mag op vuile data crashen ---------- */
 function validDayKey(k) {
@@ -776,6 +824,17 @@ function cleanRateHistory(raw) {
   });
   return uniek;
 }
+/* Loon teller: sinds welke dag je loon ontving en welk bedrag je wil verdienen. */
+function cleanLoon(raw) {
+  const out = { sinds: "", doel: 1600 };
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const s = String(raw.sinds || "");
+    if (validDayKey(s)) out.sinds = s;
+    const d = schoonBedrag(raw.doel);
+    if (Number.isFinite(d) && d > 0 && d <= 100000) out.doel = Math.round(d * 100) / 100;
+  }
+  return out;
+}
 function cleanVrij(raw) {
   const out = {};
   if (raw && typeof raw === "object" && !Array.isArray(raw)) Object.keys(raw).forEach(k => { if (validDayKey(k) && raw[k]) out[k] = true; });
@@ -823,6 +882,7 @@ function loadState() {
       state.rate = Number.isFinite(p.rate) && p.rate >= 0 && p.rate <= 100000 ? p.rate : 13;
       state.rateHistory = cleanRateHistory(p.rateHistory);
       state.adressen = cleanAdressen(p.adressen);
+      state.loon = cleanLoon(p.loon);
       state.lastExport = p.lastExport || null;
     }
   } catch (e) {
@@ -871,7 +931,7 @@ function maakAutoBackup() {
     const b = leesBackups(), nu = Date.now(), vorige = Date.parse(b.last || "") || 0;
     if (b.items.length && nu - vorige < BACKUP_WEEK_MS) return;
     const data = JSON.stringify({ records: state.records, deleted: state.deleted, vrij: state.vrij, rate: state.rate,
-      rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen });
+      rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen, loon: state.loon });
     if (!data || data.length > 1000000) return;          // niet meer dan de opslag aankan (tekens kosten 2 bytes)
     b.items.push({ at: new Date(nu).toISOString(), data: data });
     while (b.items.length > BACKUP_MAX) b.items.shift();
@@ -907,7 +967,7 @@ function toonBackupInfo() {
 }
 function backupData() {
   return { records: state.records, deleted: state.deleted, vrij: state.vrij, rate: state.rate,
-    rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen };
+    rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen, loon: state.loon };
 }
 function pasBackupToe(d) {
   state.records = cleanRecords(d.records); state.deleted = cleanDeleted(d.deleted); state.vrij = cleanVrij(d.vrij);
@@ -915,6 +975,7 @@ function pasBackupToe(d) {
   if (Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000) state.rate = d.rate;
   state.rateHistory = cleanRateHistory(d.rateHistory);
   if (d.adressen) state.adressen = cleanAdressen(d.adressen);   // oude back-ups hebben nog geen adressen
+  if (d.loon) state.loon = cleanLoon(d.loon);
 }
 /* Nieuwste automatische back-up als bestand op de telefoon zetten. iOS laat een
    download alleen toe na een tik; daarom een knop en geen stille download. */
@@ -1017,7 +1078,8 @@ function schoonCloudData(d) {
     records: cleanRecords(d.records), deleted: cleanDeleted(d.deleted), vrij: cleanVrij(d.vrij),
     rate: Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000 ? d.rate : 13,
     rateHistory: cleanRateHistory(d.rateHistory), deposits: cleanDeposits(d.deposits),
-    corrections: cleanCorrections(d.corrections), adressen: cleanAdressen(d.adressen)
+    corrections: cleanCorrections(d.corrections), adressen: cleanAdressen(d.adressen),
+    loon: d.loon && typeof d.loon === "object" && !Array.isArray(d.loon) ? cleanLoon(d.loon) : null
   };
 }
 function cloudWeekBijwerken() {
@@ -1214,6 +1276,7 @@ function mergeCloud(remote) {
   if ((remote.t || 0) > (cloud.laatst || 0)) {
     state.rate = d.rate; state.rateHistory = d.rateHistory; state.vrij = d.vrij;
     state.deposits = d.deposits; state.corrections = d.corrections; state.adressen = d.adressen;
+    if (d.loon) state.loon = cleanLoon(d.loon);
   }
   return { n, conflicts, changed: JSON.stringify(backupData()) !== voor };
 }
@@ -1626,6 +1689,97 @@ $("badgeBtn").addEventListener("click", async () => {
   } catch (e) { toast("Badge kon niet worden aangezet."); }
 });
 
+/* ---------- loon teller: uren aftellen tot het doelbedrag ---------- */
+let loonForm = false;
+function loonDatumLang(k) { const p = String(k).split("-").map(Number); return p[2] + " " + MONTHS_NL[p[1] - 1] + " " + p[0]; }
+function loonStand() {
+  const L = cleanLoon(state.loon), vandaagK = iso(new Date());
+  let h = 0, urenBedrag = 0, facturen = 0;
+  if (L.sinds) for (const k in state.records) {
+    if (!validDayKey(k) || k < L.sinds || k > vandaagK) continue;
+    const x = dayHours(k);
+    if (x) { h += x; urenBedrag += x * rateVoor(k); }
+    // Facturen (aankopen) van die dag tellen mee voor het doelbedrag.
+    listOf(state.records[k] && state.records[k].purchases).forEach(p => { facturen += +(p && typeof p === "object" ? p.amount : 0) || 0; });
+  }
+  urenBedrag = +urenBedrag.toFixed(2); facturen = +facturen.toFixed(2);
+  const bedrag = +(urenBedrag + facturen).toFixed(2);
+  const r = rateVoor(vandaagK);
+  const tarief = r > 0 ? r : (state.rate > 0 ? state.rate : 0);
+  return { sinds: L.sinds, doel: L.doel, h: h, urenBedrag: urenBedrag, facturen: facturen, bedrag: bedrag, tarief: tarief,
+    tekort: Math.max(0, L.doel - bedrag), extra: Math.max(0, bedrag - L.doel) };
+}
+function loonFormVul() {
+  const L = cleanLoon(state.loon);
+  $("loonDatum").value = L.sinds || iso(new Date());
+  $("loonDoel").value = nl(L.doel);
+  $("loonDoelHint").textContent = eur(L.doel);
+  $("loonStart").textContent = L.sinds ? "Datum opslaan" : "Loon ontvangen";
+  $("loonUitleg").hidden = !!L.sinds;
+  $("loonAnnuleer").hidden = !L.sinds;
+  $("loonStop").hidden = !L.sinds;
+}
+function renderLoon() {
+  if (!$("loonCard")) return;
+  const s = loonStand(), actief = !!s.sinds;
+  $("loonActief").hidden = !actief || loonForm;
+  $("loonForm").hidden = loonForm ? false : actief;
+  if (!actief) { if (!$("loonForm").contains(document.activeElement)) loonFormVul(); return; }
+  if (loonForm) {
+    $("loonUitleg").hidden = true;
+    $("loonStart").textContent = "Datum opslaan";
+    $("loonAnnuleer").hidden = false;
+    $("loonStop").hidden = false;
+    return;
+  }
+  const g = $("loonGroot"), sub = $("loonSub");
+  $("loonSinds").innerHTML = "Loon ontvangen op <b>" + loonDatumLang(s.sinds) + "</b>";
+  const pct = s.doel > 0 ? Math.max(0, Math.min(100, Math.round(s.bedrag / s.doel * 1000) / 10)) : 0;
+  $("loonBar").style.setProperty("--w", pct + "%");
+  g.classList.remove("klaar");
+  if (s.tekort > 0.004) {
+    if (s.tarief > 0) {
+      g.innerHTML = nl(s.tekort / s.tarief) + ' <span class="eenheid">uur nog te werken</span>';
+      sub.innerHTML = "tot <b>" + eur(s.doel) + "</b> verdiend is";
+    } else {
+      g.innerHTML = eur(s.tekort) + ' <span class="eenheid">nog te verdienen</span>';
+      sub.textContent = "Vul eerst je uurloon in.";
+    }
+  } else if (s.extra > 0.004) {
+    g.classList.add("klaar");
+    g.innerHTML = eur(s.extra) + ' <span class="eenheid">extra verdiend</span>';
+    sub.innerHTML = "boven " + eur(s.doel) + (s.tarief > 0 ? " &middot; dat is " + nl(s.extra / s.tarief) + " uur aan uurloon" : "");
+  } else {
+    g.classList.add("klaar");
+    g.innerHTML = 'Doel bereikt <span class="eenheid">' + eur(s.doel) + '</span>';
+    sub.textContent = "Je uren vanaf " + loonDatumLang(s.sinds) + " zijn precies genoeg.";
+  }
+  const delen = nl(s.h) + " u" + (s.facturen > 0 ? " + " + eur(s.facturen) + " facturen" : "");
+  $("loonVerdiend").innerHTML = "Verdiend sinds " + loonDatumLang(s.sinds) + ": <b>" + eur(s.bedrag) + "</b> (" + delen + ")";
+}
+function loonBewaar(nieuw, melding, ongedaan) {
+  flush();
+  const vorige = cleanLoon(state.loon);
+  state.loon = cleanLoon(nieuw);
+  loonForm = false;
+  saveState();
+  renderLoon();
+  if (melding) toast(melding, ongedaan ? "Ongedaan maken" : undefined, ongedaan ? () => { state.loon = vorige; saveState(); renderLoon(); } : undefined);
+}
+$("loonStart").addEventListener("click", () => {
+  const datum = $("loonDatum").value;
+  if (!validDayKey(datum)) { toast("Kies een geldige datum."); return; }
+  const doel = Number($("loonDoel").value.replace("€", "").replace(/\s/g, "").replace(",", "."));
+  if (!(Number.isFinite(doel) && doel > 0 && doel <= 100000)) { toast("Vul een geldig doelbedrag in."); return; }
+  loonBewaar({ sinds: datum, doel: doel }, "Loon teller gestart op " + loonDatumLang(datum) + ".", true);
+});
+$("loonOpnieuw").addEventListener("click", () => {
+  loonBewaar({ sinds: iso(new Date()), doel: cleanLoon(state.loon).doel }, "Loon teller gestart op vandaag.", true);
+});
+$("loonWijzig").addEventListener("click", () => { loonForm = true; loonFormVul(); renderLoon(); });
+$("loonAnnuleer").addEventListener("click", () => { loonForm = false; renderLoon(); });
+$("loonStop").addEventListener("click", () => { loonBewaar({ sinds: "", doel: cleanLoon(state.loon).doel }, "Loon teller uitgezet.", true); });
+
 /* Lege week: toon de nette melding zolang er in de bekeken week geen uren zijn. */
 function bijwerkenLeeg() {
   const el = $("weekLeeg"); if (!el) return;
@@ -1767,6 +1921,7 @@ function updateTotals() {
     ww.textContent = leeg.length ? "Let op: nog geen uren op " + leeg.join(", ").replace(/, ([^,]*)$/, " en $1") + "." : "";
   }
   bijwerkenLeeg();
+  renderLoon();
   renderControle();
 }
 let scrollNaOpen = null;
@@ -3620,7 +3775,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v90";
+const APP_VER = "v91";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
@@ -3763,6 +3918,7 @@ maakAutoBackup();
 laadCloud();
 laadCloudWeken();
 // Bestaande cloudsleutel blijft staan; wisselen naar de koppelcode gaat alleen via de knop en na een vraag.
+loonFormVul();
 render();
 renderHeat();
 toonCloudInfo();
