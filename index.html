@@ -56,13 +56,10 @@
     main { max-width: 1100px; padding-left: 24px; padding-right: 24px; }
     .layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 22px; align-items: start; }
     .kolom { min-width: 0; }
-    /* De totalenkaart rechts blijft staan terwijl je links door de week scrolt. */
-    .kolom-rechts > .card:first-child { position: sticky; top: 14px; z-index: 10; }
-    /* Weekbalk, de 7 dagenvakken en de totalen van deze week blijven bovenaan staan. */
-    .weektop { position: sticky; top: 0; z-index: 20; background: var(--bg);
-      padding-top: calc(env(safe-area-inset-top, 0px) + 10px); margin-top: calc(-1 * (env(safe-area-inset-top, 0px) + 10px)); }
-    .weektop .weekbar { position: static; }
-    .weektop .weekbar::before { display: none; }
+    /* De 7 dagenvakjes links en de totalen van deze week rechts blijven bovenaan staan. */
+    .stripwrap { padding-left: 24px; padding-right: 24px; margin-left: -24px; margin-right: -24px; }
+    .kolom-rechts > #weekSum { position: sticky; top: 0; z-index: 15; background: var(--card);
+      box-shadow: 0 -12px 0 12px var(--bg), var(--shadow); }
   }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
   .card > .cash:first-child { margin-top: 0; }
@@ -363,8 +360,13 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   html[data-thema="donker"] #safariHint {  background: #3a2410; color: #fdba74;  }
   body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px);
     background: var(--navy); z-index: 15; pointer-events: none; }
-  .weekbar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 20; background: var(--navy); color: #fff; border-radius: var(--r);
+  .weekbar { position: relative; background: var(--navy); color: #fff; border-radius: var(--r);
     padding: 3px 10px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(15,23,42,.18); }
+  /* De 7 dagenvakjes blijven bovenaan staan tijdens scrollen (telefoon en Chrome-app). */
+  .stripwrap { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 20; background: var(--bg);
+    padding: 10px 14px 0; margin: 0 -14px 12px; }
+  .stripwrap::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; background: var(--bg); }
+  .stripwrap .wstrip { margin: 0; }
   /* Lege week: nette melding met een knop. */
   .leeg { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; background: var(--card); border: 1px dashed var(--line);
     border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; color: var(--muted); }
@@ -394,8 +396,6 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   html[data-thema="donker"] .wstrip button.weekend:not(.vol):not(.vrij) { background: #141c26; }
   html[data-thema="donker"] .wstrip button.today { border-color: #7aa7e0; box-shadow: 0 0 0 1.5px #7aa7e0; color: #a9c8f0; }
   html[data-thema="donker"] .wstrip button.open { border-color: #5fd09a; box-shadow: 0 0 0 1.5px #5fd09a; color: #8fe3b8; }
-  /* 10 px lucht boven de weekbalk; de strook dekt de inhoud af die erachter scrolt. */
-  .weekbar::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; background: var(--bg); }
   .weekbar .label { color: #fff; white-space: nowrap; font-size: clamp(11px, 3.2vw, 14px); min-width: 0; font-variant-numeric: tabular-nums;
     display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .weekbar .label .wk { font-weight: 700; }
@@ -521,7 +521,8 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
   html[data-compact="1"] .day-head { padding: 9px 12px; }
   html[data-compact="1"] .day-head .line { margin-top: 3px; }
   html[data-compact="1"] .day-head .balk { margin-top: 6px; }
-  html[data-compact="1"] .wstrip { margin-bottom: 8px; gap: 4px; }
+  html[data-compact="1"] .stripwrap { padding-top: 6px; margin-bottom: 8px; }
+  html[data-compact="1"] .wstrip { gap: 4px; }
   html[data-compact="1"] .weekbar { margin-bottom: 8px; }
   html[data-compact="1"] .editor { padding: 0 10px 10px; }
   html[data-compact="1"] .leeg { padding: 10px 12px; margin-bottom: 6px; }
@@ -552,7 +553,6 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
 
   <div class="layout">
   <div class="kolom kolom-links">
-  <div class="weektop" id="weekTop">
   <div class="weekbar" id="weekBar">
     <div class="weeknav">
       <button id="prev" aria-label="Vorige week">&#9664;</button>
@@ -561,7 +561,7 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
     </div>
     <button type="button" id="weekTerug" class="wkterug" hidden>Deze week</button>
   </div>
-  <div class="wstrip" id="weekStrip" aria-label="Dagen van deze week"></div>
+  <div class="stripwrap" id="weekStripWrap"><div class="wstrip" id="weekStrip" aria-label="Dagen van deze week"></div></div>
   <div class="card weeksum" id="weekSum">
     <div class="wsum">
       <div class="wcell">
@@ -578,7 +578,6 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
     </div>
     <div class="wbalk" id="totBalk" aria-hidden="true"><i></i></div>
     <div class="wdays" id="weekDayBars" aria-hidden="true"></div>
-  </div>
   </div>
 
   <details class="card acc loon" id="loonCard">
@@ -891,6 +890,26 @@ if (window.matchMedia) {
     else if (mq.addListener) mq.addListener(pas);
   }
   pas();
+})();
+// Brede schermen: het vak met de totalen van deze week staat rechts bovenaan,
+// naast de 7 dagenvakjes. Op de telefoon blijft het onder de dagenvakjes staan.
+(function () {
+  const mq = window.matchMedia ? window.matchMedia("(min-width: 900px)") : null;
+  const sum = $("weekSum"), wrap = $("weekStripWrap");
+  const rechts = document.querySelector(".kolom-rechts");
+  if (!sum || !wrap || !rechts) return;
+  const zet = () => {
+    if (mq && mq.matches) {
+      if (rechts.firstElementChild !== sum) rechts.insertBefore(sum, rechts.firstChild);
+    } else if (wrap.nextElementSibling !== sum) {
+      wrap.insertAdjacentElement("afterend", sum);
+    }
+  };
+  if (mq) {
+    if (mq.addEventListener) mq.addEventListener("change", zet);
+    else if (mq.addListener) mq.addListener(zet);
+  }
+  zet();
 })();
 // Widget-tikken openen een gewone https-link; de handmatige link blijft bruikbaar.
 const WEBAPP_OPEN_URL = "webapp://christophecuppens.github.io/astyle-uren/";
@@ -4164,7 +4183,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v106";
+const APP_VER = "v107";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
