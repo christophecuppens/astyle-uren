@@ -916,7 +916,7 @@ const WEBAPP_OPEN_URL = "webapp://christophecuppens.github.io/astyle-uren/";
 const FROM_WIDGET = new URLSearchParams(location.search).get("fromWidget") === "1";
 
 /* ---------- opslag ---------- */
-let state = { records: {}, deleted: {}, vrij: {}, vrijAt: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, adressen: {}, loon: { sinds: "", doel: 1600 }, pcVer: "", pcWeek: null, syncConflicts: [], lastSyncError: "", sentDays: {}, pairAt: "", backupFileAt: "" };
+let state = { records: {}, deleted: {}, vrij: {}, vrijAt: {}, rate: 13, rateAt: "", rateHistory: [], lastExport: null, deposits: {}, depositsAt: "", corrections: {}, correctionsAt: "", adressen: {}, adressenAt: "", loon: { sinds: "", doel: 1600 }, pcVer: "", pcWeek: null, syncConflicts: [], lastSyncError: "", sentDays: {}, pairAt: "", backupFileAt: "" };
 
 /* ---------- opslag valideren: geen enkele consument mag op vuile data crashen ---------- */
 function validDayKey(k) {
@@ -1037,6 +1037,11 @@ function cleanVrijAt(raw) {
   });
   return out;
 }
+/* Geldig tijdstip als ISO-tekst, anders leeg. */
+function cleanStamp(raw) {
+  const t = Date.parse(String(raw || ""));
+  return Number.isFinite(t) ? new Date(t).toISOString() : "";
+}
 function zetVrijAan(key) { state.vrij[key] = true; state.vrijAt = state.vrijAt || {}; state.vrijAt[key] = new Date().toISOString(); }
 function zetVrijUit(key) { delete state.vrij[key]; state.vrijAt = state.vrijAt || {}; state.vrijAt[key] = new Date().toISOString(); }
 /* Adres per klant (alleen op de telefoon, voor de agenda-afspraak). Sleutel is de
@@ -1082,6 +1087,10 @@ function loadState() {
       state.rate = Number.isFinite(p.rate) && p.rate >= 0 && p.rate <= 100000 ? p.rate : 13;
       state.rateHistory = cleanRateHistory(p.rateHistory);
       state.adressen = cleanAdressen(p.adressen);
+      state.rateAt = cleanStamp(p.rateAt);
+      state.depositsAt = cleanStamp(p.depositsAt);
+      state.correctionsAt = cleanStamp(p.correctionsAt);
+      state.adressenAt = cleanStamp(p.adressenAt);
       state.loon = cleanLoon(p.loon);
       state.lastExport = p.lastExport || null;
       state.pairAt = typeof p.pairAt === "string" ? p.pairAt : "";
@@ -1133,7 +1142,8 @@ function maakAutoBackup() {
     const b = leesBackups(), nu = Date.now(), vorige = Date.parse(b.last || "") || 0;
     if (b.items.length && nu - vorige < BACKUP_WEEK_MS) return;
     const data = JSON.stringify({ records: state.records, deleted: state.deleted, vrij: state.vrij, vrijAt: state.vrijAt, rate: state.rate,
-      rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen, loon: state.loon });
+      rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen,
+      rateAt: state.rateAt, depositsAt: state.depositsAt, correctionsAt: state.correctionsAt, adressenAt: state.adressenAt, loon: state.loon });
     if (!data || data.length > 1000000) return;          // niet meer dan de opslag aankan (tekens kosten 2 bytes)
     b.items.push({ at: new Date(nu).toISOString(), data: data });
     while (b.items.length > BACKUP_MAX) b.items.shift();
@@ -1222,7 +1232,8 @@ function toonBackupInfo() {
 }
 function backupData() {
   return { records: state.records, deleted: state.deleted, vrij: state.vrij, vrijAt: state.vrijAt, rate: state.rate,
-    rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen, loon: state.loon };
+    rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen, loon: state.loon,
+    rateAt: state.rateAt, depositsAt: state.depositsAt, correctionsAt: state.correctionsAt, adressenAt: state.adressenAt };
 }
 function pasBackupToe(d) {
   state.records = cleanRecords(d.records); state.deleted = cleanDeleted(d.deleted); state.vrij = cleanVrij(d.vrij);
@@ -1231,6 +1242,8 @@ function pasBackupToe(d) {
   if (Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000) state.rate = d.rate;
   state.rateHistory = cleanRateHistory(d.rateHistory);
   if (d.adressen) state.adressen = cleanAdressen(d.adressen);   // oude back-ups hebben nog geen adressen
+  state.rateAt = cleanStamp(d.rateAt); state.depositsAt = cleanStamp(d.depositsAt);
+  state.correctionsAt = cleanStamp(d.correctionsAt); state.adressenAt = cleanStamp(d.adressenAt);
   if (d.loon) state.loon = cleanLoon(d.loon);
 }
 /* Nieuwste automatische back-up als bestand op de telefoon zetten. iOS laat een
@@ -1337,6 +1350,8 @@ function schoonCloudData(d) {
     rate: Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000 ? d.rate : 13,
     rateHistory: cleanRateHistory(d.rateHistory), deposits: cleanDeposits(d.deposits),
     corrections: cleanCorrections(d.corrections), adressen: cleanAdressen(d.adressen),
+    rateAt: cleanStamp(d.rateAt), depositsAt: cleanStamp(d.depositsAt),
+    correctionsAt: cleanStamp(d.correctionsAt), adressenAt: cleanStamp(d.adressenAt),
     loon: d.loon && typeof d.loon === "object" && !Array.isArray(d.loon) ? cleanLoon(d.loon) : null
   };
 }
@@ -1536,6 +1551,8 @@ function mergeCloud(remote) {
     state.rate = d.rate; state.rateHistory = d.rateHistory; state.vrij = d.vrij;
     if (d.vrijAt) state.vrijAt = cleanVrijAt(d.vrijAt);
     state.deposits = d.deposits; state.corrections = d.corrections; state.adressen = d.adressen;
+    state.rateAt = cleanStamp(d.rateAt); state.depositsAt = cleanStamp(d.depositsAt);
+    state.correctionsAt = cleanStamp(d.correctionsAt); state.adressenAt = cleanStamp(d.adressenAt);
   }
   // Loon teller: de nieuwste wijziging wint, ook als die op de pc of een ander toestel gebeurde.
   if (d.loon && typeof d.loon === "object" && !Array.isArray(d.loon)) {
@@ -2825,6 +2842,7 @@ function toonKlanten(box) {
       if (nieuw === null) return;
       const a = nieuw.replace(/\s+/g, " ").trim().slice(0, 200), sl = adresSleutel(r.naam);
       if (a) state.adressen[sl] = a; else delete state.adressen[sl];
+      state.adressenAt = new Date().toISOString();
       saveState(); searchClient();
       toast(a ? "Adres bewaard voor " + r.naam + "." : "Adres gewist voor " + r.naam + ".");
     });
@@ -3544,6 +3562,7 @@ $("rate").addEventListener("change", () => {
     h.sort((a, b) => a.from.localeCompare(b.from));
     state.rateHistory = h;
     state.rate = v;
+    state.rateAt = new Date().toISOString();
     saveState();
   }
   render();
@@ -3554,7 +3573,10 @@ function buildExport() {
   flush();
   const recs = {};
   Object.keys(state.records).sort().forEach(k => { recs[k] = state.records[k]; });
-  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: state.deleted, vrij: state.vrij, vrijAt: state.vrijAt, loon: state.loon }, null, 2);
+  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: state.deleted, vrij: state.vrij, vrijAt: state.vrijAt, loon: state.loon,
+    rate: state.rate, rateAt: state.rateAt, rateHistory: state.rateHistory,
+    deposits: state.deposits, depositsAt: state.depositsAt, corrections: state.corrections, correctionsAt: state.correctionsAt,
+    adressen: state.adressen, adressenAt: state.adressenAt }, null, 2);
 }
 function markExported() { state.lastExport = new Date().toISOString(); saveState(); $("lastExport").textContent = "Laatst gedeeld: " + new Date(state.lastExport).toLocaleString("nl-BE"); }
 
@@ -3728,7 +3750,10 @@ function buildDelta(volledig) {
   }
   return {
     json: JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: del,
-      vrij: state.vrij, vrijAt: state.vrijAt, loon: state.loon, cloud: cloudActief() && cloud.code === state.pair ? cloud.url : "", by: toestelNaam() }),
+      vrij: state.vrij, vrijAt: state.vrijAt, loon: state.loon, cloud: cloudActief() && cloud.code === state.pair ? cloud.url : "", by: toestelNaam(),
+      rate: state.rate, rateAt: state.rateAt, rateHistory: state.rateHistory,
+      deposits: state.deposits, depositsAt: state.depositsAt, corrections: state.corrections, correctionsAt: state.correctionsAt,
+      adressen: state.adressen, adressenAt: state.adressenAt }),
     nieuw: nieuw
   };
 }
@@ -3776,7 +3801,7 @@ function mergePc(d, force, busyKey) {
   const ts = v => { const t = Date.parse(v); return Number.isFinite(t) ? t : -Infinity; };
   let n = 0, skipDel = 0, blocked = 0;
   const conflicts = [];
-  const voor = JSON.stringify([state.records, state.deleted, state.deposits, state.corrections, state.loon]);
+  const voor = JSON.stringify([state.records, state.deleted, state.deposits, state.corrections, state.loon, state.rate, state.rateHistory, state.vrij, state.adressen, state.rateAt, state.depositsAt, state.correctionsAt, state.adressenAt]);
   const written = typeof d.written === "string" ? d.written : "";
   const pcRecords = cleanRecords(d.records), pcDeleted = cleanDeleted(d.deleted);
   for (const k in pcRecords) {
@@ -3818,15 +3843,7 @@ function mergePc(d, force, busyKey) {
     if (hadRecord) { n++; conflicts.push({ date: k, winner: "pc", reason: "gewist op pc" }); }   // geen "1 dag" bij dubbele tombstones
   }
   // Tarief blijft van de telefoon; een pc-snapshot wijzigt het nooit stiekem.
-  let cash = false;                                               // storting/afstemmingen: de pc is de baas
-  if (d.deposits && typeof d.deposits === "object") {
-    const nd = cleanDeposits(d.deposits);
-    if (JSON.stringify(nd) !== JSON.stringify(state.deposits)) { state.deposits = nd; cash = true; }
-  }
-  if (d.corrections && typeof d.corrections === "object") {
-    const nc = cleanCorrections(d.corrections);
-    if (JSON.stringify(nc) !== JSON.stringify(state.corrections)) { state.corrections = nc; cash = true; }
-  }
+  let cash = false;                                               // storting/afstemmingen: nieuwste tijdstip wint (zie hieronder)
   // Loon teller: de nieuwste wijziging wint (tijdstip in loon.at, anders het tijdstip van de snapshot).
   let loonNieuw = false;
   if (d.loon && typeof d.loon === "object" && !Array.isArray(d.loon)) {
@@ -3836,8 +3853,58 @@ function mergePc(d, force, busyKey) {
       if (remT > lokaalT) { state.loon = rem; loonNieuw = true; }
     }
   }
-  if (JSON.stringify([state.records, state.deleted, state.deposits, state.corrections, state.loon]) !== voor) mergeEpoch++;
-  return { n, skipDel, cash, blocked, conflicts, loon: loonNieuw };
+  // Vrije dagen van de pc: per dag wint het nieuwste tijdstip (vrijMeta).
+  let instNieuw = false;
+  if (d.vrij && typeof d.vrij === "object" && d.vrijMeta && typeof d.vrijMeta === "object") {
+    Object.keys(d.vrijMeta).forEach(k => {
+      if (!validDayKey(k)) return;
+      const stamp = cleanStamp(d.vrijMeta[k]);
+      if (!stamp) return;
+      state.vrijAt = state.vrijAt || {};
+      if (ts(stamp) <= ts(state.vrijAt[k])) return;
+      state.vrijAt[k] = stamp;
+      if (d.vrij[k]) state.vrij[k] = true; else delete state.vrij[k];
+      instNieuw = true;
+    });
+  }
+  // Tarief van de pc: de nieuwste wijziging wint (rateAt).
+  const pcRate = schoonBedrag(d.rate);
+  if (Number.isFinite(pcRate) && pcRate >= 0 && pcRate <= 100000) {
+    const pcAt = cleanStamp(d.rateAt), lAt = cleanStamp(state.rateAt);
+    const nieuwer = pcAt ? (!lAt || ts(pcAt) > ts(lAt)) : !lAt;
+    if (nieuwer) {
+      let h = cleanRateHistory(state.rateHistory);
+      const pcHist = cleanRateHistory(d.rateHistory);
+      if (!h.length && pcHist.length) { h = pcHist.slice(); instNieuw = true; }
+      if (Math.abs(pcRate - state.rate) > 1e-9) {
+        if (!h.length) {
+          const keys = Object.keys(state.records).filter(validDayKey).sort();
+          h = [{ from: keys[0] || iso(new Date()), rate: state.rate }];
+        }
+        const today = iso(new Date());
+        h = h.filter(x => x.from !== today);
+        h.push({ from: today, rate: pcRate });
+        h.sort((a, b) => a.from.localeCompare(b.from));
+        state.rate = pcRate;
+        instNieuw = true;
+      }
+      state.rateHistory = h;
+      if (pcAt && pcAt !== state.rateAt) { state.rateAt = pcAt; instNieuw = true; }
+    }
+  }
+  // Stortingen, afstemmingen en adressen: de pc bewaart ze en geeft ze terug.
+  [["deposits", cleanDeposits], ["corrections", cleanCorrections], ["adressen", cleanAdressen]].forEach(([veld, clean]) => {
+    if (!d[veld] || typeof d[veld] !== "object") return;
+    const rem = clean(d[veld]);
+    const stamp = cleanStamp(d[veld + "At"]);
+    const lAt = cleanStamp(state[veld + "At"]);
+    const lokaal = state[veld] || {};
+    const nieuwer = stamp ? (!lAt || ts(stamp) > ts(lAt)) : (!lAt && !Object.keys(lokaal).length && Object.keys(rem).length > 0);
+    if (nieuwer && JSON.stringify(rem) !== JSON.stringify(lokaal)) { state[veld] = rem; instNieuw = true; }
+    if (stamp && (!lAt || ts(stamp) > ts(lAt))) { state[veld + "At"] = stamp; instNieuw = true; }
+  });
+  if (JSON.stringify([state.records, state.deleted, state.deposits, state.corrections, state.loon, state.rate, state.rateHistory, state.vrij, state.adressen, state.rateAt, state.depositsAt, state.correctionsAt, state.adressenAt]) !== voor) mergeEpoch++;
+  return { n, skipDel, cash, blocked, conflicts, loon: loonNieuw, inst: instNieuw };
 }
 /*MERGE-END*/
 let pulling = false, pullNote = "", skipDelCount = 0;
@@ -3923,7 +3990,7 @@ function verwerkPcSnapshot(best, force, beschermKey, editorOpen, bron) {
   skipDelCount = m.skipDel; state.lastPc = best.written; state.lastSyncError = "";
   bewaarConflicten(m.conflicts, best.written);
   saveState();
-  if (m.n || m.cash || m.loon) { if (editorOpen && !force) refreshHeaders(); else render(); }
+  if (m.n || m.cash || m.loon || m.inst) { if (editorOpen && !force) refreshHeaders(); else render(); }
   if (m.n) toast(m.n + " dag(en) van de " + (bron || "pc"));
   pullNote = (bron === "cloud" ? "pc (cloud) " : "pc ") + tijd + ": " + m.n + " bijgewerkt"
     + (m.skipDel ? ", " + m.skipDel + " eerder gewist" : "")
@@ -4197,7 +4264,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v109";
+const APP_VER = "v110";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
