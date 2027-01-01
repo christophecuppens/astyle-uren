@@ -7,7 +7,7 @@ const NTFY = "https://ntfy.envs.net/";
 const UURLOON_FALLBACK = 13;
 const REFRESH_MINUTEN = 5;                   // vraag elke 5 minuten; iOS beslist uiteindelijk
 const SYNC_MINUTEN = REFRESH_MINUTEN;        // één gedeelde ophaalronde per 5 minuten
-const VERSIE = "25";                         // staat in de voetregel van de widget
+const VERSIE = "26";                         // staat in de voetregel van de widget
 // Een tik op de widget opent de app op de week van vandaag.
 const APP_URL = "https://christophecuppens.github.io/astyle-uren/?fromWidget=1";
 
@@ -82,7 +82,8 @@ function bijgewerktTekst(ms, nu) {
   const tijd = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const zelfdeDag = d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
   if (zelfdeDag) return `bijgewerkt ${tijd}`;
-  return `bijgewerkt ${pad(d.getDate())}-${pad(d.getMonth() + 1)} ${tijd}`;
+  if (d.getFullYear() === n.getFullYear()) return `bijgewerkt ${pad(d.getDate())}-${pad(d.getMonth() + 1)} ${tijd}`;
+  return `bijgewerkt ${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${tijd}`;
 }
 // ntfy bewaart berichten ongeveer 12 uur. Is het getoonde bericht ouder, dan
 // staat er "oud" bij zodat oude cijfers niet als actueel doorgaan.
@@ -161,7 +162,8 @@ function berichtenUitCache(c, datum) {
   }
   if (typeof c.pcYearMin === "number") {
     uit.push({ d: { source: "pc", year: c.pcYear || Number(String(c.date || "").slice(0, 4)),
-      yearMin: c.pcYearMin, yearPay: c.pcYearPay, at: at }, tijd: at });
+      yearMin: c.pcYearMin, yearPay: c.pcYearPay,
+      at: Number(c.pcYearAt) || at }, tijd: at });
   }
   return uit;
 }
@@ -474,11 +476,14 @@ const pcBerichten = berichten
   .sort(function (a, b) { return b.tijd - a.tijd; });
 // Als het pc-bericht verlopen is (ntfy bewaart ~12 u), gebruik het laatst
 // goede getal uit de cache in plaats van het onvolledige telefooncijfer.
-const pcYearMin = pcBerichten.length ? pcBerichten[0].d.yearMin :
-  (oud && oud.date === vandaag && typeof oud.pcYearMin === "number" ? oud.pcYearMin : null);
-const pcYearPay = pcBerichten.length && typeof pcBerichten[0].d.yearPay === "number" &&
-    isFinite(pcBerichten[0].d.yearPay) ? pcBerichten[0].d.yearPay :
-  (oud && oud.date === vandaag && typeof oud.pcYearPay === "number" ? oud.pcYearPay : null);
+const pcBron = pcBerichten.length ? pcBerichten[0] : null;
+const pcUitCache = !pcBron && !!(oud && oud.date === vandaag && typeof oud.pcYearMin === "number");
+const pcYearMin = pcBron ? pcBron.d.yearMin : (pcUitCache ? oud.pcYearMin : null);
+const pcYearPay = pcBron && typeof pcBron.d.yearPay === "number" && isFinite(pcBron.d.yearPay) ?
+    pcBron.d.yearPay : (pcUitCache && typeof oud.pcYearPay === "number" ? oud.pcYearPay : null);
+// Wanneer kwam het pc-jaartotaal binnen? Dat kan ouder zijn dan het telefoonbericht.
+const pcYearAt = pcBron ? (Number(pcBron.d.at) || pcBron.tijd) :
+  (pcUitCache ? (Number(oud.pcYearAt) || 0) : 0);
 
 info.cached = !!cacheBron && data === cacheBron.d;
 info.bijgewerkt = Number(data && data.at) || (cacheBron ? cacheBron.tijd : 0) || 0;
@@ -493,6 +498,7 @@ if (data) {
     ((typeof data.yearMin === "number" && isFinite(data.yearMin)) ? data.yearMin : null);
   info.yearPay = pcYearPay !== null ? pcYearPay :
     ((typeof data.yearPay === "number" && isFinite(data.yearPay)) ? data.yearPay : null);
+  info.yearBijgewerkt = (info.yearMin !== null && pcYearAt) ? pcYearAt : info.bijgewerkt;
   if (!info.records) info.oud = true;
   schrijfCache({
     date: vandaag,
@@ -504,6 +510,7 @@ if (data) {
       (oud && typeof oud.pcYearMin === "number" ? oud.pcYearMin : null),
     pcYearPay: pcBerichten.length ? pcYearPay :
       (oud && typeof oud.pcYearPay === "number" ? oud.pcYearPay : null),
+    pcYearAt: pcYearAt,
     pcYear: nu.getFullYear(),
     at: Number(data.at) || 0, clear: data.clear === true,
     slot: slot, gisterRecords: gisterRecords
@@ -524,10 +531,12 @@ if (data) {
       Number(gisterNacht.d.rate) : UURLOON_FALLBACK;
     info.geenStart = true;
     info.yearMin = pcYearMin;
+    info.yearBijgewerkt = (pcYearMin !== null && pcYearAt) ? pcYearAt : info.bijgewerkt;
     schrijfCache({
       date: vandaag, start: "", end: "", rate: info.tarief,
       records: info.records, yearMin: info.yearMin,
       pcYearMin: pcBerichten.length ? pcYearMin : null,
+      pcYearAt: pcYearAt,
       pcYear: nu.getFullYear(),
       at: Number(gisterNacht.d.at) || 0, clear: false,
       slot: slot, gisterRecords: gisterRecords
@@ -690,7 +699,7 @@ async function bouwWidget() {
 
   widget.addSpacer(20);
 
-  function addRegel(titel, euro, minuten, override) {
+  function addRegel(titel, euro, minuten, override, subOverride) {
     const regel = widget.addStack();
     regel.layoutHorizontally();
     regel.centerAlignContent();
@@ -705,7 +714,8 @@ async function bouwWidget() {
     waarde.font = Font.boldSystemFont(21);
     waarde.textColor = NAVY;
 
-    const sub = widget.addText(override === undefined ? `${duurTekst(minuten)} uur` : "app bijwerken");
+    const sub = widget.addText(subOverride !== undefined ? subOverride :
+      (override === undefined ? `${duurTekst(minuten)} uur` : "app bijwerken"));
     sub.font = Font.systemFont(12);
     sub.textColor = ZACHT;
   }
@@ -714,11 +724,13 @@ async function bouwWidget() {
   widget.addSpacer(10);
   addRegel("Deze maand", info.euroMaand, info.maandMin);
   widget.addSpacer(10);
-  addRegel("Dit jaar",
+  addRegel(`Dit jaar ${nu.getFullYear()}`,
     info.yearPay !== null ? info.yearPay :
       (info.yearMin === null ? 0 : (info.yearMin / 60) * info.tarief),
     info.yearMin === null ? 0 : info.yearMin,
-    info.yearMin === null ? "—" : undefined);
+    info.yearMin === null ? "—" : undefined,
+    info.yearMin === null ? undefined :
+      `${duurTekst(info.yearMin)} uur · ${bijgewerktTekst(info.yearBijgewerkt, nu)}`);
 
   widget.addSpacer();
 

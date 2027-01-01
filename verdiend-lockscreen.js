@@ -9,7 +9,7 @@ const REFRESH_MINUTEN = 5;                    // vraag elke 5 minuten; iOS besli
 const SYNC_MINUTEN = REFRESH_MINUTEN;         // één gedeelde ophaalronde per 5 minuten
 // Een tik op de widget opent de app op de week van vandaag.
 const APP_URL = "https://christophecuppens.github.io/astyle-uren/?fromWidget=1";
-const VERSIE = "L19";
+const VERSIE = "L20";
 
 const fm = FileManager.local();
 const cachePath = fm.joinPath(fm.documentsDirectory(), "werkuren-widget-cache.json");   // gedeeld met de grote widget
@@ -40,7 +40,8 @@ function bijgewerktTekst(ms, nu) {
   const tijd = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const zelfdeDag = d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
   if (zelfdeDag) return `bijgewerkt ${tijd}`;
-  return `bijgewerkt ${pad(d.getDate())}-${pad(d.getMonth() + 1)} ${tijd}`;
+  if (d.getFullYear() === n.getFullYear()) return `bijgewerkt ${pad(d.getDate())}-${pad(d.getMonth() + 1)} ${tijd}`;
+  return `bijgewerkt ${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${tijd}`;
 }
 function isVerouderd(ms, nu) {
   return !!ms && (nu || new Date()).getTime() - ms > 12 * 60 * 60 * 1000;
@@ -160,7 +161,8 @@ function berichtenUitCache(c, datum) {
   }
   if (typeof c.pcYearMin === "number") {
     uit.push({ d: { source: "pc", year: c.pcYear || Number(String(c.date || "").slice(0, 4)),
-      yearMin: c.pcYearMin, at: at }, tijd: at });
+      yearMin: c.pcYearMin, yearPay: c.pcYearPay,
+      at: Number(c.pcYearAt) || at }, tijd: at });
   }
   return uit;
 }
@@ -455,8 +457,11 @@ const pcBerichten = berichten
       typeof b.d.yearMin === "number" && isFinite(b.d.yearMin);
   })
   .sort(function (a, b) { return b.tijd - a.tijd; });
-const pcYearMin = pcBerichten.length ? pcBerichten[0].d.yearMin :
-  (oud && oud.date === vandaag && typeof oud.pcYearMin === "number" ? oud.pcYearMin : null);
+const pcBron = pcBerichten.length ? pcBerichten[0] : null;
+const pcUitCache = !pcBron && !!(oud && oud.date === vandaag && typeof oud.pcYearMin === "number");
+const pcYearMin = pcBron ? pcBron.d.yearMin : (pcUitCache ? oud.pcYearMin : null);
+const pcYearAt = pcBron ? (Number(pcBron.d.at) || pcBron.tijd) :
+  (pcUitCache ? (Number(oud.pcYearAt) || 0) : 0);
 
 info.cached = !!cacheBron && data === cacheBron.d;
 
@@ -485,6 +490,10 @@ if (data) {
     rate: info.tarief, records: info.records, yearMin: info.yearMin,
     pcYearMin: pcBerichten.length ? pcYearMin :
       (oud && typeof oud.pcYearMin === "number" ? oud.pcYearMin : null),
+    pcYearPay: pcBerichten.length && typeof pcBerichten[0].d.yearPay === "number" ?
+      pcBerichten[0].d.yearPay :
+      (oud && typeof oud.pcYearPay === "number" ? oud.pcYearPay : null),
+    pcYearAt: pcYearAt,
     pcYear: nu.getFullYear(),
     at: Number(data.at) || 0,
     clear: data.clear === true,
