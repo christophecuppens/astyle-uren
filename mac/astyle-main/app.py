@@ -2774,14 +2774,6 @@ class WorkHoursApp:
         except Exception:
             pass
 
-    def _veld_actief(self):
-        """Staat de cursor in een invoerveld? Dan nu niet herstarten."""
-        try:
-            w = self.root.focus_get()
-            return w is not None and w.winfo_class() in ("Entry", "TEntry", "Text", "TCombobox", "Spinbox", "TSpinbox")
-        except Exception:
-            return False
-
     def _auto_check_update(self):
         """Elk uur stil kijken of er een nieuwere versie klaarstaat en die meteen installeren."""
         if not getattr(sys, "frozen", False):
@@ -2817,11 +2809,9 @@ class WorkHoursApp:
                     self.status.configure(text=f"Nieuwe versie {nieuw} beschikbaar (nu {APP_VERSION}).")
                     bevroren = bool(getattr(sys, "frozen", False))
                     if not bevroren and auto:
-                        # Automatisch bijwerken. Typ je nog in een veld, wacht dan even.
-                        if self._veld_actief():
-                            self.root.after(60000, lambda: self._check_update(auto=True))
-                        else:
-                            self._werk_bij(nieuw, auto=True)
+                        # Automatisch bijwerken en herstarten. De app bewaart eerst
+                        # wat je aan het invullen was, dus dit mag altijd.
+                        self._werk_bij(nieuw, auto=True)
                     elif not bevroren and messagebox.askyesno("Nieuwe versie",
                             tekst + "\n\nNu bijwerken en herstarten?"):
                         self._werk_bij(nieuw)
@@ -2843,6 +2833,11 @@ class WorkHoursApp:
         raw = "https://raw.githubusercontent.com/christophecuppens/astyle-uren/main/"
         bestanden = ["app.py", "versie.json"]
         try:
+            # Eerst bewaren wat er in de editor staat, zodat er niets verloren gaat.
+            try:
+                self._autosave_day(refresh=False)
+            except Exception:
+                pass
             for naam in bestanden:
                 req = urllib.request.Request(raw + naam + "?t=" + str(int(time.time())),
                                             headers={"User-Agent": "Astyle-uren/" + str(APP_VERSION)})
