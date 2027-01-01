@@ -38,7 +38,7 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; font-size: 16px; -webkit-font-smoothing: antialiased; }
-  header { display: flex; align-items: center; gap: 12px; background: var(--navy); color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px; }
+  header { display: flex; flex-wrap: wrap; row-gap: 8px; align-items: center; gap: 12px; background: var(--navy); color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px; }
   .logo { width: 38px; height: 38px; border-radius: 9px; flex: none; }
   header .badge-btn { margin-left: auto; min-height: 34px; padding: 6px 10px; font-size: 13px; background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.4); }
   header .badge-status { margin-left: auto; font-size: 12px; color: var(--navy-2); }
@@ -74,9 +74,13 @@
   .day { position: relative; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 10px; background: var(--card); box-shadow: var(--shadow-sm); }
   .day { transition: border-color .2s ease, box-shadow .2s ease; }
   .day.open { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
-  /* Vrije dag: zachte gele kaart, ook zonder de pil. */
-  .day.vrij:not(.open) { background: #fffbeb; border-color: #fde68a; }
-  html[data-thema="donker"] .day.vrij:not(.open) {  background: #262214; border-color: #5c4a16;  }
+  /* Kleur per soort dag: weekend zacht, vandaag met een duidelijke rand, vrij lichtgrijs. */
+  .day.weekend:not(.open):not(.vrij) { background: #f4f7fb; }
+  html[data-thema="donker"] .day.weekend:not(.open):not(.vrij) { background: #131d29; }
+  .day.today:not(.open) { border-color: var(--navy); box-shadow: 0 0 0 2px var(--navy), var(--shadow-sm); }
+  html[data-thema="donker"] .day.today:not(.open) { border-color: #7aa7e0; box-shadow: 0 0 0 2px #7aa7e0, var(--shadow-sm); }
+  .day.vrij:not(.open) { background: #eef1f5; border-color: #d3dae3; }
+  html[data-thema="donker"] .day.vrij:not(.open) {  background: #1c2734; border-color: #33465c;  }
   .day.schrik { animation: kaartSchrik .45s ease-in-out; }
   @keyframes kaartSchrik {
     0%, 100% { transform: none; }
@@ -122,6 +126,12 @@
     0% { border-color: var(--green); box-shadow: 0 0 0 2px var(--green), 0 0 0 7px rgba(95,208,154,.28); }
     100% { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger), 0 0 0 7px rgba(95,208,154,0); }
   }
+  /* Korte groene flits over het kopje van de dag als alles bewaard is. */
+  .day-head.kopflits { animation: kopFlits .7s ease-out; }
+  @keyframes kopFlits {
+    0% { background-color: rgba(23,107,69,.20); }
+    100% { background-color: rgba(23,107,69,0); }
+  }
   .day-head { display: block; padding: 14px 16px; width: 100%; text-align: left;
     border: 0; border-radius: 0; background: none; min-height: 0; }
   /* Vaste indeling per dag: naam links, uren in de tweede kolom, bedrag rechts. */
@@ -132,7 +142,11 @@
   .pill { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
     letter-spacing: .2px; vertical-align: 2px; white-space: nowrap; }
   .pill.vandaag { background: var(--green); color: var(--card); }
-  .pill.vrij { background: #fbbf24; color: #3b2a00; }
+  .pill.vrij { background: #cbd5e1; color: #1e293b; }
+  html[data-thema="donker"] .pill.vrij { background: #3a4d63; color: #e2e8f0; }
+  /* Meer dan 8 uur: het urengetal krijgt een oranje badge. */
+  .day.overdag .hours { background: #fef3c7; color: #92400e; padding: 1px 8px; border-radius: 999px; margin: -1px -8px -1px 0; }
+  html[data-thema="donker"] .day.overdag .hours { background: #4d3c12; color: #fde68a; }
   .pill.over { background: #fef3c7; color: #92400e; }
   html[data-thema="donker"] .pill.over {  background: #4d3c12; color: #fde68a;  }
   .day-head .num { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
@@ -182,6 +196,12 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   .row2 { display: flex; gap: 10px; align-items: flex-end; }
   .row2 > div { flex: 1; }
   .row2 .tdash { flex: none; height: 44px; display: flex; align-items: center; font-size: 20px; line-height: 1; color: var(--muted); }
+  /* Het streepje tussen de uren is een knop: het cijfertoetsenbord van de iPhone heeft geen streepje. */
+  .row2 button.tdash { width: 38px; min-height: 44px; padding: 0; border-radius: 10px; background: var(--bg); border: 1px solid var(--line);
+    color: var(--navy); font-weight: 700; cursor: pointer; }
+  .row2 button.tdash:active { background: var(--navy); border-color: var(--navy); color: #fff; }
+  html[data-thema="donker"] .row2 button.tdash { color: #a9c8f0; }
+  html[data-thema="donker"] .row2 button.tdash:active { background: #7aa7e0; border-color: #7aa7e0; color: #0e1620; }
   .duur { font-size: 14px; font-weight: 600; color: var(--muted); margin-top: 8px; }
   .duur b { color: var(--text); font-variant-numeric: tabular-nums; }
   .duur:empty { display: none; }
@@ -215,7 +235,7 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   @media (prefers-reduced-motion: reduce) {
     button, .day, .toast, .day-head .balk i { transition: none; }
     button:active { transform: none; }
-    .edwrap, .edwrap.dicht, #f-saved.pop, #f-saved.wacht, .day.today.gloed, .day.open.flash,
+    .edwrap, .edwrap.dicht, #f-saved.pop, #f-saved.wacht, .day.today.gloed, .day-head.kopflits, .day.open.flash,
     .day.open.flash.schrik, .day.schrik, .day.ein, .leeg.ein, .vink, #days.weg-links, #days.weg-rechts { animation: none; }
     .thema-wissel *, .thema-wissel *::before, .thema-wissel *::after { transition: none; }
   }
@@ -242,8 +262,8 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   .rate-row input { width: 84px; font-size: 16px; text-align: right; padding: 6px 10px; }
   /* Loon teller: uren aftellen tot het doelbedrag, daarna de extra uren. Compact vak en knoppen. */
   .card.loon { padding: 12px 14px; margin-bottom: 10px; }
-  .loon .loonhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .loon h2 { margin: 0; }
+  .loon .loonmini { float: right; font-size: 13px; font-weight: 600; color: var(--muted); padding-top: 1px; }
   .loon .groot { font-size: clamp(21px, 6vw, 28px); font-weight: 700; line-height: 1.15; letter-spacing: -.5px;
     font-variant-numeric: tabular-nums; margin-top: 6px; }
   .loon .groot.klaar { color: var(--green); }
@@ -333,6 +353,26 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   .leeg .lt b { display: block; color: var(--text); font-size: 15px; }
   .leeg button { flex: 1 0 100%; min-height: 40px; padding: 8px 12px; font-size: 14px; white-space: nowrap; }
   .leeg.ein { animation: dagIn .42s cubic-bezier(.2,.7,.2,1) both; }
+  /* Weekstrook: zeven vakjes met de uren per dag. Tik op een vakje om die dag te openen. */
+  .wstrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin: 0 0 12px; }
+  .wstrip button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px 6px; min-height: 0;
+    border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--muted); font-weight: 600; line-height: 1.2; }
+  .wstrip .wkd { font-size: 11px; letter-spacing: .2px; }
+  .wstrip .wkh { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text); }
+  .wstrip button.vol { background: #e6f4ec; border-color: #9fd4b8; color: #14532d; }
+  .wstrip button.vol .wkh { color: #14532d; }
+  .wstrip button.vrij { background: #eef1f5; border-color: #d3dae3; }
+  .wstrip button.leeg { border-style: dashed; background: transparent; }
+  .wstrip button.leeg .wkh { color: var(--muted); font-weight: 400; }
+  .wstrip button.weekend:not(.vol):not(.vrij) { background: #f4f7fb; }
+  .wstrip button.today { border-color: var(--navy); box-shadow: 0 0 0 1.5px var(--navy); color: var(--navy); }
+  .wstrip button.open { border-color: var(--danger); box-shadow: 0 0 0 1.5px var(--danger); color: var(--danger); }
+  html[data-thema="donker"] .wstrip button.vol { background: #143024; border-color: #2c6b4c; color: #8fe3b8; }
+  html[data-thema="donker"] .wstrip button.vol .wkh { color: #8fe3b8; }
+  html[data-thema="donker"] .wstrip button.vrij { background: #1c2734; border-color: #33465c; }
+  html[data-thema="donker"] .wstrip button.weekend:not(.vol):not(.vrij) { background: #131d29; }
+  html[data-thema="donker"] .wstrip button.today { border-color: #7aa7e0; box-shadow: 0 0 0 1.5px #7aa7e0; color: #a9c8f0; }
+  html[data-thema="donker"] .wstrip button.open { border-color: #ff7a7a; box-shadow: 0 0 0 1.5px #ff7a7a; color: #ff9c9c; }
   /* 10 px lucht boven de weekbalk; de strook dekt de inhoud af die erachter scrolt. */
   .weekbar::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; background: var(--bg); }
   .weekbar .label { color: #fff; white-space: nowrap; font-size: clamp(11px, 3.2vw, 14px); min-width: 0; font-variant-numeric: tabular-nums;
@@ -466,6 +506,7 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
       <button id="next" aria-label="Volgende week">&#9654;</button>
     </div>
   </div>
+  <div class="wstrip" id="weekStrip" aria-label="Dagen van deze week"></div>
   <div class="card weeksum" id="weekSum">
     <div class="wsum">
       <div class="wcell">
@@ -483,8 +524,8 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
     <div class="wbalk" id="totBalk" aria-hidden="true"><i></i></div>
   </div>
 
-  <div class="card loon" id="loonCard">
-    <div class="loonhead"><h2>Loon teller</h2></div>
+  <details class="card acc loon" id="loonCard">
+    <summary>Loon teller<span class="loonmini" id="loonMini"></span></summary>
     <div id="loonActief" hidden>
       <div class="sub" id="loonSinds"></div>
       <div class="groot" id="loonGroot"></div>
@@ -515,7 +556,7 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
       <button type="button" class="link" id="loonAnnuleer">Annuleren</button>
       <button type="button" class="link" id="loonStop" hidden>Teller uitzetten</button>
     </div>
-  </div>
+  </details>
 
   <div class="card">
     <div class="row3">
@@ -700,6 +741,7 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
 const $ = id => document.getElementById(id);
 const STORE_KEY = "werkuren-test.v1";   // eigen opslag: raakt de gewone Werkuren-app niet aan
 const DAY_NAMES = ["Maandag","Dinsdag","Woensdag","Donderdag","Vrijdag","Zaterdag","Zondag"];   // 7 gelijkwaardige dagen
+const DAY_KORT = ["ma","di","wo","do","vr","za","zo"];
 // Een losse Safari-pagina heeft een eigen opslag. Die mag niet naar het widget-
 // topic of naar de pc sturen, anders overschrijft hij de actuele app-gegevens.
 // display-mode kan veranderen (bijv. bij "Voeg toe aan startscherm"), dus geen
@@ -1802,6 +1844,8 @@ function loonFormVul() {
 function renderLoon() {
   if (!$("loonCard")) return;
   const s = loonStand(), actief = !!s.sinds;
+  const mini = $("loonMini");
+  if (mini) mini.textContent = !actief ? "Nog niet ingesteld" : (loonForm ? "" : (s.tekort > 0.004 ? (s.tarief > 0 ? nl(s.tekort / s.tarief) + " u te gaan" : eur(s.tekort) + " te gaan") : "Doel bereikt"));
   $("loonActief").hidden = !actief || loonForm;
   $("loonLeeg").hidden = actief || loonForm;
   $("loonForm").hidden = !loonForm;
@@ -1903,6 +1947,30 @@ function renderJaar() {
   html += '<div class="ymsum"><span class="yml">Totaal ' + jr + '</span><span class="ymh">' + nl(th) + ' u</span><span class="ymp">' + eur(tp) + '</span>' +
     (exTot ? '<span class="ymx">' + exTot + '</span>' : "") + '</div>';
   lijst.innerHTML = html;
+}
+/* Weekstrook bovenaan: zeven vakjes met de uren per dag. Tik op een vakje om die dag te openen. */
+function renderWeekStrip() {
+  const el = $("weekStrip"); if (!el) return;
+  const vandaagK = iso(new Date());
+  let html = "";
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(weekStart, i), key = iso(d), h = dayHours(key), vrij = !!state.vrij[key];
+    const soort = h > 0 ? "vol" : (vrij ? "vrij" : "leeg");
+    const tekst = vrij ? "vrij" : (h > 0 ? nlKort(h) : "–");
+    const aria = DAY_NAMES[i] + " " + fmtShort(d) + (vrij ? ", vrij" : (h > 0 ? ", " + nl(h) + " uur" : ", nog leeg"));
+    html += '<button type="button" data-k="' + key + '" class="' + soort +
+      (i >= 5 ? " weekend" : "") + (key === vandaagK ? " today" : "") + (key === selected ? " open" : "") +
+      '" aria-label="' + esc(aria) + '" aria-pressed="' + (key === selected ? "true" : "false") + '">' +
+      '<span class="wkd">' + DAY_KORT[i] + '</span><span class="wkh">' + tekst + '</span></button>';
+  }
+  el.innerHTML = html;
+  el.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    if (selected === b.dataset.k) return;
+    flush();
+    selected = b.dataset.k;
+    scrollNaOpen = selected;
+    render();
+  }));
 }
 function updateTotals() {
   let h = 0, p = 0, over = 0, weekPay = 0, overPay = 0;
@@ -2008,6 +2076,7 @@ function updateTotals() {
   bijwerkenLeeg();
   renderLoon();
   renderControle();
+  renderWeekStrip();
 }
 let scrollNaOpen = null;
 /* Meet de echte veilige bovenrand. In een iOS-web-app loopt de pagina onder
@@ -2080,7 +2149,7 @@ function render() {
   for (let i = 0; i < 7; i++) {
     const d = addDays(weekStart, i), key = iso(d), rec = recOf(key), open = key === selected;
     const box = document.createElement("div");
-    box.className = "day" + (open ? " open" : "") + (key === todayKey ? " today" : "") + (state.vrij[key] ? " vrij" : "") + (key === todayKey && gloed ? " gloed" : "") + (dayHours(key) > STANDAARD_DAGUREN ? " overdag" : "");
+    box.className = "day" + (open ? " open" : "") + (key === todayKey ? " today" : "") + (state.vrij[key] ? " vrij" : "") + (i >= 5 ? " weekend" : "") + (key === todayKey && gloed ? " gloed" : "") + (dayHours(key) > STANDAARD_DAGUREN ? " overdag" : "");
     box.dataset.key = key;
     const head = document.createElement("button");
     head.className = "day-head"; head.innerHTML = headHTML(i, d, rec);
@@ -2140,8 +2209,8 @@ function buildEditor(key, rec) {
 
   ed.innerHTML =
     '<div class="row2">' +
-      '<div><label for="f-start">Beginuur</label><input id="f-start" inputmode="decimal" autocomplete="off"></div>' +
-      '<span class="tdash" aria-hidden="true">&ndash;</span>' +
+      '<div><label for="f-start">Beginuur</label><input id="f-start" inputmode="decimal" autocomplete="off" placeholder="8-16"></div>' +
+      '<button type="button" class="tdash" id="f-streep" aria-label="Streepje voor een bereik, zoals 8-16" title="Bereik: 8-16">&ndash;</button>' +
       '<div><label for="f-end">Einduur</label><input id="f-end" inputmode="decimal" autocomplete="off"></div>' +
     '</div>' +
     '<div class="duur" id="f-duur" aria-live="polite"></div>' +
@@ -2175,8 +2244,29 @@ function buildEditor(key, rec) {
     schedule();
   }));
   ["input", "focus"].forEach(ev => editorRefs.clients.addEventListener(ev, renderChips));
-  ["start", "end"].forEach(k => editorRefs[k].addEventListener("change", () => { editorRefs[k].value = normTime(editorRefs[k].value); toonUurWaarschuwing(); schedule(); }));
+  ["start", "end"].forEach(k => editorRefs[k].addEventListener("change", () => {
+    const kort = kortNaarTijden(editorRefs[k].value);
+    if (kort) { editorRefs.start.value = kort[0]; editorRefs.end.value = kort[1]; }
+    else editorRefs[k].value = normTime(editorRefs[k].value);
+    toonUurWaarschuwing(); schedule();
+  }));
   ["start", "end"].forEach(k => editorRefs[k].addEventListener("input", toonUurWaarschuwing));
+  // Tik op het streepje tussen de uren: dan typ je "8-16" met alleen cijfers.
+  const streep = q("#f-streep");
+  let streepLaatst = 0;
+  const zetStreep = () => {
+    const a = editorRefs.start, b = editorRefs.end, actief = document.activeElement;
+    const doel = (actief === a || actief === b) ? actief : a;
+    if (doel === a && !a.value.trim()) { a.focus(); return; }   // nog niets getypt: alleen naar Beginuur
+    const begin = typeof doel.selectionStart === "number" ? doel.selectionStart : doel.value.length;
+    const eind = typeof doel.selectionEnd === "number" ? doel.selectionEnd : begin;
+    doel.setRangeText("-", begin, eind, "end");
+    doel.focus();
+    toonUurWaarschuwing();
+  };
+  // pointerdown met preventDefault: het toetsenbord blijft open en de cursor blijft staan.
+  streep.addEventListener("pointerdown", e => { e.preventDefault(); streepLaatst = Date.now(); zetStreep(); });
+  streep.addEventListener("click", () => { if (Date.now() - streepLaatst < 600) return; zetStreep(); });
   renderChips();
   toonUurWaarschuwing();
   toonAankoopTotaal();
@@ -2406,10 +2496,20 @@ function normTime(v) {
   if (/^\d{3,4}$/.test(v)) v = v.slice(0, -2) + ":" + v.slice(-2);
   return v;
 }
+/* Korte invoer: "8-16", "8.30-16.30", "8u16", "8 tot 16" of "8 16" vult Beginuur en Einduur samen in. */
+function kortNaarTijden(v) {
+  const m = String(v || "").trim().match(/^(\d{1,2}(?:[:.,]\d{2})?|\d{3,4})(?:\s*(?:tot|[-–—]|u|t)\s*|\s+)(\d{1,2}(?:[:.,]\d{2})?|\d{3,4})$/i);
+  if (!m) return null;
+  const a = normTime(m[1]), b = normTime(m[2]);
+  try { if (parseTime(a) === null || parseTime(b) === null) return null; } catch (e) { return null; }
+  return [a, b];
+}
 function flush(rerenderHeader, forceDeleteMark) {
   clearTimeout(saveTimer); saveTimer = null;
   const r = editorRefs;
   if (!r || !document.body.contains(r.start)) return;
+  const kort = kortNaarTijden(r.start.value) || kortNaarTijden(r.end.value);
+  if (kort) { r.start.value = kort[0]; r.end.value = kort[1]; }
   const start = normTime(r.start.value), end = normTime(r.end.value);
   const clientsText = r.clients.value, purchText = r.purch.value;
   toonUurWaarschuwing();
@@ -2451,6 +2551,8 @@ function flush(rerenderHeader, forceDeleteMark) {
     r.saved.classList.add("pop");
     const box = r.start.closest(".day");
     if (box) { box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash"); }
+    const kop = box && box.querySelector(".day-head");
+    if (kop) { kop.classList.remove("kopflits"); void kop.offsetWidth; kop.classList.add("kopflits"); }
     // Klein vinkje op de kaart en korte trilling bij een echte wijziging. Trillen werkt op Android; iPhone negeert dit.
     if (gewijzigd) { toonVink(box); if (navigator.vibrate) { try { navigator.vibrate(8); } catch (e) {} } }
   }
@@ -3911,7 +4013,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v101";
+const APP_VER = "v103";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
@@ -4055,6 +4157,8 @@ laadCloud();
 laadCloudWeken();
 // Bestaande cloudsleutel blijft staan; wisselen naar de koppelcode gaat alleen via de knop en na een vraag.
 loonFormVul();
+selected = iso(new Date());   // vandaag staat open bij het starten
+scrollNaOpen = selected;
 render();
 renderHeat();
 toonCloudInfo();
