@@ -454,6 +454,10 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
   </p>
   <div class="letopbar" id="pcWarn" hidden role="status" aria-live="polite"></div>
   <div class="letopbar" id="cloudWaarschuwing" hidden role="status" aria-live="polite"></div>
+  <div class="letopbar" id="syncWarn" hidden role="status" aria-live="polite"></div>
+  <div class="letopbar" id="backupWarn" hidden role="status" aria-live="polite"></div>
+  <p class="hint" id="syncLaatst" hidden></p>
+  <p class="hint" id="backupLaatst" hidden></p>
 
   <div class="weekbar" id="weekBar">
     <div class="weeknav">
@@ -741,7 +745,7 @@ const WEBAPP_OPEN_URL = "webapp://christophecuppens.github.io/astyle-uren/";
 const FROM_WIDGET = new URLSearchParams(location.search).get("fromWidget") === "1";
 
 /* ---------- opslag ---------- */
-let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, adressen: {}, loon: { sinds: "", doel: 1600 }, pcVer: "", pcWeek: null, syncConflicts: [], lastSyncError: "", sentDays: {} };
+let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, adressen: {}, loon: { sinds: "", doel: 1600 }, pcVer: "", pcWeek: null, syncConflicts: [], lastSyncError: "", sentDays: {}, pairAt: "", backupFileAt: "" };
 
 /* ---------- opslag valideren: geen enkele consument mag op vuile data crashen ---------- */
 function validDayKey(k) {
@@ -897,6 +901,8 @@ function loadState() {
       state.adressen = cleanAdressen(p.adressen);
       state.loon = cleanLoon(p.loon);
       state.lastExport = p.lastExport || null;
+      state.pairAt = typeof p.pairAt === "string" ? p.pairAt : "";
+      state.backupFileAt = typeof p.backupFileAt === "string" ? p.backupFileAt : "";
     }
   } catch (e) {
     // Onleesbare opslag: niet stil overschrijven, maar de gebruiker melden dat er een back-up is.
@@ -950,7 +956,59 @@ function maakAutoBackup() {
     while (b.items.length > BACKUP_MAX) b.items.shift();
     b.last = new Date(nu).toISOString();
     bewaarBackups(b);
+    toonBackupStatus();
   } catch (e) {}
+}
+/* Back-up buiten de telefoon: een bestand of de cloud. Daar heb je iets aan
+   als het toestel weg is. Zonder zo'n kopie vraag je er na 14 dagen om. */
+const BACKUP_BUITEN_DAGEN = 14;
+function backupBuitenAt() {
+  const bestand = Date.parse(state.backupFileAt || "") || 0;
+  const cloudT = cloudActief() ? (Number(cloud.laatst) || 0) : 0;
+  return Math.max(bestand, cloudT);
+}
+function backupWaarschuwing(nu, heeftRecords, buitenAt) {
+  if (!heeftRecords) return "";
+  if (!buitenAt) return "Je hebt nog geen back-up buiten de telefoon bewaard. Bewaar er nu een.";
+  if (nu - buitenAt > 14 * 24 * 60 * 60 * 1000) {
+    const dagen = Math.floor((nu - buitenAt) / 86400000);
+    return "Je laatste back-up buiten de telefoon is " + dagen + " dagen geleden. Bewaar een nieuwe back-up.";
+  }
+  return "";
+}
+function toonBackupStatus() {
+  const heeft = Object.keys(state.records).length > 0;
+  const b = leesBackups();
+  const appAt = b.items.length ? b.items[b.items.length - 1].at : "";
+  const buiten = backupBuitenAt();
+  const regel = $("backupLaatst");
+  if (regel) {
+    regel.hidden = !heeft;
+    if (heeft) {
+      const cloudT = cloudActief() ? (Number(cloud.laatst) || 0) : 0;
+      const bestandT = Date.parse(state.backupFileAt || "") || 0;
+      const soort = cloudT >= bestandT ? "cloud" : "bestand";
+      regel.textContent = (appAt ? "Back-up in de app: " + new Date(appAt).toLocaleString("nl-BE") + ". " : "Nog geen back-up in de app. ")
+        + (buiten ? "Buiten de telefoon: " + new Date(buiten).toLocaleString("nl-BE") + " (" + soort + ")." : "Nog geen back-up buiten de telefoon.");
+    } else regel.textContent = "";
+  }
+  const w = backupWaarschuwing(Date.now(), heeft, buiten);
+  const bar = $("backupWarn");
+  if (bar) {
+    bar.textContent = "";
+    if (w) {
+      const span = document.createElement("span"); span.textContent = w;
+      const knop = document.createElement("button"); knop.type = "button"; knop.textContent = "Bewaar back-up"; knop.style.marginLeft = "8px";
+      knop.addEventListener("click", () => { maakAutoBackup(); bewaarBackupBestand(); });
+      bar.append(span, knop);
+    }
+    bar.hidden = !w;
+  }
+}
+function markBackupFileBewaard() {
+  state.backupFileAt = new Date().toISOString();
+  saveState();
+  toonBackupStatus();
 }
 function toonBackupInfo() {
   const el = $("backupInfo"), knop = $("backupRestore"), bestand = $("backupFile"), sel = $("backupKeuze");
@@ -977,6 +1035,7 @@ function toonBackupInfo() {
     sel.value = String(b.items.length - 1);
     if (vorigeVal && Number(vorigeVal) < b.items.length) sel.value = vorigeVal;
   }
+  toonBackupStatus();
 }
 function backupData() {
   return { records: state.records, deleted: state.deleted, vrij: state.vrij, rate: state.rate,
@@ -1005,6 +1064,7 @@ async function bewaarBackupBestand() {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({ files: [file], title: naam });
       toast("Back-up bewaard: " + naam);
+      markBackupFileBewaard();
       return;
     }
   } catch (e) {
@@ -1015,6 +1075,7 @@ async function bewaarBackupBestand() {
   a.href = url; a.download = naam; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
   toast("Back-up bewaard: " + naam);
+  markBackupFileBewaard();
 }
 function herstelBackup() {
   const b = leesBackups();
@@ -1188,6 +1249,7 @@ function cloudDatum(t) { return new Date(t).toLocaleString("nl-BE"); }
 function toonCloudInfo(fout) {
   const info = $("cloudInfo");
   toonCloudWaarschuwing();
+  toonBackupStatus();
   if (!info) return;
   if (!cloudActief()) {
     info.textContent = "Nog niet aan. Met een cloud-back-up bewaar je je uren ook buiten deze telefoon.";
@@ -3598,6 +3660,42 @@ function haalPcCloud() {
 function maybeSend() {
   if (state.pair && (state.dirty || !state.lastSent || Date.now() - Date.parse(state.lastSent) > 600000)) trySend(true);
 }
+/* ---------- sync-status: wanneer lukte het laatst en waarschuw na een dag ---------- */
+function laatsteSyncOk() {
+  const a = Date.parse(state.lastSent || "") || 0;
+  const b = Date.parse(state.lastPc || "") || 0;
+  return Math.max(a, b);
+}
+function syncWaarschuwing(nu, paired, laatsteOk, fout, pairAt) {
+  if (!paired) return "";
+  if (fout) return "Synchroniseren met de pc is mislukt. Open de app op de pc en tik daarna op 'Nu syncen'.";
+  if (!laatsteOk) return (pairAt && nu - pairAt > 10 * 60 * 1000) ? "Nog niet gesynchroniseerd met de pc. Tik op 'Nu syncen'." : "";
+  if (nu - laatsteOk > 24 * 60 * 60 * 1000) {
+    const dagen = Math.floor((nu - laatsteOk) / 86400000);
+    return "Laatst gesynchroniseerd met de pc: " + new Date(laatsteOk).toLocaleString("nl-BE") + " (" + dagen + (dagen === 1 ? " dag" : " dagen") + " geleden).";
+  }
+  return "";
+}
+function toonSyncStatus() {
+  const regel = $("syncLaatst"), bar = $("syncWarn");
+  const ok = laatsteSyncOk();
+  if (regel) {
+    regel.hidden = !(state.pair && ok);
+    regel.textContent = state.pair && ok ? "Laatst gesynchroniseerd met de pc: " + new Date(ok).toLocaleString("nl-BE") + "." : "";
+  }
+  const w = syncWaarschuwing(Date.now(), !!state.pair, ok, sendFout || !!state.lastSyncError, Date.parse(state.pairAt || "") || 0);
+  if (bar) {
+    bar.textContent = "";
+    if (w) {
+      const span = document.createElement("span"); span.textContent = w;
+      const knop = document.createElement("button"); knop.type = "button"; knop.textContent = "Nu syncen"; knop.style.marginLeft = "8px";
+      knop.addEventListener("click", () => syncNu());
+      bar.append(span, knop);
+    }
+    bar.hidden = !w;
+  }
+}
+
 /* ---------- pc-app en telefoon gelijk? ---------- */
 function pcAppMelding() {
   if (!state.pair || !state.lastPc) return "";
@@ -3643,6 +3741,7 @@ function setPairStatus(t) {
   }
   updatePcMelding();
   renderControle();
+  toonSyncStatus();
   // Zichtbare sync-statusbox (robuste sync): staat, tijdstippen, fout.
   const box = $("syncStatusBox");
   if (box) {
@@ -3711,7 +3810,7 @@ $("pairBtn").addEventListener("click", () => {
   const c = $("pairCode").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (c.length !== 24) { toast("Code heeft " + c.length + " tekens, het moeten er 24 zijn."); return; }
   if (!/^[A-HJKMNP-Z2-9]{24}$/.test(c)) { toast("De code bevat een ongeldig teken (geen 0, 1, O, I of L)."); return; }
-  state.pair = c; state.fp = ""; state.dirty = true; state.pcVer = ""; state.pcWeek = null; state.lastPc = ""; state.sentDays = {}; saveState(); $("pairCode").value = "";
+  state.pair = c; state.fp = ""; state.dirty = true; state.pcVer = ""; state.pcWeek = null; state.lastPc = ""; state.sentDays = {}; state.pairAt = new Date().toISOString(); state.lastSyncError = ""; saveState(); $("pairCode").value = "";
   toonCloudInfo();
   widgetLastBody = ""; publishStart();   // koppelcode veranderd: widget meteen naar het nieuwe kanaal
   derive(c).then(d => { state.fp = d.topic.slice(3, 9); saveState(); setPairStatus(); })
@@ -3719,7 +3818,7 @@ $("pairBtn").addEventListener("click", () => {
   setPairStatus(); trySend(true);
 });
 $("unpair").addEventListener("click", () => {
-  if (confirm("Ontkoppelen?")) { state.pair = ""; state.pcVer = ""; state.pcWeek = null; state.lastPc = ""; skipDelCount = 0; saveState(); setPairStatus(); }
+  if (confirm("Ontkoppelen?")) { state.pair = ""; state.pcVer = ""; state.pcWeek = null; state.lastPc = ""; state.pairAt = ""; skipDelCount = 0; saveState(); setPairStatus(); }
 });
 function bijWeggaan() {
   // Eén volgorde: eerst opslaan, dan sync, dan de widget met de nú geldige data.
@@ -3812,7 +3911,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v100";
+const APP_VER = "v101";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }

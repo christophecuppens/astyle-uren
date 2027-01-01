@@ -99,6 +99,13 @@ else
   let_op "astyle-main-fixed.zip niet aanwezig; zip niet gecontroleerd."
 fi
 
+# Zelftest: versies, uren optellen, sync-formaat (telefoon <-> pc) en de meldingen.
+if command -v node >/dev/null 2>&1; then
+  if node zelftest.js; then ok "zelftest: uren, sync-formaat, versies en meldingen kloppen"; else mis "zelftest mislukt"; fi
+else
+  let_op "node ontbreekt; zelftest niet gedraaid"
+fi
+
 LIVE_URL="https://christophecuppens.github.io/astyle-uren/versie.json"
 LIVE=$(curl -fsS -m 15 "$LIVE_URL?t=$(date +%s)" 2>/dev/null | tr -d '\n' | versie_uit)
 if [ -z "$LIVE" ]; then
