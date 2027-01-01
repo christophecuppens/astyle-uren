@@ -7,7 +7,7 @@ const NTFY = "https://ntfy.envs.net/";
 const UURLOON_FALLBACK = 13;
 const REFRESH_MINUTEN = 5;                   // vraag elke 5 minuten; iOS beslist uiteindelijk
 const SYNC_MINUTEN = REFRESH_MINUTEN;        // één gedeelde ophaalronde per 5 minuten
-const VERSIE = "28";                         // staat in de voetregel van de widget
+const VERSIE = "29";                         // staat in de voetregel van de widget
 // Een tik op de widget opent de app op de week van vandaag.
 const APP_URL = "https://christophecuppens.github.io/astyle-uren/?fromWidget=1";
 // Nieuwste code van dit script (voor de knop "Bijwerken" in de app).
@@ -78,6 +78,17 @@ function euroBedrag(n) {
 
 // Tijdstempel van het laatst ontvangen bericht, kort en eerlijk. Staat het
 // bericht niet van vandaag, dan komt de datum erbij.
+// Altijd met datum én uur, voor de voetregel van de widget.
+function bijgewerktVolledig(ms, nu) {
+  if (!ms) return "bijgewerkt onbekend";
+  const d = new Date(ms), n = nu || new Date();
+  const tijd = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const datum = d.getFullYear() === n.getFullYear()
+    ? `${pad(d.getDate())}-${pad(d.getMonth() + 1)}`
+    : `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+  return `bijgewerkt ${datum} ${tijd}`;
+}
+
 function bijgewerktTekst(ms, nu) {
   if (!ms) return "bijgewerkt onbekend";
   const d = new Date(ms), n = nu || new Date();
@@ -713,6 +724,15 @@ async function bouwWidget() {
   widget.refreshAfterDate = new Date(syncSlot() + SYNC_MINUTEN * 60 * 1000);
   widget.url = APP_URL;   // tikken opent de app; die start altijd op de week van vandaag
 
+  function voettekst() {
+    const nuVoet = new Date();
+    const verouderd = isVerouderd(info.bijgewerkt, nuVoet);
+    const voet = widget.addText(`${verouderd ? "oud · " : ""}${bijgewerktVolledig(info.bijgewerkt, nuVoet)} · v${VERSIE}`);
+    voet.font = Font.systemFont(10);
+    voet.textColor = verouderd ? WAARSCHUWING : ZACHT;
+    voet.lineLimit = 1;
+  }
+
   const kop = widget.addText(info.oud ? "VERDIEND · VERSE APP NODIG" : "VERDIEND");
   kop.font = Font.mediumSystemFont(13);
   kop.textColor = NAVY;
@@ -731,6 +751,8 @@ async function bouwWidget() {
     const tip = widget.addText(koppelcode ? "Beginuur invullen in astyle" : "Open Scriptable en voer dit script één keer uit");
     tip.font = Font.systemFont(12);
     tip.textColor = ZACHT;
+    widget.addSpacer();
+    voettekst();
     return widget;
   }
 
@@ -829,12 +851,7 @@ async function bouwWidget() {
 
   // Wanneer kwam het getoonde bericht binnen? Zo zie je meteen of de widget
   // achterloopt, zonder naar de app te hoeven.
-  const nuVoet = new Date();
-  const verouderd = isVerouderd(info.bijgewerkt, nuVoet);
-  const voet2 = widget.addText(`${verouderd ? "oud · " : ""}${bijgewerktTekst(info.bijgewerkt, nuVoet)} · v${VERSIE}`);
-  voet2.font = Font.systemFont(10);
-  voet2.textColor = verouderd ? WAARSCHUWING : ZACHT;
-  voet2.lineLimit = 1;
+  voettekst();
 
   return widget;
 }
