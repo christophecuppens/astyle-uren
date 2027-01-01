@@ -110,6 +110,9 @@ KEEP_EXPORTS = 3           # aantal telefoonbestanden dat in de synchronisatiema
 KEEP_BACKUPS = 30          # aantal back-ups (zip + handleiding) in Documents\A-style uren back-ups
 SNAPSHOT_PREFIX = "werkuren-pc-snapshot"
 VRIJ_TYPES = ["Vakantie", "Feestdag", "Ziek", "Overig"]
+# Tijdstippen van de gedeelde instellingen: JSON-sleutel -> attribuutnaam.
+INST_STAMPS = {"rateAt": "rate_at", "depositsAt": "deposits_at",
+               "correctionsAt": "corrections_at", "adressenAt": "adressen_at"}
 MAANDEN_NL = ["januari", "februari", "maart", "april", "mei", "juni", "juli",
               "augustus", "september", "oktober", "november", "december"]
 LOON_DOEL_STANDAARD = 1600.0
@@ -2243,14 +2246,12 @@ class WorkHoursApp:
             if isinstance(vrij_meta, dict):
                 self.vrij_meta = {str(k): str(v) for k, v in vrij_meta.items()
                                   if math.isfinite(ts_seconds(v))}
-            self.rate_at = _clean_stamp(data.get("rateAt"))
             self.rate_history = _clean_rate_history(data.get("rateHistory"))
             self.deposits = _clean_deposits(data.get("deposits"))
             self.corrections = _clean_corrections(data.get("corrections"))
             self.adressen = _clean_adressen(data.get("adressen"))
-            self.deposits_at = _clean_stamp(data.get("depositsAt"))
-            self.corrections_at = _clean_stamp(data.get("correctionsAt"))
-            self.adressen_at = _clean_stamp(data.get("adressenAt"))
+            for jk, ak in INST_STAMPS.items():
+                setattr(self, ak, _clean_stamp(data.get(jk)))
             loon = data.get("loon", {})
             self.loon = self._loon_schoon(loon) or {"sinds": "", "doel": LOON_DOEL_STANDAARD, "at": ""}
         except Exception:
@@ -2268,23 +2269,21 @@ class WorkHoursApp:
             self.records, self.deleted, self.meta, self.rate = {}, {}, {}, DEFAULT_RATE
             self.vrij = {}
             self.vrij_meta = {}
-            self.rate_at = ""
             self.rate_history = []
             self.deposits = {}
             self.corrections = {}
             self.adressen = {}
-            self.deposits_at = ""
-            self.corrections_at = ""
-            self.adressen_at = ""
+            for ak in INST_STAMPS.values():
+                setattr(self, ak, "")
             self.loon = {"sinds": "", "doel": LOON_DOEL_STANDAARD}
 
     def _persist(self):
         inhoud = json.dumps({"records": self.records, "deleted": self.deleted,
-                             "meta": self.meta, "rate": self.rate, "rateAt": self.rate_at,
+                             "meta": self.meta, "rate": self.rate,
                              "rateHistory": self.rate_history,
                              "deposits": self.deposits, "corrections": self.corrections,
-                             "adressen": self.adressen, "depositsAt": self.deposits_at,
-                             "correctionsAt": self.corrections_at, "adressenAt": self.adressen_at,
+                             "adressen": self.adressen,
+                             **{jk: getattr(self, ak) for jk, ak in INST_STAMPS.items()},
                              "vrij": self.vrij,
                              "vrijMeta": self.vrij_meta, "loon": self.loon},
                             ensure_ascii=False, indent=2)
@@ -2775,11 +2774,17 @@ class WorkHoursApp:
         except Exception:
             pass
 
+    def _veld_actief(self):
+        """Staat de cursor in een invoerveld? Dan nu niet herstarten."""
+        try:
+            w = self.root.focus_get()
+            return w is not None and w.winfo_class() in ("Entry", "TEntry", "Text", "TCombobox", "Spinbox", "TSpinbox")
+        except Exception:
+            return False
+
     def _auto_check_update(self):
-        """Eén keer per dag stil kijken of er een nieuwere versie klaarstaat."""
-        vandaag = date.today().isoformat()
-        if self._auto_update_dag != vandaag and not getattr(sys, "frozen", False):
-            self._auto_update_dag = vandaag
+        """Elk uur stil kijken of er een nieuwere versie klaarstaat en die meteen installeren."""
+        if not getattr(sys, "frozen", False):
             self._check_update(auto=True)
         self.root.after(60 * 60 * 1000, self._auto_check_update)
 
@@ -2811,7 +2816,13 @@ class WorkHoursApp:
                     tekst = (f"Nieuwe versie {nieuw} is beschikbaar. Je gebruikt nu {APP_VERSION}.")
                     self.status.configure(text=f"Nieuwe versie {nieuw} beschikbaar (nu {APP_VERSION}).")
                     bevroren = bool(getattr(sys, "frozen", False))
-                    if not bevroren and messagebox.askyesno("Nieuwe versie",
+                    if not bevroren and auto:
+                        # Automatisch bijwerken. Typ je nog in een veld, wacht dan even.
+                        if self._veld_actief():
+                            self.root.after(60000, lambda: self._check_update(auto=True))
+                        else:
+                            self._werk_bij(nieuw, auto=True)
+                    elif not bevroren and messagebox.askyesno("Nieuwe versie",
                             tekst + "\n\nNu bijwerken en herstarten?"):
                         self._werk_bij(nieuw)
                     elif not auto and messagebox.askyesno("Nieuwe versie", tekst + "\n\nDe GitHub-pagina openen?"):
@@ -2826,7 +2837,7 @@ class WorkHoursApp:
 
         threading.Thread(target=werk, daemon=True).start()
 
-    def _werk_bij(self, nieuw):
+    def _werk_bij(self, nieuw, auto=False):
         """Download de nieuwste app.py en versie.json en herstart de app."""
         basis = os.path.dirname(os.path.abspath(__file__))
         raw = "https://raw.githubusercontent.com/christophecuppens/astyle-uren/main/"
@@ -2841,13 +2852,17 @@ class WorkHoursApp:
                 with open(doel, "wb") as f:
                     f.write(data)
             self.status.configure(text=f"Bijgewerkt naar {nieuw}. Herstarten…")
-            messagebox.showinfo("Bijwerken", f"Bijgewerkt naar {nieuw}.\nDe app wordt nu herstart.")
+            if not auto:
+                messagebox.showinfo("Bijwerken", f"Bijgewerkt naar {nieuw}.\nDe app wordt nu herstart.")
             # Herstart
             try:
                 os.execv(sys.executable, [sys.executable] + sys.argv)
             except Exception:
                 self.root.destroy()
         except Exception as exc:
+            if auto:
+                self.status.configure(text=f"Bijwerken mislukt: {exc}")
+                return
             messagebox.showerror("Bijwerken", f"Bijwerken mislukt: {exc}\n\nOpen de GitHub-pagina om handmatig bij te werken.")
             webbrowser.open(REPO_URL)
 
@@ -3540,8 +3555,7 @@ class WorkHoursApp:
         recs = self._pc_records()
         loon = self._loon_schoon(self.loon) or {"sinds": "", "doel": LOON_DOEL_STANDAARD, "at": ""}
         extra = [self.rate_at, self.rate_history, self.vrij, self.vrij_meta,
-                 self.deposits, self.corrections, self.adressen,
-                 self.deposits_at, self.corrections_at, self.adressen_at]
+                 self.deposits, self.corrections, self.adressen] + [getattr(self, ak) for ak in INST_STAMPS.values()]
         sig = json.dumps([recs, self.deleted, self.rate, loon] + extra, sort_keys=True, ensure_ascii=False)
         payload = json.dumps({"format": "werkuren-pc", "version": 1, "written": utc_iso(),
                               "app": APP_VERSION,
@@ -3549,8 +3563,8 @@ class WorkHoursApp:
                               "rateAt": self.rate_at, "rateHistory": self.rate_history,
                               "vrij": self.vrij, "vrijMeta": self.vrij_meta,
                               "deposits": self.deposits, "corrections": self.corrections,
-                              "adressen": self.adressen, "depositsAt": self.deposits_at,
-                              "correctionsAt": self.corrections_at, "adressenAt": self.adressen_at,
+                              "adressen": self.adressen,
+                              **{jk: getattr(self, ak) for jk, ak in INST_STAMPS.items()},
                               "loon": loon}, ensure_ascii=False)
         return sig, payload
 
@@ -3972,9 +3986,13 @@ class WorkHoursApp:
                 if vorige and ts_seconds(stamp) <= ts_seconds(vorige):
                     continue
                 if incoming_vrij.get(key):
+                    waarde = str(incoming_vrij.get(key))
+                    soort = waarde if waarde in VRIJ_TYPES else ""
                     if key not in self.vrij:
-                        waarde = incoming_vrij.get(key)
-                        self.vrij[key] = str(waarde) if str(waarde) in VRIJ_TYPES else "Overig"
+                        self.vrij[key] = soort or "Overig"
+                        vrij_gewijzigd = True
+                    elif soort and self.vrij.get(key) != soort:
+                        self.vrij[key] = soort      # de telefoon koos een andere soort
                         vrij_gewijzigd = True
                 elif key in self.vrij:
                     self.vrij.pop(key, None)

@@ -196,6 +196,8 @@
   .vrijbtn { display: block; width: 100%; margin-top: 8px; min-height: 44px; padding: 8px 12px; border-radius: 10px; font-weight: 700; font-size: 14px;
     background: #fde68a; border-color: #f59e0b; color: #3b2a00; }
   .vrijbtn.aan { background: #f59e0b; border-color: #d97706; color: #2b1d00; }
+  .vrijsoort { display: block; width: 100%; margin-top: 6px; min-height: 44px; padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+  .vrijsoort[hidden] { display: none; }
   html[data-thema="donker"] .vrijbtn {  background: #4d3c12; border-color: #b45309; color: #fde68a;  }
 html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f59e0b; color: #fff7df;  }
   /* De editor klapt open en dicht: de hoogte groeit of krimpt in een halve seconde. */
@@ -753,6 +755,11 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
       <p id="syncInfo" style="margin:6px 0 0;font-weight:600"></p>
       <p id="pcAppInfo" style="margin:6px 0 0"></p>
       <div id="syncStatusBox" style="margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--card2,#f5f5f5);font-size:13px;line-height:1.5" hidden></div>
+      <div id="syncControleBox" style="margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--card2,#f5f5f5);font-size:13px;line-height:1.5" hidden></div>
+      <div id="instKeuzeBox" style="margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#fff7df;color:#5b4300;font-size:13px;line-height:1.5" hidden>
+        <p style="margin:0 0 4px;font-weight:600">Deze waarden verschillen tussen telefoon en pc. Kies welke klopt.</p>
+        <div id="instKeuzeLijst"></div>
+      </div>
       <div id="syncConflictBox" style="margin:8px 0 0" hidden>
         <p style="margin:0 0 4px;font-weight:600;font-size:13px">Conflicten bij synchroniseren</p>
         <ul id="syncConflictList" style="margin:0;padding-left:18px;font-size:13px"></ul>
@@ -761,6 +768,7 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
         </div>
       </div>
       <button class="primary" id="syncNow" style="display:none;margin-top:8px">Nu syncen</button>
+      <button id="syncControleBtn" style="display:none;margin-top:8px">Controleer sync</button>
       <button class="link" id="pcForce" style="display:none">Gewiste pc-dagen terugzetten</button>
       <button class="link" id="unpair" style="display:none">Ontkoppelen</button>
     </div>
@@ -805,6 +813,7 @@ const $ = id => document.getElementById(id);
 const STORE_KEY = "werkuren-test.v1";   // eigen opslag: raakt de gewone Werkuren-app niet aan
 const DAY_NAMES = ["Maandag","Dinsdag","Woensdag","Donderdag","Vrijdag","Zaterdag","Zondag"];   // 7 gelijkwaardige dagen
 const DAY_KORT = ["ma","di","wo","do","vr","za","zo"];
+const VRIJ_TYPES = ["Vakantie", "Feestdag", "Ziek", "Overig"];   // zelfde soorten als de pc-app
 // Een losse Safari-pagina heeft een eigen opslag. Die mag niet naar het widget-
 // topic of naar de pc sturen, anders overschrijft hij de actuele app-gegevens.
 // display-mode kan veranderen (bijv. bij "Voeg toe aan startscherm"), dus geen
@@ -916,7 +925,7 @@ const WEBAPP_OPEN_URL = "webapp://christophecuppens.github.io/astyle-uren/";
 const FROM_WIDGET = new URLSearchParams(location.search).get("fromWidget") === "1";
 
 /* ---------- opslag ---------- */
-let state = { records: {}, deleted: {}, vrij: {}, vrijAt: {}, rate: 13, rateAt: "", rateHistory: [], lastExport: null, deposits: {}, depositsAt: "", corrections: {}, correctionsAt: "", adressen: {}, adressenAt: "", loon: { sinds: "", doel: 1600 }, pcVer: "", pcWeek: null, syncConflicts: [], lastSyncError: "", sentDays: {}, pairAt: "", backupFileAt: "" };
+let state = { records: {}, deleted: {}, vrij: {}, vrijAt: {}, rate: 13, rateAt: "", rateHistory: [], lastExport: null, deposits: {}, depositsAt: "", corrections: {}, correctionsAt: "", adressen: {}, adressenAt: "", loon: { sinds: "", doel: 1600 }, pcVer: "", pcWeek: null, syncConflicts: [], lastSyncError: "", syncControle: null, instKeuzes: [], sentDays: {}, pairAt: "", backupFileAt: "" };
 
 /* ---------- opslag valideren: geen enkele consument mag op vuile data crashen ---------- */
 function validDayKey(k) {
@@ -1025,7 +1034,12 @@ function cleanLoon(raw) {
 }
 function cleanVrij(raw) {
   const out = {};
-  if (raw && typeof raw === "object" && !Array.isArray(raw)) Object.keys(raw).forEach(k => { if (validDayKey(k) && raw[k]) out[k] = true; });
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) Object.keys(raw).forEach(k => {
+    if (!validDayKey(k) || !raw[k]) return;
+    const v = raw[k];
+    if (typeof v === "string") out[k] = VRIJ_TYPES.indexOf(v) >= 0 ? v : "Overig";
+    else out[k] = true;   // oude telefoondata: alleen aan of uit
+  });
   return out;
 }
 /* Per dag wanneer de vrije dag aan of uit ging, zodat de pc dat kan volgen. */
@@ -1042,8 +1056,41 @@ function cleanStamp(raw) {
   const t = Date.parse(String(raw || ""));
   return Number.isFinite(t) ? new Date(t).toISOString() : "";
 }
-function zetVrijAan(key) { state.vrij[key] = true; state.vrijAt = state.vrijAt || {}; state.vrijAt[key] = new Date().toISOString(); }
+/* Eén lijst met de tijdstippen van de gedeelde instellingen (tarief, stortingen,
+   afstemmingen, adressen). Zo hoeft niet elk deel van de code ze apart te noemen. */
+const INST_AT = ["rateAt", "depositsAt", "correctionsAt", "adressenAt"];
+function zetVrijAan(key, soort) {
+  const s = typeof soort === "string" && VRIJ_TYPES.indexOf(soort) >= 0 ? soort
+    : (typeof state.vrij[key] === "string" ? state.vrij[key] : VRIJ_TYPES[0]);
+  state.vrij[key] = s;
+  state.vrijAt = state.vrijAt || {};
+  state.vrijAt[key] = new Date().toISOString();
+}
 function zetVrijUit(key) { delete state.vrij[key]; state.vrijAt = state.vrijAt || {}; state.vrijAt[key] = new Date().toISOString(); }
+function cleanSyncControle(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const at = cleanStamp(raw.at);
+  if (!at || !Array.isArray(raw.rijen)) return null;
+  const rijen = raw.rijen.filter(r => Array.isArray(r) && typeof r[0] === "string" && ["gelijk", "pc", "telefoon"].indexOf(r[1]) >= 0)
+    .map(r => [String(r[0]).slice(0, 30), r[1], cleanStamp(r[2])]).slice(0, 12);
+  return rijen.length ? { at: at, rijen: rijen } : null;
+}
+function cleanInstKeuzes(raw) {
+  const out = [];
+  if (!Array.isArray(raw)) return out;
+  raw.forEach(x => {
+    if (!x || typeof x !== "object") return;
+    const v = String(x.v || "");
+    if (out.some(y => y.v === v)) return;
+    if (v === "rate") {
+      const r = schoonBedrag(x.pc);
+      if (Number.isFinite(r) && r >= 0 && r <= 100000) out.push({ v: v, pc: r });
+    } else if (v === "deposits" && x.pc && typeof x.pc === "object") out.push({ v: v, pc: cleanDeposits(x.pc) });
+    else if (v === "corrections" && x.pc && typeof x.pc === "object") out.push({ v: v, pc: cleanCorrections(x.pc) });
+    else if (v === "adressen" && x.pc && typeof x.pc === "object") out.push({ v: v, pc: cleanAdressen(x.pc) });
+  });
+  return out;
+}
 /* Adres per klant (alleen op de telefoon, voor de agenda-afspraak). Sleutel is de
    klantnaam in kleine letters, zodat "Jan" en "jan " hetzelfde adres delen. */
 function adresSleutel(naam) { return schoonNaam(naam).toLowerCase().replace(/\s+/g, " ").trim(); }
@@ -1087,10 +1134,9 @@ function loadState() {
       state.rate = Number.isFinite(p.rate) && p.rate >= 0 && p.rate <= 100000 ? p.rate : 13;
       state.rateHistory = cleanRateHistory(p.rateHistory);
       state.adressen = cleanAdressen(p.adressen);
-      state.rateAt = cleanStamp(p.rateAt);
-      state.depositsAt = cleanStamp(p.depositsAt);
-      state.correctionsAt = cleanStamp(p.correctionsAt);
-      state.adressenAt = cleanStamp(p.adressenAt);
+      INST_AT.forEach(k => { state[k] = cleanStamp(p[k]); });
+      state.syncControle = cleanSyncControle(p.syncControle);
+      state.instKeuzes = cleanInstKeuzes(p.instKeuzes);
       state.loon = cleanLoon(p.loon);
       state.lastExport = p.lastExport || null;
       state.pairAt = typeof p.pairAt === "string" ? p.pairAt : "";
@@ -1242,8 +1288,7 @@ function pasBackupToe(d) {
   if (Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000) state.rate = d.rate;
   state.rateHistory = cleanRateHistory(d.rateHistory);
   if (d.adressen) state.adressen = cleanAdressen(d.adressen);   // oude back-ups hebben nog geen adressen
-  state.rateAt = cleanStamp(d.rateAt); state.depositsAt = cleanStamp(d.depositsAt);
-  state.correctionsAt = cleanStamp(d.correctionsAt); state.adressenAt = cleanStamp(d.adressenAt);
+  INST_AT.forEach(k => { state[k] = cleanStamp(d[k]); });
   if (d.loon) state.loon = cleanLoon(d.loon);
 }
 /* Nieuwste automatische back-up als bestand op de telefoon zetten. iOS laat een
@@ -2394,6 +2439,7 @@ function buildEditor(key, rec) {
     '<div class="err" id="f-err"></div>' +
     '<div class="warn" id="f-warn" hidden></div>' +
     '<button type="button" id="f-vrij" class="vrijbtn" aria-pressed="false">Deze dag vrij</button>' +
+    '<select id="f-vrijsoort" class="vrijsoort" aria-label="Soort vrije dag" hidden>' + VRIJ_TYPES.map(t => '<option value="' + t + '">' + t + '</option>').join("") + '</select>' +
     '<label for="f-clients">Klanten</label>' +
     '<textarea id="f-clients" autocapitalize="words"></textarea><div class="chips" id="f-chips"></div>' +
     '<label for="f-purch">Aankopen</label>' +
@@ -2458,13 +2504,27 @@ function buildEditor(key, rec) {
     if (t.value && !t.value.endsWith("\n")) { t.value += "\n"; grow(t); renderChips(); }
   });
   const vrijKnop = q("#f-vrij");
+  const vrijSoort = q("#f-vrijsoort");
   const zetVrijKnop = () => {
     const aan = !!state.vrij[editorRefs.key];
     vrijKnop.classList.toggle("aan", aan);
     vrijKnop.setAttribute("aria-pressed", aan ? "true" : "false");
     vrijKnop.textContent = aan ? "Deze dag vrij ✓" : "Deze dag vrij";
+    if (vrijSoort) {
+      vrijSoort.hidden = !aan;
+      if (aan) vrijSoort.value = typeof state.vrij[editorRefs.key] === "string" ? state.vrij[editorRefs.key] : "Overig";
+    }
   };
   zetVrijKnop();
+  if (vrijSoort) vrijSoort.addEventListener("change", () => {
+    const key = editorRefs.key;
+    if (!state.vrij[key]) return;
+    state.vrij[key] = vrijSoort.value;
+    state.vrijAt = state.vrijAt || {};
+    state.vrijAt[key] = new Date().toISOString();
+    markDirty(); saveState(); render();
+    toast("Vrije dag: " + vrijSoort.value + ".");
+  });
   vrijKnop.addEventListener("click", () => {
     const key = editorRefs.key;
     clearTimeout(saveTimer); saveTimer = null;
@@ -3797,11 +3857,18 @@ async function trySend(force, leave) {
   sending = false; setPairStatus();
 }
 /*MERGE-START*/
+/* Eén vingerafdruk van alle gedeelde gegevens en hun tijdstippen. Zo vergelijken
+   we voor en na het samenvoegen met dezelfde lijst, zonder die telkens te herhalen. */
+function instSleutel() {
+  return JSON.stringify([state.records, state.deleted, state.vrij, state.rate, state.rateHistory, state.loon,
+    state.deposits, state.corrections, state.adressen, state.instKeuzes || [],
+    state.rateAt, state.depositsAt, state.correctionsAt, state.adressenAt]);
+}
 function mergePc(d, force, busyKey) {
   const ts = v => { const t = Date.parse(v); return Number.isFinite(t) ? t : -Infinity; };
   let n = 0, skipDel = 0, blocked = 0;
   const conflicts = [];
-  const voor = JSON.stringify([state.records, state.deleted, state.deposits, state.corrections, state.loon, state.rate, state.rateHistory, state.vrij, state.adressen, state.rateAt, state.depositsAt, state.correctionsAt, state.adressenAt]);
+  const voor = instSleutel();
   const written = typeof d.written === "string" ? d.written : "";
   const pcRecords = cleanRecords(d.records), pcDeleted = cleanDeleted(d.deleted);
   for (const k in pcRecords) {
@@ -3842,10 +3909,13 @@ function mergePc(d, force, busyKey) {
     delete state.records[k]; state.deleted[k] = stamp;
     if (hadRecord) { n++; conflicts.push({ date: k, winner: "pc", reason: "gewist op pc" }); }   // geen "1 dag" bij dubbele tombstones
   }
-  // Tarief blijft van de telefoon; een pc-snapshot wijzigt het nooit stiekem.
   let cash = false;                                               // storting/afstemmingen: nieuwste tijdstip wint (zie hieronder)
   // Loon teller: de nieuwste wijziging wint (tijdstip in loon.at, anders het tijdstip van de snapshot).
   let loonNieuw = false;
+  let instNieuw = false;
+  const keuzes = [];
+  const wacht = {};
+  (state.instKeuzes || []).forEach(x => { if (x && x.v) wacht[x.v] = true; });
   if (d.loon && typeof d.loon === "object" && !Array.isArray(d.loon)) {
     const rem = cleanLoon(d.loon), lokaal = cleanLoon(state.loon);
     if (JSON.stringify(rem) !== JSON.stringify(lokaal)) {
@@ -3854,7 +3924,7 @@ function mergePc(d, force, busyKey) {
     }
   }
   // Vrije dagen van de pc: per dag wint het nieuwste tijdstip (vrijMeta).
-  let instNieuw = false;
+  // De waarde is de soort (Vakantie, Feestdag, Ziek, Overig) of true bij een oude app.
   if (d.vrij && typeof d.vrij === "object" && d.vrijMeta && typeof d.vrijMeta === "object") {
     Object.keys(d.vrijMeta).forEach(k => {
       if (!validDayKey(k)) return;
@@ -3863,16 +3933,26 @@ function mergePc(d, force, busyKey) {
       state.vrijAt = state.vrijAt || {};
       if (ts(stamp) <= ts(state.vrijAt[k])) return;
       state.vrijAt[k] = stamp;
-      if (d.vrij[k]) state.vrij[k] = true; else delete state.vrij[k];
+      if (d.vrij[k]) {
+        const w = d.vrij[k];
+        state.vrij[k] = typeof w === "string" && VRIJ_TYPES.indexOf(w) >= 0 ? w
+          : (typeof state.vrij[k] === "string" ? state.vrij[k] : "Overig");
+      } else delete state.vrij[k];
       instNieuw = true;
     });
   }
-  // Tarief van de pc: de nieuwste wijziging wint (rateAt).
+  // Tarief van de pc: de nieuwste wijziging wint (rateAt). Heeft geen van beide
+  // een tijdstip (toestellen van voor v110) en verschillen ze, vraag dan welke klopt.
   const pcRate = schoonBedrag(d.rate);
-  if (Number.isFinite(pcRate) && pcRate >= 0 && pcRate <= 100000) {
+  if (!wacht.rate && Number.isFinite(pcRate) && pcRate >= 0 && pcRate <= 100000) {
     const pcAt = cleanStamp(d.rateAt), lAt = cleanStamp(state.rateAt);
-    const nieuwer = pcAt ? (!lAt || ts(pcAt) > ts(lAt)) : !lAt;
-    if (nieuwer) {
+    if (!pcAt && !lAt) {
+      if (Math.abs(pcRate - state.rate) > 1e-9) keuzes.push({ v: "rate", pc: pcRate });
+      else {
+        const h = cleanRateHistory(state.rateHistory), pcHist = cleanRateHistory(d.rateHistory);
+        if (!h.length && pcHist.length) { state.rateHistory = pcHist.slice(); instNieuw = true; }
+      }
+    } else if (pcAt && (!lAt || ts(pcAt) > ts(lAt))) {
       let h = cleanRateHistory(state.rateHistory);
       const pcHist = cleanRateHistory(d.rateHistory);
       if (!h.length && pcHist.length) { h = pcHist.slice(); instNieuw = true; }
@@ -3889,21 +3969,32 @@ function mergePc(d, force, busyKey) {
         instNieuw = true;
       }
       state.rateHistory = h;
-      if (pcAt && pcAt !== state.rateAt) { state.rateAt = pcAt; instNieuw = true; }
+      if (pcAt !== state.rateAt) { state.rateAt = pcAt; instNieuw = true; }
     }
   }
   // Stortingen, afstemmingen en adressen: de pc bewaart ze en geeft ze terug.
-  [["deposits", cleanDeposits], ["corrections", cleanCorrections], ["adressen", cleanAdressen]].forEach(([veld, clean]) => {
-    if (!d[veld] || typeof d[veld] !== "object") return;
+  ["deposits", "corrections", "adressen"].forEach(veld => {
+    const clean = { deposits: cleanDeposits, corrections: cleanCorrections, adressen: cleanAdressen }[veld];
+    if (wacht[veld] || !d[veld] || typeof d[veld] !== "object") return;
     const rem = clean(d[veld]);
     const stamp = cleanStamp(d[veld + "At"]);
     const lAt = cleanStamp(state[veld + "At"]);
     const lokaal = state[veld] || {};
+    if (!stamp && !lAt && Object.keys(lokaal).length && Object.keys(rem).length) {
+      if (JSON.stringify(rem) !== JSON.stringify(lokaal)) keuzes.push({ v: veld, pc: rem });
+      return;
+    }
     const nieuwer = stamp ? (!lAt || ts(stamp) > ts(lAt)) : (!lAt && !Object.keys(lokaal).length && Object.keys(rem).length > 0);
     if (nieuwer && JSON.stringify(rem) !== JSON.stringify(lokaal)) { state[veld] = rem; instNieuw = true; }
     if (stamp && (!lAt || ts(stamp) > ts(lAt))) { state[veld + "At"] = stamp; instNieuw = true; }
   });
-  if (JSON.stringify([state.records, state.deleted, state.deposits, state.corrections, state.loon, state.rate, state.rateHistory, state.vrij, state.adressen, state.rateAt, state.depositsAt, state.correctionsAt, state.adressenAt]) !== voor) mergeEpoch++;
+  if (keuzes.length) {
+    const oud = state.instKeuzes || [];
+    keuzes.forEach(k => { if (!oud.some(x => x && x.v === k.v)) oud.push(k); });
+    state.instKeuzes = oud;
+    instNieuw = true;
+  }
+  if (instSleutel() !== voor) mergeEpoch++;
   return { n, skipDel, cash, blocked, conflicts, loon: loonNieuw, inst: instNieuw };
 }
 /*MERGE-END*/
@@ -3979,6 +4070,58 @@ async function pullPc(force) {
   pulling = false; setPairStatus();
   if (force) toast(pullNote);
 }
+/* ---------- sync-controle: telefoon en pc per gegeven vergelijken ---------- */
+const INST_NAAM = { rate: "Tarief", deposits: "Stortingen", corrections: "Afstemmingen", adressen: "Adressen" };
+function urenStand(recs, del) {
+  const r = cleanRecords(recs), out = {};
+  Object.keys(r).sort().forEach(k => { out[k] = [r[k].start, r[k].end, r[k].clients_text, r[k].purchases_text]; });
+  const weg = Object.keys(cleanDeleted(del)).filter(k => !out[k]).sort();
+  return JSON.stringify([out, weg]);
+}
+function urenTijd(recs, del) {
+  let m = -Infinity;
+  Object.keys(recs || {}).forEach(k => { const t = Date.parse((recs[k] || {}).updated || ""); if (Number.isFinite(t) && t > m) m = t; });
+  Object.keys(del || {}).forEach(k => { const t = Date.parse(del[k] || ""); if (Number.isFinite(t) && t > m) m = t; });
+  return Number.isFinite(m) ? new Date(m).toISOString() : "";
+}
+function tijdVan(map) {
+  let m = -Infinity;
+  Object.keys(map || {}).forEach(k => {
+    const v = map[k];
+    const t = Date.parse(v && typeof v === "object" ? (v.at || v.updated || "") : v);
+    if (Number.isFinite(t) && t > m) m = t;
+  });
+  return Number.isFinite(m) ? new Date(m).toISOString() : "";
+}
+function vrijGelijk(a, b) {
+  const ka = Object.keys(a || {}).filter(k => validDayKey(k) && a[k]).sort();
+  const kb = Object.keys(b || {}).filter(k => validDayKey(k) && b[k]).sort();
+  if (ka.join() !== kb.join()) return false;
+  // true (oude telefoon) is een onbekende soort en wijkt niet af van een soort.
+  return ka.every(k => typeof a[k] !== "string" || typeof b[k] !== "string" || a[k] === b[k]);
+}
+function syncVergelijkPc(d) {
+  const ts = v => { const t = Date.parse(v); return Number.isFinite(t) ? t : -Infinity; };
+  const rijen = [];
+  const voeg = (naam, gelijk, lTijd, pTijd) => {
+    const l = cleanStamp(lTijd), p = cleanStamp(pTijd);
+    if (gelijk) rijen.push([naam, "gelijk", ts(p) > ts(l) ? p : l]);
+    else if (ts(p) > ts(l)) rijen.push([naam, "pc", p || l]);
+    else rijen.push([naam, "telefoon", l || p]);
+  };
+  const pcRecs = cleanRecords(d.records), pcDel = cleanDeleted(d.deleted);
+  voeg("Uren", urenStand(state.records, state.deleted) === urenStand(pcRecs, pcDel), urenTijd(state.records, state.deleted), urenTijd(pcRecs, pcDel));
+  voeg("Vrije dagen", vrijGelijk(state.vrij, d.vrij), tijdVan(state.vrijAt), tijdVan(d.vrijMeta));
+  const pcRate = schoonBedrag(d.rate);
+  voeg("Tarief", Number.isFinite(pcRate) && Math.abs(pcRate - state.rate) < 1e-9, state.rateAt, d.rateAt);
+  const pcLoon = cleanLoon(d.loon || {}), lLoon = cleanLoon(state.loon);
+  voeg("Loon teller", pcLoon.sinds === lLoon.sinds && pcLoon.doel === lLoon.doel, lLoon.at, pcLoon.at || d.written);
+  [["deposits", cleanDeposits], ["corrections", cleanCorrections], ["adressen", cleanAdressen]].forEach(([veld, clean]) => {
+    if (!d[veld] || typeof d[veld] !== "object") return;
+    voeg(INST_NAAM[veld], JSON.stringify(clean(d[veld])) === JSON.stringify(clean(state[veld])), state[veld + "At"], d[veld + "At"]);
+  });
+  return rijen;
+}
 /* Eén pc-snapshot verwerken, of die nu via ntfy of via de cloud kwam. */
 function verwerkPcSnapshot(best, force, beschermKey, editorOpen, bron) {
   const tijd = new Date(best.written).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" });
@@ -3986,6 +4129,7 @@ function verwerkPcSnapshot(best, force, beschermKey, editorOpen, bron) {
   // Versie van de pc-app en de pc-weekminuten onthouden voor de controles.
   state.pcVer = typeof best.app === "string" ? best.app : "";
   state.pcWeek = pcWeekVanSnapshot(best, new Date());
+  state.syncControle = { at: best.written, rijen: syncVergelijkPc(best) };   // vergelijk vóór het samenvoegen
   const m = mergePc(best, force, beschermKey);
   skipDelCount = m.skipDel; state.lastPc = best.written; state.lastSyncError = "";
   bewaarConflicten(m.conflicts, best.written);
@@ -4063,11 +4207,88 @@ function updatePcMelding() {
   const tekst = pcAppMelding();
   el.hidden = !tekst; el.textContent = tekst || "";
 }
+function toonSyncControle() {
+  const box = $("syncControleBox");
+  if (!box) return;
+  const c = state.syncControle;
+  if (!state.pair || !c) { box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false;
+  box.innerHTML = "";
+  const kop = document.createElement("p");
+  kop.style.margin = "0 0 4px"; kop.style.fontWeight = "600";
+  kop.textContent = "Sync-controle (pc-stand van " + new Date(c.at).toLocaleString("nl-BE") + ")";
+  box.appendChild(kop);
+  const uitleg = { gelijk: "gelijk", pc: "wijkt af — pc was nieuwer, overgenomen", telefoon: "wijkt af — telefoon is nieuwer, gaat naar pc" };
+  c.rijen.forEach(r => {
+    const regel = document.createElement("div");
+    regel.textContent = r[0] + ": " + (uitleg[r[1]] || r[1])
+      + (r[2] ? " • laatst gewijzigd " + new Date(r[2]).toLocaleString("nl-BE") : " • nog niet gewijzigd");
+    box.appendChild(regel);
+  });
+}
+function keuzeWaarde(k) {
+  if (k.v === "rate") return "€ " + nl(k.pc);
+  if (k.v === "deposits") return Object.keys(k.pc || {}).length + " maanden";
+  if (k.v === "corrections") return Object.keys(k.pc || {}).length + " dagen";
+  return Object.keys(k.pc || {}).length + " klanten";
+}
+function toonInstKeuzes() {
+  const box = $("instKeuzeBox"), lijst = $("instKeuzeLijst");
+  if (!box || !lijst) return;
+  const kz = Array.isArray(state.instKeuzes) ? state.instKeuzes : [];
+  if (!state.pair || !kz.length) { box.hidden = true; lijst.innerHTML = ""; return; }
+  box.hidden = false; lijst.innerHTML = "";
+  kz.forEach(k => {
+    const rij = document.createElement("div");
+    rij.style.margin = "0 0 10px";
+    const p = document.createElement("p");
+    p.style.margin = "0 0 4px";
+    p.textContent = (INST_NAAM[k.v] || k.v) + ": de pc heeft " + keuzeWaarde(k) + ". Wat klopt?";
+    const knoppen = document.createElement("div");
+    knoppen.className = "btns";
+    [["Gebruik pc", true], ["Gebruik telefoon", false]].forEach(([label, vanPc]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = label;
+      b.addEventListener("click", () => pasInstKeuzeToe(k, vanPc));
+      knoppen.appendChild(b);
+    });
+    rij.append(p, knoppen);
+    lijst.appendChild(rij);
+  });
+}
+function pasInstKeuzeToe(k, vanPc) {
+  const nu = new Date().toISOString();
+  if (k.v === "rate") {
+    const pcRate = schoonBedrag(k.pc);
+    if (vanPc && Number.isFinite(pcRate) && Math.abs(pcRate - state.rate) > 1e-9) {
+      let h = cleanRateHistory(state.rateHistory);
+      if (!h.length) {
+        const keys = Object.keys(state.records).filter(validDayKey).sort();
+        h = [{ from: keys[0] || iso(new Date()), rate: state.rate }];
+      }
+      const today = iso(new Date());
+      h = h.filter(x => x.from !== today);
+      h.push({ from: today, rate: pcRate });
+      h.sort((a, b) => a.from.localeCompare(b.from));
+      state.rateHistory = h;
+      state.rate = pcRate;
+    }
+    state.rateAt = nu;
+  } else if (k.v === "deposits" || k.v === "corrections" || k.v === "adressen") {
+    if (vanPc && k.pc && typeof k.pc === "object") state[k.v] = k.pc;
+    state[k.v + "At"] = nu;
+  } else return;
+  state.instKeuzes = (state.instKeuzes || []).filter(x => x && x.v !== k.v);
+  markDirty(); saveState(); render(); setPairStatus();
+  toast(vanPc ? "Waarde van de pc overgenomen." : "Waarde van de telefoon blijft.");
+}
 function setPairStatus(t) {
   $("pairRow").style.display = state.pair ? "none" : "flex";
   $("unpair").style.display = state.pair ? "" : "none";
   $("pcForce").style.display = state.pair && skipDelCount ? "" : "none";
   $("syncNow").style.display = state.pair ? "" : "none";
+  const scb = $("syncControleBtn");
+  if (scb) scb.style.display = state.pair ? "" : "none";
   const base = !state.pair ? "" : t || (state.dirty ? "Wacht op verzending…"
     : (state.lastSent ? "Verzonden " + new Date(state.lastSent).toLocaleTimeString("nl-BE") : "Gekoppeld") + (state.fp ? " • controlegetal " + state.fp : ""));
   $("pairStatus").textContent = base + (state.pair && pullNote ? " • " + pullNote : "");
@@ -4132,6 +4353,8 @@ function setPairStatus(t) {
       if (arr.length > 12) { const li = document.createElement("li"); li.textContent = "… en " + (arr.length - 12) + " meer"; clist.appendChild(li); }
     }
   }
+  toonSyncControle();
+  toonInstKeuzes();
   zetSyncBolletje();
 }
 async function syncNu() {
@@ -4264,7 +4487,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v110";
+const APP_VER = "v111";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
@@ -4425,6 +4648,7 @@ $("cloudLos").addEventListener("click", () => {
   toast("Cloud-back-up uitgezet.");
 });
 $("syncNow").addEventListener("click", syncNu);
+$("syncControleBtn").addEventListener("click", async () => { await syncNu(); toonSyncControle(); });
 $("appVer").textContent = APP_VER;
 $("verNow").textContent = APP_VER;
 
