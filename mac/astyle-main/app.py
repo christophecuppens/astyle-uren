@@ -1857,7 +1857,9 @@ class WorkHoursApp:
             c = self.scatter_canvas
             w, h = max(c.winfo_width(), 1000), max(c.winfo_height(), 400)
             max_h = max(45, max((hours for _wn, _start, hours, _pay in weeks), default=0) * 1.12)
-            left, top, pw, ph = self._draw_axes(c, max_h, w, h, bottom=66)
+            # Extra ruimte boven de grafiek: de legenda staat op een eigen
+            # regel onder de titel, zodat hij de titeltekst niet raakt.
+            left, top, pw, ph = self._draw_axes(c, max_h, w, h, top=58, bottom=66)
             threshold_y = top + ph - (40 / max_h) * ph
             c.create_line(left, threshold_y, left+pw, threshold_y, fill="#64748b", dash=(4, 3), width=1)
             c.create_text(left+pw-4, threshold_y-7, text="40 uur", anchor="e", fill="#64748b", font=("SF Pro Text", 10))
@@ -1884,12 +1886,13 @@ class WorkHoursApp:
                                             f"Week {wn}\n{hours:.1f} uur\n{money(hours*self.rate)}"))
                 c.create_text(x, top+ph+17, text=str(wn), fill="#111111", font=("SF Pro Text", 8))
             c.create_text(left, 12, text=f"{year}  •  Druk/rustig: gestippeld + vierkant <40 uur; vol + rond ≥40 uur", anchor="w", fill="#0f172a", font=("SF Pro Text", 12, "bold"))
-            c.create_line(left+pw-255, 20, left+pw-235, 20, fill="#111111", width=2, dash=(4, 3))
-            c.create_rectangle(left+pw-248, 17, left+pw-242, 23, fill="white", outline="#111111")
-            c.create_text(left+pw-230, 20, text="<40", anchor="w", fill="#111111", font=("SF Pro Text", 10))
-            c.create_line(left+pw-175, 20, left+pw-155, 20, fill="#111111", width=2)
-            c.create_oval(left+pw-168, 17, left+pw-162, 23, fill="#111111", outline="#111111")
-            c.create_text(left+pw-150, 20, text="≥40", anchor="w", fill="#111111", font=("SF Pro Text", 10))
+            # Legenda op een eigen regel onder de titel, rechts uitgelijnd.
+            c.create_line(left+pw-255, 36, left+pw-235, 36, fill="#111111", width=2, dash=(4, 3))
+            c.create_rectangle(left+pw-248, 33, left+pw-242, 39, fill="white", outline="#111111")
+            c.create_text(left+pw-230, 36, text="<40", anchor="w", fill="#111111", font=("SF Pro Text", 10))
+            c.create_line(left+pw-175, 36, left+pw-155, 36, fill="#111111", width=2)
+            c.create_oval(left+pw-168, 33, left+pw-162, 39, fill="#111111", outline="#111111")
+            c.create_text(left+pw-150, 36, text="≥40", anchor="w", fill="#111111", font=("SF Pro Text", 10))
         except Exception:
             self._chart_fout(self.scatter_canvas, "Drukke/rustige weken")
 
