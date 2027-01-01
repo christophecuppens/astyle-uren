@@ -4183,7 +4183,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v107";
+const APP_VER = "v108";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
@@ -4206,6 +4206,30 @@ function toonUpdateMelding() {
   bar.hidden = false;
 }
 function verbergUpdateMelding() { const bar = $("updateBar"); if (bar) bar.hidden = true; }
+let autoUpdateBezig = false;
+function veldActief() {
+  const a = document.activeElement;
+  return !!(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable));
+}
+function autoUpdateAlGeprobeerd(ver) {
+  try { return sessionStorage.getItem("werkuren.autoUpdate") === ver; } catch (e) { return false; }
+}
+// Nieuwe versie gevonden: werk vanzelf bij. Typ je nog in een veld, dan wacht de app even.
+async function autoUpdate() {
+  if (autoUpdateBezig || !nieuwsteVersie) return;
+  if (veldActief()) { setTimeout(autoUpdate, 3000); return; }
+  if (autoUpdateAlGeprobeerd(nieuwsteVersie)) { toonUpdateMelding(); return; }
+  autoUpdateBezig = true;
+  try { sessionStorage.setItem("werkuren.autoUpdate", nieuwsteVersie); } catch (e) {}
+  zetUpdateStatus("Bijwerken naar " + nieuwsteVersie + "…");
+  try { flush(); } catch (e) {}
+  try { const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); } catch (e) {}
+  try {
+    const regs = navigator.serviceWorker ? await navigator.serviceWorker.getRegistrations() : [];
+    await Promise.all(regs.map(r => r.update().catch(() => {})));
+  } catch (e) {}
+  location.reload();
+}
 async function controleerUpdate(handmatig) {
   if (handmatig) zetUpdateStatus("Controleren…");
   try {
@@ -4217,6 +4241,9 @@ async function controleerUpdate(handmatig) {
       nieuwsteVersie = v.version;
       zetUpdateStatus("Nieuwe versie " + v.version + " gevonden. Je hebt nu " + APP_VER + ".");
       toonUpdateMelding();
+      zetUpdateKnop();
+      autoUpdate();
+      return;
     } else {
       nieuwsteVersie = "";
       zetUpdateStatus("Je hebt de nieuwste versie (" + APP_VER + ").");
@@ -4244,8 +4271,10 @@ $("checkUpdate").addEventListener("click", () => {
 $("updateNow").addEventListener("click", werkBij);
 // Kom je terug in de app, kijk dan opnieuw of er een nieuwe versie is.
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && !nieuwsteVersie) controleerUpdate(false);
+  if (document.visibilityState === "visible") controleerUpdate(false);
 });
+// Ook als de app lang open blijft staan: elke 5 minuten kijken of er een nieuwe versie is.
+setInterval(() => { if (document.visibilityState === "visible") controleerUpdate(false); }, 5 * 60 * 1000);
 $("backupRestore").addEventListener("click", herstelBackup);
 $("backupFile").addEventListener("click", bewaarBackupBestand);
 $("cloudKoppel").addEventListener("click", () => {
