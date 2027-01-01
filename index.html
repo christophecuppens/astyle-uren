@@ -38,7 +38,7 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; font-size: 16px; -webkit-font-smoothing: antialiased; }
-  header { display: flex; align-items: center; gap: 12px; background: var(--navy); color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px; }
+  header { display: flex; flex-wrap: wrap; row-gap: 8px; align-items: center; gap: 12px; background: var(--navy); color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 14px; }
   .logo { width: 38px; height: 38px; border-radius: 9px; flex: none; }
   header .badge-btn { margin-left: auto; min-height: 34px; padding: 6px 10px; font-size: 13px; background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.4); }
   header .badge-status { margin-left: auto; font-size: 12px; color: var(--navy-2); }
@@ -196,6 +196,12 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   .row2 { display: flex; gap: 10px; align-items: flex-end; }
   .row2 > div { flex: 1; }
   .row2 .tdash { flex: none; height: 44px; display: flex; align-items: center; font-size: 20px; line-height: 1; color: var(--muted); }
+  /* Het streepje tussen de uren is een knop: het cijfertoetsenbord van de iPhone heeft geen streepje. */
+  .row2 button.tdash { width: 38px; min-height: 44px; padding: 0; border-radius: 10px; background: var(--bg); border: 1px solid var(--line);
+    color: var(--navy); font-weight: 700; cursor: pointer; }
+  .row2 button.tdash:active { background: var(--navy); border-color: var(--navy); color: #fff; }
+  html[data-thema="donker"] .row2 button.tdash { color: #a9c8f0; }
+  html[data-thema="donker"] .row2 button.tdash:active { background: #7aa7e0; border-color: #7aa7e0; color: #0e1620; }
   .duur { font-size: 14px; font-weight: 600; color: var(--muted); margin-top: 8px; }
   .duur b { color: var(--text); font-variant-numeric: tabular-nums; }
   .duur:empty { display: none; }
@@ -2203,8 +2209,8 @@ function buildEditor(key, rec) {
 
   ed.innerHTML =
     '<div class="row2">' +
-      '<div><label for="f-start">Beginuur</label><input id="f-start" inputmode="decimal" autocomplete="off"></div>' +
-      '<span class="tdash" aria-hidden="true">&ndash;</span>' +
+      '<div><label for="f-start">Beginuur</label><input id="f-start" inputmode="decimal" autocomplete="off" placeholder="8-16"></div>' +
+      '<button type="button" class="tdash" id="f-streep" aria-label="Streepje voor een bereik, zoals 8-16" title="Bereik: 8-16">&ndash;</button>' +
       '<div><label for="f-end">Einduur</label><input id="f-end" inputmode="decimal" autocomplete="off"></div>' +
     '</div>' +
     '<div class="duur" id="f-duur" aria-live="polite"></div>' +
@@ -2245,6 +2251,22 @@ function buildEditor(key, rec) {
     toonUurWaarschuwing(); schedule();
   }));
   ["start", "end"].forEach(k => editorRefs[k].addEventListener("input", toonUurWaarschuwing));
+  // Tik op het streepje tussen de uren: dan typ je "8-16" met alleen cijfers.
+  const streep = q("#f-streep");
+  let streepLaatst = 0;
+  const zetStreep = () => {
+    const a = editorRefs.start, b = editorRefs.end, actief = document.activeElement;
+    const doel = (actief === a || actief === b) ? actief : a;
+    if (doel === a && !a.value.trim()) { a.focus(); return; }   // nog niets getypt: alleen naar Beginuur
+    const begin = typeof doel.selectionStart === "number" ? doel.selectionStart : doel.value.length;
+    const eind = typeof doel.selectionEnd === "number" ? doel.selectionEnd : begin;
+    doel.setRangeText("-", begin, eind, "end");
+    doel.focus();
+    toonUurWaarschuwing();
+  };
+  // pointerdown met preventDefault: het toetsenbord blijft open en de cursor blijft staan.
+  streep.addEventListener("pointerdown", e => { e.preventDefault(); streepLaatst = Date.now(); zetStreep(); });
+  streep.addEventListener("click", () => { if (Date.now() - streepLaatst < 600) return; zetStreep(); });
   renderChips();
   toonUurWaarschuwing();
   toonAankoopTotaal();
@@ -3991,7 +4013,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v102";
+const APP_VER = "v103";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
