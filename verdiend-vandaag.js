@@ -7,7 +7,7 @@ const NTFY = "https://ntfy.envs.net/";
 const UURLOON_FALLBACK = 13;
 const REFRESH_MINUTEN = 5;                   // vraag elke 5 minuten; iOS beslist uiteindelijk
 const SYNC_MINUTEN = REFRESH_MINUTEN;        // één gedeelde ophaalronde per 5 minuten
-const VERSIE = "27";                         // staat in de voetregel van de widget
+const VERSIE = "28";                         // staat in de voetregel van de widget
 // Een tik op de widget opent de app op de week van vandaag.
 const APP_URL = "https://christophecuppens.github.io/astyle-uren/?fromWidget=1";
 // Nieuwste code van dit script (voor de knop "Bijwerken" in de app).
@@ -469,10 +469,10 @@ if (!gestopt) {
 // ── Gegevens ophalen ─────────────────────────────────────────
 
 const nu = new Date();
-const vandaag = dateKey(nu);
+vandaag = dateKey(nu);
 const slot = syncSlot(nu);
 const info = { fout: null, cached: false, oud: false, geenStart: false, yearMin: null, yearPay: null };
-const oud = readCache();
+oud = readCache();
 // Alleen een verse cache (minder dan 90 seconden oud) delen. Zo kan een oude
 // momentopname een nieuw bericht uit de app (bijv. een ingevuld einduur) niet
 // een hele 5-minutenronde tegenhouden.
@@ -519,7 +519,7 @@ if (oud && oud.date === vandaag) {
 // Kies het nieuwste bericht mét een geldig beginuur. Hetzelfde algoritme als
 // de lockscreen-widget, zodat beide widgets altijd hetzelfde bedrag tonen.
 // Een bewuste wissing (clear) gaat wél overheen.
-const metStart = vanVandaag.filter(function (b) { return !!startUit(b.d); });
+const metStart = vanVandaag.filter(function (b) { return !!startUit(b.d, vandaag); });
 const wissing = vanVandaag
   .filter(function (b) { return b.d.clear === true; })
   .sort(function (a, b) { return b.tijd - a.tijd; })[0];
