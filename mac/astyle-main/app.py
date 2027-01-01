@@ -1706,11 +1706,10 @@ class WorkHoursApp:
 
     def _year_week_data(self, year):
         result = []
+        # 1 januari kan in de laatste week van het vorige ISO-jaar vallen
+        # (soms week 53). Die week telt gewoon mee, met alleen de dagen van
+        # dit kalenderjaar, net als in de jaartabel en de hittekaart.
         start = monday_of(date(year, 1, 1))
-        # 1 januari kan in de laatste week van het vorige ISO-jaar vallen;
-        # die week (soms week 53) niet als eerste balk van dit jaar tonen.
-        if start.isocalendar().year != year:
-            start += timedelta(days=7)
         end = date(year, 12, 31)
         while start <= end:
             hours = sum(self._day_hours(self._record(start + timedelta(days=i)))
@@ -1863,8 +1862,10 @@ class WorkHoursApp:
             c.create_line(left, threshold_y, left+pw, threshold_y, fill="#64748b", dash=(4, 3), width=1)
             c.create_text(left+pw-4, threshold_y-7, text="40 uur", anchor="e", fill="#64748b", font=("SF Pro Text", 10))
             coords = []
-            for wn, _start, hours, _pay in weeks:
-                x = left + ((wn-1)/(max(1, len(weeks)-1)))*pw if len(weeks) > 1 else left + pw/2
+            for i, (wn, _start, hours, _pay) in enumerate(weeks):
+                # Positie op volgorde, niet op weeknummer: de eerste week van
+                # een jaar kan week 53 van het vorige jaar zijn.
+                x = left + (i/(max(1, len(weeks)-1)))*pw if len(weeks) > 1 else left + pw/2
                 y = top + ph - (hours/max_h)*ph
                 coords.append((wn, hours, x, y, self._week_norm(_start)))
             # Zwart-wit herkenbaar: rustige weken (<40) gestippeld + vierkant;
