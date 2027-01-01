@@ -13,6 +13,9 @@ if [ -n "$APP" ]; then ok "adres/index.html APP_VERSIE: $APP"; else mis "adres/i
 SW=$(sed -n 's/^const CACHE = "astyle-adressen-v\([0-9][0-9]*\)";.*/\1/p' adres/sw.js | head -n 1)
 if [ "$SW" = "$APP" ]; then ok "adres/sw.js CACHE: astyle-adressen-v$SW"; else mis "adres/sw.js cache is astyle-adressen-v$SW, verwacht v$APP"; fi
 
+VERSIE=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"v\([0-9][0-9]*\)".*/\1/p' adres/versie.json | head -n 1)
+if [ "$VERSIE" = "$APP" ]; then ok "adres/versie.json: v$VERSIE"; else mis "adres/versie.json is v$VERSIE, verwacht v$APP"; fi
+
 if node --check adres/sw.js >/dev/null 2>&1; then ok "adres/sw.js: syntax in orde"; else mis "adres/sw.js: syntaxfout"; fi
 if [ -f adres/index.html ]; then ok "adres/index.html: aanwezig"; else mis "adres/index.html ontbreekt"; fi
 
@@ -24,6 +27,15 @@ elif [ "$LIVE" = "$APP" ]; then
   ok "live site adres-app: v$LIVE"
 else
   mis "live site toont v$LIVE, verwacht v$APP"
+fi
+
+LIVE_V=$(curl -fsS -m 15 "https://christophecuppens.github.io/astyle-uren/adres/versie.json?t=$(date +%s)" 2>/dev/null | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"v\([0-9][0-9]*\)".*/\1/p' | head -n 1)
+if [ -z "$LIVE_V" ]; then
+  let_op "live adres/versie.json niet bereikbaar; niet gecontroleerd."
+elif [ "$LIVE_V" = "$APP" ]; then
+  ok "live site adres/versie.json: v$LIVE_V"
+else
+  mis "live adres/versie.json toont v$LIVE_V, verwacht v$APP"
 fi
 
 if [ -n "$(git status --porcelain 2>/dev/null | grep -v '^??' | grep '^.. adres/')" ]; then

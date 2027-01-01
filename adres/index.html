@@ -69,10 +69,13 @@
   textarea { min-height: 72px; resize: vertical; }
   .search { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 12; display: flex; gap: 8px; align-items: center;
     background: var(--bg); padding: 8px 0 10px; margin: -8px 0 12px; }
-  .updbalk { display: block; width: 100%; border: 0; border-radius: 0; background: #176b45; color: #fff; font-weight: 600;
-    font-size: 15px; padding: 10px 14px; min-height: 42px; text-align: center; }
-  .updbalk:active { transform: none; }
-  .updbalk[hidden] { display: none; }
+  /* Melding bovenaan als er een nieuwe versie klaarstaat. */
+  .updbar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 8px); z-index: 30; display: flex; align-items: center; gap: 10px;
+    background: var(--navy); color: #fff; border-radius: var(--r-sm); padding: 10px 12px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(15,23,42,.25); font-size: 14px; }
+  .updbar[hidden] { display: none; }
+  .updbar span { flex: 1; }
+  .updbar button { background: #fff; color: var(--navy); border-color: #fff; font-weight: 700; min-height: 38px; padding: 6px 14px; }
+  .updbar button:active { transform: none; }
   .search input { flex: 1; min-width: 0; -webkit-appearance: none; appearance: none; }
   .search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
   .search button { flex: none; width: 46px; padding: 0; font-size: 18px; color: var(--muted); }
@@ -377,8 +380,11 @@
   <button type="button" id="themaKnop" class="kopknop kopicoon" aria-label="Weergave" title="Weergave">&#9680;</button>
   <button type="button" id="backupKnop" class="kopknop">Back-up</button>
 </header>
-<button type="button" id="nieuwVersie" class="updbalk" hidden>Nieuwe versie staat klaar. Tik om te herladen.</button>
 <main>
+  <div class="updbar" id="updateBar" hidden role="status" aria-live="polite">
+    <span>Nieuwe versie <b id="updateVer"></b> staat klaar.</span>
+    <button type="button" id="updateNow">Bijwerken</button>
+  </div>
   <p class="waarschuwing" id="cloudWaarschuwing" role="status" hidden></p>
   <p class="waarschuwing" id="bestandWaarschuwing" role="status" hidden></p>
   <p class="waarschuwing" id="offlineWaarschuwing" role="status" hidden></p>
@@ -645,7 +651,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "77";
+const APP_VERSIE = "78";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 const PRULLEN_KEY = "astyle-adressen.prullenbak.v1";
@@ -3713,15 +3719,46 @@ try {
     else openKaart();
   }
 } catch (e) {}
+/* ---------- versie en update ---------- */
+// APP_VERSIE staat in dit bestand zelf. Daardoor zie je een update ook als de
+// service-worker nog een oude versie uit de cache toont.
+const versieNummer = Astyle.versieNummer;
+let nieuwsteVersie = "";
+let wachtendeUpdate = null;
+function toonUpdateMelding() {
+  const bar = $("updateBar"), ver = $("updateVer");
+  if (!bar) return;
+  if (ver) ver.textContent = nieuwsteVersie;
+  bar.hidden = false;
+}
+function verbergUpdateMelding() { const bar = $("updateBar"); if (bar) bar.hidden = true; }
+async function controleerUpdate() {
+  try {
+    const r = await fetch("versie.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const v = await r.json();
+    if (v && v.version && versieNummer(v.version) > versieNummer(APP_VERSIE)) {
+      nieuwsteVersie = v.version;
+      toonUpdateMelding();
+    }
+  } catch (e) {}
+}
+async function werkBij() {
+  if (wachtendeUpdate) { wachtendeUpdate.postMessage({ type: "SKIP_WAITING" }); setTimeout(() => location.reload(), 1200); return; }
+  try { const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); } catch (e) {}
+  try {
+    const regs = navigator.serviceWorker ? await navigator.serviceWorker.getRegistrations() : [];
+    await Promise.all(regs.map(r => r.update().catch(() => {})));
+  } catch (e) {}
+  location.reload();
+}
+$("updateNow").addEventListener("click", werkBij);
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    let wachtende = null, herlaad = false;
-    const toonUpdate = w => { wachtende = w; $("nieuwVersie").hidden = false; };
-    $("nieuwVersie").addEventListener("click", () => {
-      if (wachtende) { herlaad = true; wachtende.postMessage({ type: "SKIP_WAITING" }); setTimeout(() => location.reload(), 1200); }
-      else location.reload();
-    });
+    let herlaad = false;
+    const toonUpdate = w => { wachtendeUpdate = w; toonUpdateMelding(); };
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (herlaad) location.reload(); });
+    $("updateNow").addEventListener("click", () => { herlaad = true; });
     navigator.serviceWorker.register("sw.js").then(reg => {
       if (reg.waiting) toonUpdate(reg.waiting);
       reg.addEventListener("updatefound", () => {
@@ -3737,6 +3774,11 @@ if ("serviceWorker" in navigator) {
     }).catch(() => {});
   });
 }
+// Controleer bij openen en als je terug in de app komt of er een nieuwe versie is.
+controleerUpdate();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && $("updateBar").hidden) controleerUpdate();
+});
 </script>
 </body>
 </html>
