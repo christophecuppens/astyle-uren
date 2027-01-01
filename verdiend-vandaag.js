@@ -7,9 +7,11 @@ const NTFY = "https://ntfy.envs.net/";
 const UURLOON_FALLBACK = 13;
 const REFRESH_MINUTEN = 5;                   // vraag elke 5 minuten; iOS beslist uiteindelijk
 const SYNC_MINUTEN = REFRESH_MINUTEN;        // één gedeelde ophaalronde per 5 minuten
-const VERSIE = "24";                         // staat in de voetregel van de widget
+const VERSIE = "27";                         // staat in de voetregel van de widget
 // Een tik op de widget opent de app op de week van vandaag.
 const APP_URL = "https://christophecuppens.github.io/astyle-uren/?fromWidget=1";
+// Nieuwste code van dit script (voor de knop "Bijwerken" in de app).
+const BRON_URL = "https://raw.githubusercontent.com/christophecuppens/astyle-uren/main/verdiend-vandaag.js";
 
 const fm = FileManager.local();
 const cachePath = fm.joinPath(fm.documentsDirectory(), "werkuren-widget-cache.json");
@@ -82,7 +84,8 @@ function bijgewerktTekst(ms, nu) {
   const tijd = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const zelfdeDag = d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
   if (zelfdeDag) return `bijgewerkt ${tijd}`;
-  return `bijgewerkt ${pad(d.getDate())}-${pad(d.getMonth() + 1)} ${tijd}`;
+  if (d.getFullYear() === n.getFullYear()) return `bijgewerkt ${pad(d.getDate())}-${pad(d.getMonth() + 1)} ${tijd}`;
+  return `bijgewerkt ${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${tijd}`;
 }
 // ntfy bewaart berichten ongeveer 12 uur. Is het getoonde bericht ouder, dan
 // staat er "oud" bij zodat oude cijfers niet als actueel doorgaan.
@@ -160,7 +163,9 @@ function berichtenUitCache(c, datum) {
       rate: c.rate, at: at }, tijd: at });
   }
   if (typeof c.pcYearMin === "number") {
-    uit.push({ d: { source: "pc", yearMin: c.pcYearMin, yearPay: c.pcYearPay, at: at }, tijd: at });
+    uit.push({ d: { source: "pc", year: c.pcYear || Number(String(c.date || "").slice(0, 4)),
+      yearMin: c.pcYearMin, yearPay: c.pcYearPay,
+      at: Number(c.pcYearAt) || at }, tijd: at });
   }
   return uit;
 }
@@ -375,10 +380,92 @@ async function vraagKoppelcode(huidig) {
   return code;
 }
 
+// ── Zelf bijwerken ───────────────────────────────────────────
+// De nieuwste code staat op GitHub. Voer dit script met de hand uit in de
+// Scriptable-app (niet in de widget) en er verschijnt een knop "Bijwerken"
+// als er nieuwere code klaarstaat. In een widget gebeurt er niets.
+function versieNummer(v) {
+  const m = String(v || "").match(/\d+/);
+  return m ? Number(m[0]) : 0;
+}
+
+async function haalBron() {
+  const req = new Request(`${BRON_URL}?_=${Date.now()}`);
+  req.timeoutInterval = 12;
+  const tekst = await req.loadString();
+  if (!tekst) return null;
+  if (req.response && req.response.statusCode !== 200) return null;
+  const m = tekst.match(/const VERSIE\s*=\s*["']([^"']+)["']/);
+  if (!m) return null;   // geen geldige widget-code
+  return { versie: m[1], code: tekst };
+}
+
+function schrijfEigenScript(code) {
+  const paden = [];
+  try { if (module && module.filename) paden.push(module.filename); } catch (error) {}
+  const naam = Script.name() + ".js";
+  try { paden.push(FileManager.iCloud().joinPath(FileManager.iCloud().documentsDirectory(), naam)); } catch (error) {}
+  try { paden.push(FileManager.local().joinPath(FileManager.local().documentsDirectory(), naam)); } catch (error) {}
+
+  const managers = [];
+  try { managers.push(FileManager.iCloud()); } catch (error) {}
+  try { managers.push(FileManager.local()); } catch (error) {}
+
+  for (const pad of paden) {
+    for (const m of managers) {
+      try {
+        if (m.fileExists(pad)) {
+          m.writeString(pad, code);   // overschrijft dit script
+          return pad;
+        }
+      } catch (error) { /* probeer de volgende */ }
+    }
+  }
+  throw new Error("scriptbestand niet gevonden");
+}
+
+async function controleerUpdate() {
+  if (config.runsInWidget) return false;
+  let bron = null;
+  try { bron = await haalBron(); } catch (error) { return false; }   // geen verbinding: gewoon verder
+  if (!bron || versieNummer(bron.versie) <= versieNummer(VERSIE)) return false;
+
+  const vraag = new Alert();
+  vraag.title = "Nieuwe code";
+  vraag.message = `Versie ${bron.versie} staat klaar (nu v${VERSIE}). Wil je bijwerken?`;
+  vraag.addAction(`Bijwerken naar v${bron.versie}`);
+  vraag.addCancelAction("Niet nu");
+  if (await vraag.presentAlert() !== 0) return false;
+
+  try {
+    schrijfEigenScript(bron.code);
+  } catch (error) {
+    const fout = new Alert();
+    fout.title = "Bijwerken mislukt";
+    fout.message = String((error && error.message) || error);
+    fout.addAction("OK");
+    await fout.presentAlert();
+    return false;
+  }
+
+  const klaar = new Alert();
+  klaar.title = "Bijgewerkt";
+  klaar.message = `De widget is nu v${bron.versie}. Veeg Scriptable weg en open het opnieuw.`;
+  klaar.addAction("OK");
+  await klaar.presentAlert();
+  return true;
+}
+
 let koppelcode = leesKoppelcode();
-if (!config.runsInWidget) koppelcode = await vraagKoppelcode(koppelcode);
+let gestopt = false;
+if (!config.runsInWidget) {
+  // Eerst kijken of er nieuwere code klaarstaat; anders de koppelcode vragen.
+  if (await controleerUpdate()) gestopt = true;
+  else koppelcode = await vraagKoppelcode(koppelcode);
+}
 const sleutel = koppelcode ? sleutelsUit(koppelcode) : null;
 
+if (!gestopt) {
 // ── Gegevens ophalen ─────────────────────────────────────────
 
 const nu = new Date();
@@ -446,6 +533,16 @@ if (metStart.length && (!wissing || metStart[0].tijd > wissing.tijd)) {
   data = vanVandaag[0].d;                    // nog geen beginuur ingevuld
 }
 
+// Het jaar waar een bericht over gaat. De pc stuurt 'year' mee; bij een ouder
+// pc-bericht leiden we het af uit 'date'. Zo telt het jaartotaal van vorig
+// jaar (nog geen 12 uur oud op 1 januari) niet mee als 'Dit jaar'.
+function berichtJaar(d) {
+  const j = Number(d && d.year);
+  if (Number.isFinite(j) && j >= 2000 && j <= 2100) return j;
+  const m = String((d && d.date) || "").match(/^(\d{4})-/);
+  return m ? Number(m[1]) : 0;
+}
+
 // De pc stuurt het volledige jaartotaal als los bericht (alleen één getal).
 // De telefoon bewaart maar ~28 dagen, dus dat cijfer is onvolledig: geef
 // het pc-bericht voorrang. Het veld heet 'dag' zodat het niet als gewoon
@@ -456,17 +553,21 @@ const pcBerichten = berichten
     // mag het hele jaartotaal niet verwerpen. haalBerichten() hanteert al de
     // 5-minuten toekomst-check.
     return b.d && b.d.source === "pc" &&
+      berichtJaar(b.d) === nu.getFullYear() &&
       Date.now() - b.tijd <= 12 * 60 * 60 * 1000 &&
       typeof b.d.yearMin === "number" && isFinite(b.d.yearMin);
   })
   .sort(function (a, b) { return b.tijd - a.tijd; });
 // Als het pc-bericht verlopen is (ntfy bewaart ~12 u), gebruik het laatst
 // goede getal uit de cache in plaats van het onvolledige telefooncijfer.
-const pcYearMin = pcBerichten.length ? pcBerichten[0].d.yearMin :
-  (oud && oud.date === vandaag && typeof oud.pcYearMin === "number" ? oud.pcYearMin : null);
-const pcYearPay = pcBerichten.length && typeof pcBerichten[0].d.yearPay === "number" &&
-    isFinite(pcBerichten[0].d.yearPay) ? pcBerichten[0].d.yearPay :
-  (oud && oud.date === vandaag && typeof oud.pcYearPay === "number" ? oud.pcYearPay : null);
+const pcBron = pcBerichten.length ? pcBerichten[0] : null;
+const pcUitCache = !pcBron && !!(oud && oud.date === vandaag && typeof oud.pcYearMin === "number");
+const pcYearMin = pcBron ? pcBron.d.yearMin : (pcUitCache ? oud.pcYearMin : null);
+const pcYearPay = pcBron && typeof pcBron.d.yearPay === "number" && isFinite(pcBron.d.yearPay) ?
+    pcBron.d.yearPay : (pcUitCache && typeof oud.pcYearPay === "number" ? oud.pcYearPay : null);
+// Wanneer kwam het pc-jaartotaal binnen? Dat kan ouder zijn dan het telefoonbericht.
+const pcYearAt = pcBron ? (Number(pcBron.d.at) || pcBron.tijd) :
+  (pcUitCache ? (Number(oud.pcYearAt) || 0) : 0);
 
 info.cached = !!cacheBron && data === cacheBron.d;
 info.bijgewerkt = Number(data && data.at) || (cacheBron ? cacheBron.tijd : 0) || 0;
@@ -481,6 +582,7 @@ if (data) {
     ((typeof data.yearMin === "number" && isFinite(data.yearMin)) ? data.yearMin : null);
   info.yearPay = pcYearPay !== null ? pcYearPay :
     ((typeof data.yearPay === "number" && isFinite(data.yearPay)) ? data.yearPay : null);
+  info.yearBijgewerkt = (info.yearMin !== null && pcYearAt) ? pcYearAt : info.bijgewerkt;
   if (!info.records) info.oud = true;
   schrijfCache({
     date: vandaag,
@@ -492,6 +594,8 @@ if (data) {
       (oud && typeof oud.pcYearMin === "number" ? oud.pcYearMin : null),
     pcYearPay: pcBerichten.length ? pcYearPay :
       (oud && typeof oud.pcYearPay === "number" ? oud.pcYearPay : null),
+    pcYearAt: pcYearAt,
+    pcYear: nu.getFullYear(),
     at: Number(data.at) || 0, clear: data.clear === true,
     slot: slot, gisterRecords: gisterRecords
   });
@@ -511,10 +615,13 @@ if (data) {
       Number(gisterNacht.d.rate) : UURLOON_FALLBACK;
     info.geenStart = true;
     info.yearMin = pcYearMin;
+    info.yearBijgewerkt = (pcYearMin !== null && pcYearAt) ? pcYearAt : info.bijgewerkt;
     schrijfCache({
       date: vandaag, start: "", end: "", rate: info.tarief,
       records: info.records, yearMin: info.yearMin,
       pcYearMin: pcBerichten.length ? pcYearMin : null,
+      pcYearAt: pcYearAt,
+      pcYear: nu.getFullYear(),
       at: Number(gisterNacht.d.at) || 0, clear: false,
       slot: slot, gisterRecords: gisterRecords
     });
@@ -676,7 +783,7 @@ async function bouwWidget() {
 
   widget.addSpacer(20);
 
-  function addRegel(titel, euro, minuten, override) {
+  function addRegel(titel, euro, minuten, override, subOverride) {
     const regel = widget.addStack();
     regel.layoutHorizontally();
     regel.centerAlignContent();
@@ -691,7 +798,8 @@ async function bouwWidget() {
     waarde.font = Font.boldSystemFont(21);
     waarde.textColor = NAVY;
 
-    const sub = widget.addText(override === undefined ? `${duurTekst(minuten)} uur` : "app bijwerken");
+    const sub = widget.addText(subOverride !== undefined ? subOverride :
+      (override === undefined ? `${duurTekst(minuten)} uur` : "app bijwerken"));
     sub.font = Font.systemFont(12);
     sub.textColor = ZACHT;
   }
@@ -700,11 +808,13 @@ async function bouwWidget() {
   widget.addSpacer(10);
   addRegel("Deze maand", info.euroMaand, info.maandMin);
   widget.addSpacer(10);
-  addRegel("Dit jaar",
+  addRegel(`Dit jaar ${nu.getFullYear()}`,
     info.yearPay !== null ? info.yearPay :
       (info.yearMin === null ? 0 : (info.yearMin / 60) * info.tarief),
     info.yearMin === null ? 0 : info.yearMin,
-    info.yearMin === null ? "—" : undefined);
+    info.yearMin === null ? "—" : undefined,
+    info.yearMin === null ? undefined :
+      `${duurTekst(info.yearMin)} uur · ${bijgewerktTekst(info.yearBijgewerkt, nu)}`);
 
   widget.addSpacer();
 
@@ -738,3 +848,4 @@ if (config.runsInWidget) {
 }
 
 Script.complete();
+}

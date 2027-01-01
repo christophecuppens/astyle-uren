@@ -43,6 +43,48 @@ for f in $(sed -n '/^const FILES = \[/,/^\];/p' sw.js | grep -o '"\./[^"]*"' | t
 done
 if [ -z "$ONTBREEKT" ]; then ok "sw.js bestanden: allemaal aanwezig"; else mis "sw.js noemt bestanden die ontbreken:$ONTBREEKT"; fi
 
+# Jaarfilter in de widgets: een pc-jaartotaal van vorig jaar mag niet als 'Dit jaar' tellen.
+jaarfilter_test() {
+  f="$1"
+  if ! command -v node >/dev/null 2>&1; then
+    let_op "$f: node ontbreekt; jaarfilter niet getest"
+    return
+  fi
+  if node -e '
+const fs = require("fs");
+const src = fs.readFileSync(process.argv[1], "utf8");
+const m = src.match(/function berichtJaar\(d\)\s*\{[\s\S]*?\n\}/);
+if (!m) { console.error("berichtJaar ontbreekt"); process.exit(1); }
+const berichtJaar = new Function("return (" + m[0] + ")")();
+const jaar = new Date().getFullYear();
+const vorig = jaar - 1;
+const gevallen = [
+  [{ date: vorig + "-12-31" }, vorig],
+  [{ date: vorig + "-12-31", year: vorig }, vorig],
+  [{ date: vorig + "-12-31", year: jaar }, jaar],
+  [{ date: jaar + "-01-01" }, jaar],
+  [{ source: "pc", year: jaar, yearMin: 60 }, jaar]
+];
+for (const [d, verwacht] of gevallen) {
+  const uit = berichtJaar(d);
+  if (uit !== verwacht) {
+    console.error(JSON.stringify(d) + " -> " + uit + ", verwacht " + verwacht);
+    process.exit(1);
+  }
+}
+if (!src.includes("berichtJaar(b.d) === nu.getFullYear()")) {
+  console.error("jaarcheck ontbreekt in pcBerichten");
+  process.exit(1);
+}
+' "$f" 2>&1; then
+    ok "$f: jaarfilter werkt"
+  else
+    mis "$f: jaarfilter-test mislukt"
+  fi
+}
+jaarfilter_test verdiend-vandaag.js
+jaarfilter_test verdiend-lockscreen.js
+
 if [ -f mac/astyle-main/versie.json ]; then
   M=$(versie_uit < mac/astyle-main/versie.json)
   if [ "$M" = "$V" ]; then ok "mac/astyle-main/versie.json: $M"; else mis "mac/astyle-main/versie.json is $M, verwacht $V"; fi
