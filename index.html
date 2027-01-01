@@ -916,7 +916,7 @@ const WEBAPP_OPEN_URL = "webapp://christophecuppens.github.io/astyle-uren/";
 const FROM_WIDGET = new URLSearchParams(location.search).get("fromWidget") === "1";
 
 /* ---------- opslag ---------- */
-let state = { records: {}, deleted: {}, vrij: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, adressen: {}, loon: { sinds: "", doel: 1600 }, pcVer: "", pcWeek: null, syncConflicts: [], lastSyncError: "", sentDays: {}, pairAt: "", backupFileAt: "" };
+let state = { records: {}, deleted: {}, vrij: {}, vrijAt: {}, rate: 13, rateHistory: [], lastExport: null, deposits: {}, corrections: {}, adressen: {}, loon: { sinds: "", doel: 1600 }, pcVer: "", pcWeek: null, syncConflicts: [], lastSyncError: "", sentDays: {}, pairAt: "", backupFileAt: "" };
 
 /* ---------- opslag valideren: geen enkele consument mag op vuile data crashen ---------- */
 function validDayKey(k) {
@@ -1028,6 +1028,17 @@ function cleanVrij(raw) {
   if (raw && typeof raw === "object" && !Array.isArray(raw)) Object.keys(raw).forEach(k => { if (validDayKey(k) && raw[k]) out[k] = true; });
   return out;
 }
+/* Per dag wanneer de vrije dag aan of uit ging, zodat de pc dat kan volgen. */
+function cleanVrijAt(raw) {
+  const out = {};
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) Object.keys(raw).forEach(k => {
+    const t = Date.parse(String(raw[k] || ""));
+    if (validDayKey(k) && Number.isFinite(t)) out[k] = new Date(t).toISOString();
+  });
+  return out;
+}
+function zetVrijAan(key) { state.vrij[key] = true; state.vrijAt = state.vrijAt || {}; state.vrijAt[key] = new Date().toISOString(); }
+function zetVrijUit(key) { delete state.vrij[key]; state.vrijAt = state.vrijAt || {}; state.vrijAt[key] = new Date().toISOString(); }
 /* Adres per klant (alleen op de telefoon, voor de agenda-afspraak). Sleutel is de
    klantnaam in kleine letters, zodat "Jan" en "jan " hetzelfde adres delen. */
 function adresSleutel(naam) { return schoonNaam(naam).toLowerCase().replace(/\s+/g, " ").trim(); }
@@ -1061,6 +1072,7 @@ function loadState() {
       state.records = cleanRecords(p.records);
       state.deleted = cleanDeleted(p.deleted);
       state.vrij = cleanVrij(p.vrij);
+      state.vrijAt = cleanVrijAt(p.vrijAt);
       state.deposits = cleanDeposits(p.deposits); state.corrections = cleanCorrections(p.corrections);
       state.pair = p.pair || ""; state.fp = p.fp || ""; state.lastPc = p.lastPc || ""; state.dirty = !!p.dirty; state.lastSent = p.lastSent || null;
       state.sentDays = p.sentDays && typeof p.sentDays === "object" && !Array.isArray(p.sentDays) ? p.sentDays : {};
@@ -1120,7 +1132,7 @@ function maakAutoBackup() {
     if (!Object.keys(state.records).length) return;      // niets om te bewaren
     const b = leesBackups(), nu = Date.now(), vorige = Date.parse(b.last || "") || 0;
     if (b.items.length && nu - vorige < BACKUP_WEEK_MS) return;
-    const data = JSON.stringify({ records: state.records, deleted: state.deleted, vrij: state.vrij, rate: state.rate,
+    const data = JSON.stringify({ records: state.records, deleted: state.deleted, vrij: state.vrij, vrijAt: state.vrijAt, rate: state.rate,
       rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen, loon: state.loon });
     if (!data || data.length > 1000000) return;          // niet meer dan de opslag aankan (tekens kosten 2 bytes)
     b.items.push({ at: new Date(nu).toISOString(), data: data });
@@ -1209,11 +1221,12 @@ function toonBackupInfo() {
   toonBackupStatus();
 }
 function backupData() {
-  return { records: state.records, deleted: state.deleted, vrij: state.vrij, rate: state.rate,
+  return { records: state.records, deleted: state.deleted, vrij: state.vrij, vrijAt: state.vrijAt, rate: state.rate,
     rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen, loon: state.loon };
 }
 function pasBackupToe(d) {
   state.records = cleanRecords(d.records); state.deleted = cleanDeleted(d.deleted); state.vrij = cleanVrij(d.vrij);
+  if (d.vrijAt) state.vrijAt = cleanVrijAt(d.vrijAt);
   state.deposits = cleanDeposits(d.deposits); state.corrections = cleanCorrections(d.corrections);
   if (Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000) state.rate = d.rate;
   state.rateHistory = cleanRateHistory(d.rateHistory);
@@ -1320,7 +1333,7 @@ function schoonCloudData(d) {
   if (!d || typeof d !== "object" || Array.isArray(d)) return null;
   if (!d.records || typeof d.records !== "object" || Array.isArray(d.records)) return null;
   return {
-    records: cleanRecords(d.records), deleted: cleanDeleted(d.deleted), vrij: cleanVrij(d.vrij),
+    records: cleanRecords(d.records), deleted: cleanDeleted(d.deleted), vrij: cleanVrij(d.vrij), vrijAt: cleanVrijAt(d.vrijAt),
     rate: Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000 ? d.rate : 13,
     rateHistory: cleanRateHistory(d.rateHistory), deposits: cleanDeposits(d.deposits),
     corrections: cleanCorrections(d.corrections), adressen: cleanAdressen(d.adressen),
@@ -1521,6 +1534,7 @@ function mergeCloud(remote) {
   // Overige gegevens (tarief, stortingen, ...): de nieuwste bewaaractie in de cloud wint.
   if ((remote.t || 0) > (cloud.laatst || 0)) {
     state.rate = d.rate; state.rateHistory = d.rateHistory; state.vrij = d.vrij;
+    if (d.vrijAt) state.vrijAt = cleanVrijAt(d.vrijAt);
     state.deposits = d.deposits; state.corrections = d.corrections; state.adressen = d.adressen;
   }
   // Loon teller: de nieuwste wijziging wint, ook als die op de pc of een ander toestel gebeurde.
@@ -2380,7 +2394,7 @@ function buildEditor(key, rec) {
 
   ["start", "end", "clients", "purch"].forEach(k => editorRefs[k].addEventListener("input", () => {
     if (state.vrij[editorRefs.key]) {          // uren of tekst invullen maakt er weer een werkdag van
-      delete state.vrij[editorRefs.key];
+      zetVrijUit(editorRefs.key);
       const box = document.querySelector('.day[data-key="' + editorRefs.key + '"]');
       if (box) box.classList.remove("vrij");
       zetVrijKnop();
@@ -2438,7 +2452,7 @@ function buildEditor(key, rec) {
     const key = editorRefs.key;
     clearTimeout(saveTimer); saveTimer = null;
     if (state.vrij[key]) {
-      delete state.vrij[key];
+      zetVrijUit(key);
       markDirty(); saveState(); render();
       toast("Vrije dag weggehaald.");
       return;
@@ -2446,12 +2460,12 @@ function buildEditor(key, rec) {
     // Bewaar de dag zodat de knop ongedaan gemaakt kan worden.
     const prev = state.records[key] ? JSON.parse(JSON.stringify(state.records[key])) : null;
     const prevTomb = state.deleted[key];
-    state.vrij[key] = true;
+    zetVrijAan(key);
     if (state.records[key]) state.deleted[key] = new Date().toISOString();
     delete state.records[key];
     markDirty(); saveState(); render();
     toast("Vrije dag ingesteld.", "Ongedaan maken", () => {
-      delete state.vrij[key];
+      zetVrijUit(key);
       if (prev) { prev.updated = new Date().toISOString(); state.records[key] = prev; delete state.deleted[key]; }
       else if (prevTomb) state.deleted[key] = prevTomb; else delete state.deleted[key];
       markDirty(); saveState(); render();
@@ -3540,7 +3554,7 @@ function buildExport() {
   flush();
   const recs = {};
   Object.keys(state.records).sort().forEach(k => { recs[k] = state.records[k]; });
-  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: state.deleted, loon: state.loon }, null, 2);
+  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: state.deleted, vrij: state.vrij, vrijAt: state.vrijAt, loon: state.loon }, null, 2);
 }
 function markExported() { state.lastExport = new Date().toISOString(); saveState(); $("lastExport").textContent = "Laatst gedeeld: " + new Date(state.lastExport).toLocaleString("nl-BE"); }
 
@@ -3714,7 +3728,7 @@ function buildDelta(volledig) {
   }
   return {
     json: JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: del,
-      loon: state.loon, cloud: cloudActief() && cloud.code === state.pair ? cloud.url : "", by: toestelNaam() }),
+      vrij: state.vrij, vrijAt: state.vrijAt, loon: state.loon, cloud: cloudActief() && cloud.code === state.pair ? cloud.url : "", by: toestelNaam() }),
     nieuw: nieuw
   };
 }
@@ -4183,7 +4197,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v108";
+const APP_VER = "v109";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }

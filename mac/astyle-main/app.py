@@ -364,7 +364,8 @@ class WorkHoursApp:
                     pass
         self.root.configure(bg="#eef2f7")
         self.records = {}
-        self.vrij = {}             # datum (iso) -> soort vrije dag; alleen lokaal op de pc
+        self.vrij = {}             # datum (iso) -> soort vrije dag; komt mee van de telefoon of lokaal op de pc
+        self.vrij_meta = {}        # datum (iso) -> tijdstip van laatste wijziging van de vrije dag
         self.deleted = {}          # verwijdermarkeringen, ook naar de telefoon
         self.meta = {}             # dag -> eigen 'updated'-tijdstempel (tegen terugzetten van oude data)
         self.rate = DEFAULT_RATE
@@ -2100,6 +2101,7 @@ class WorkHoursApp:
     def _load(self):
         self.records, self.deleted, self.meta, self.rate = {}, {}, {}, DEFAULT_RATE
         self.vrij = {}
+        self.vrij_meta = {}
         self.loon = {"sinds": "", "doel": LOON_DOEL_STANDAARD}
         if not DATA_FILE.exists():
             return
@@ -2138,6 +2140,10 @@ class WorkHoursApp:
                     except ValueError:
                         continue
                     self.vrij[str(k)] = str(v) if str(v) in VRIJ_TYPES else "Overig"
+            vrij_meta = data.get("vrijMeta", {})
+            if isinstance(vrij_meta, dict):
+                self.vrij_meta = {str(k): str(v) for k, v in vrij_meta.items()
+                                  if math.isfinite(ts_seconds(v))}
             loon = data.get("loon", {})
             self.loon = self._loon_schoon(loon) or {"sinds": "", "doel": LOON_DOEL_STANDAARD, "at": ""}
         except Exception:
@@ -2154,12 +2160,13 @@ class WorkHoursApp:
                 "Er wordt een lege registratie gestart; het oude bestand is niet verwijderd.")
             self.records, self.deleted, self.meta, self.rate = {}, {}, {}, DEFAULT_RATE
             self.vrij = {}
+            self.vrij_meta = {}
             self.loon = {"sinds": "", "doel": LOON_DOEL_STANDAARD}
 
     def _persist(self):
         inhoud = json.dumps({"records": self.records, "deleted": self.deleted,
                              "meta": self.meta, "rate": self.rate, "vrij": self.vrij,
-                             "loon": self.loon},
+                             "vrijMeta": self.vrij_meta, "loon": self.loon},
                             ensure_ascii=False, indent=2)
         try:
             atomic_write(DATA_FILE, inhoud)
@@ -2731,6 +2738,7 @@ class WorkHoursApp:
             self.vrij[key] = self.vrij_type_var.get() or VRIJ_TYPES[0]
         else:
             self.vrij.pop(key, None)
+        self.vrij_meta[key] = utc_iso()
         self._persist()
         self._refresh_all(reload_editor=False)
         self.status.configure(text=("Vrije dag ingesteld: " + self.vrij[key]) if key in self.vrij
@@ -3521,6 +3529,7 @@ class WorkHoursApp:
             return
         data = {"format": "werkuren-telefoon", "version": 1, "exported": exported,
                 "records": data_in.get("records", {}), "deleted": data_in.get("deleted", {}),
+                "vrij": data_in.get("vrij", {}), "vrijAt": data_in.get("vrijAt", {}),
                 "loon": data_in.get("loon")}
         self._apply_phone_doc(data, st, exported, "cloud", by, datetime.now().isoformat(timespec="seconds"))
 
@@ -3808,6 +3817,34 @@ class WorkHoursApp:
         """
         incoming = data.get("records", {})
         loon_gewijzigd = self._loon_overneem(data.get("loon"), str(data.get("exported") or ""))
+        # Vrije dagen van de telefoon overnemen. De telefoon stuurt per dag wanneer
+        # die aan of uit ging (vrijAt); een dag die op de pc al vrij was, houdt
+        # zijn soort (Vakantie, Ziek, ...). Een nieuwere wijziging op de pc blijft.
+        vrij_gewijzigd = False
+        incoming_vrij = data.get("vrij", {})
+        incoming_vrij_at = data.get("vrijAt", {})
+        if isinstance(incoming_vrij, dict) and isinstance(incoming_vrij_at, dict):
+            for key, stamp in incoming_vrij_at.items():
+                key = str(key)
+                try:
+                    date.fromisoformat(key)
+                except (ValueError, TypeError):
+                    continue
+                stamp = str(stamp or "")
+                if not math.isfinite(ts_seconds(stamp)):
+                    continue
+                vorige = self.vrij_meta.get(key)
+                if vorige and ts_seconds(stamp) <= ts_seconds(vorige):
+                    continue
+                if incoming_vrij.get(key):
+                    if key not in self.vrij:
+                        waarde = incoming_vrij.get(key)
+                        self.vrij[key] = str(waarde) if str(waarde) in VRIJ_TYPES else "Overig"
+                        vrij_gewijzigd = True
+                elif key in self.vrij:
+                    self.vrij.pop(key, None)
+                    vrij_gewijzigd = True
+                self.vrij_meta[key] = stamp
         seen = settings.setdefault("seen", {})
         if not isinstance(seen, dict):
             seen = settings["seen"] = {}
@@ -3950,7 +3987,7 @@ class WorkHoursApp:
                                "phone_updated": deletion_ts.get(key, "")}
             settings["pending_conflicts"] = sorted(bydate.values(), key=lambda p: p["date"])
 
-        if new_days or (conflicts and overwrite) or (deletions and remove) or loon_gewijzigd:
+        if new_days or (conflicts and overwrite) or (deletions and remove) or loon_gewijzigd or vrij_gewijzigd:
             # Veiligheidskopie vóór het wijzigen (zelfde back-up als bij afdrukken).
             try:
                 if time.time() - getattr(self, "_last_backup_t", 0) > 6 * 3600:
