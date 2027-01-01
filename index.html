@@ -28,12 +28,12 @@
 <style>
   :root {
     --navy: #17365d; --navy-2: #dbeafe; --green: #176b45; --bg: #f1f5f9; --card: #ffffff;
-    --line: #dde3ec; --text: #14202e; --muted: #64748b; --danger: #d70015;
+    --line: #dde3ec; --text: #14202e; --muted: #64748b; --danger: #d70015; --openrand: var(--navy);
     --r: 16px; --r-sm: 12px;
     --shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 18px rgba(15,23,42,.06);
     --shadow-sm: 0 1px 2px rgba(15,23,42,.05);
   }
-  html[data-thema="donker"] {  --bg: #0e1620; --card: #17222f; --line: #2b3a4c; --text: #e8eef5; --muted: #93a4b8; --green: #5fd09a; --danger: #ff5c5c;
+  html[data-thema="donker"] {  --bg: #0e1620; --card: #17222f; --line: #2b3a4c; --text: #e8eef5; --muted: #93a4b8; --green: #5fd09a; --danger: #ff5c5c; --openrand: #7aa7e0;
       --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 22px rgba(0,0,0,.28); --shadow-sm: 0 1px 2px rgba(0,0,0,.3);  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
@@ -49,7 +49,7 @@
   .verpill.dark { background: #dbeafe; border-color: #bfdbfe; color: var(--navy); }
   html[data-thema="donker"] .verpill.dark {  background: #22364d; border-color: #33506f; color: #dbeafe;  }
   button:disabled { opacity: .5; }
-  main { max-width: 560px; margin: 0 auto; padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 30px); }
+  main { max-width: 560px; margin: 0 auto; padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 96px); }
   /* Brede schermen (bv. de Chrome-app op de Mac): gebruik de breedte van het venster. */
   @media (min-width: 900px) { main { max-width: 1100px; padding-left: 24px; padding-right: 24px; } }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
@@ -73,7 +73,13 @@
   @media (max-width: 330px) { .row3 button { font-size: 12px; padding: 10px 2px; gap: 4px; } .row3 button svg { width: 14px; height: 14px; } }
   .day { position: relative; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 10px; background: var(--card); box-shadow: var(--shadow-sm); }
   .day { transition: border-color .2s ease, box-shadow .2s ease; }
-  .day.open { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
+  .day.open { border-color: var(--openrand); box-shadow: 0 0 0 2px var(--openrand); }
+  /* Kleurstreep links: groen = ingevuld, oranje = meer dan 8 u, grijs = vrij; leeg = geen streep. */
+  .day::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 0 4px 4px 0; background: transparent; }
+  .day.gevuld::before { background: var(--green); }
+  .day.overdag::before { background: #f59e0b; }
+  .day.vrij::before { background: #cbd5e1; }
+  html[data-thema="donker"] .day.vrij::before { background: #4a5d74; }
   /* Kleur per soort dag: weekend zacht, vandaag met een duidelijke rand, vrij lichtgrijs. */
   .day.weekend:not(.open):not(.vrij) { background: #f4f7fb; }
   html[data-thema="donker"] .day.weekend:not(.open):not(.vrij) { background: #131d29; }
@@ -124,7 +130,7 @@
   .day.open.flash.schrik { animation: cardSaved .5s ease-out, kaartSchrik .45s ease-in-out; }
   @keyframes cardSaved {
     0% { border-color: var(--green); box-shadow: 0 0 0 2px var(--green), 0 0 0 7px rgba(95,208,154,.28); }
-    100% { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger), 0 0 0 7px rgba(95,208,154,0); }
+    100% { border-color: var(--openrand); box-shadow: 0 0 0 2px var(--openrand), 0 0 0 7px rgba(95,208,154,0); }
   }
   /* Korte groene flits over het kopje van de dag als alles bewaard is. */
   .day-head.kopflits { animation: kopFlits .7s ease-out; }
@@ -151,7 +157,8 @@
   html[data-thema="donker"] .pill.over {  background: #4d3c12; color: #fde68a;  }
   .day-head .num { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
   .day-head .extra { color: var(--danger); font-size: 12px; font-weight: 700; line-height: 1.2; margin-top: 2px; white-space: nowrap; }
-  .day-head .hours { font-size: 17px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .day-head .hours { font-size: 21px; font-weight: 700; line-height: 1.1; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .day-head .times { font-size: 12px; font-weight: 500; line-height: 1.25; color: var(--muted); margin-top: 2px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .day-head .pay { color: var(--green); font-size: 16px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .day-head .line { display: flex; align-items: flex-start; gap: 8px; font-size: 15px; line-height: 1.45; margin-top: 6px; color: var(--text); }
   .day-head .line span { min-width: 0; overflow-wrap: anywhere; }
@@ -171,11 +178,16 @@
     transition: width .5s cubic-bezier(.2,.7,.2,1); }
   .day-head .balk i.aan { width: var(--w, 0%); }
   .day-head .hours.zero { color: var(--muted); font-weight: 400; }
+  /* Lege dag: één smalle regel in plaats van een lege kaart. */
+  .day.dagleeg .day-head { padding: 9px 14px 9px 16px; }
+  .day.dagleeg .day-head .top { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .day.dagleeg .day-head .balk { display: none; }
+  .leegtekst { font-size: 13px; color: var(--muted); white-space: nowrap; }
   /* Op smalle schermen iets compacter, zodat ook een dag met label op één regel past. */
   @media (max-width: 340px) {
     .day-head .top { column-gap: 6px; grid-template-columns: minmax(0, 1fr) minmax(58px, auto) minmax(78px, auto); }
     .day-head .date { margin-left: 4px; font-size: 13px; }
-    .day-head .hours { font-size: 16px; }
+    .day-head .hours { font-size: 19px; }
     .day-head .pay { font-size: 15px; }
     .pill { margin-left: 4px; padding: 2px 5px; font-size: 10px; }
   }
@@ -193,6 +205,8 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   .editor { padding: 0 14px 14px; border-top: 1px solid var(--line); }
   .editor label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
   .editor .klaar { width: 100%; margin-top: 12px; }
+  .editor .klaar.primary { background: var(--green); border-color: var(--green); color: #fff; }
+  html[data-thema="donker"] .editor .klaar.primary { color: #0b1f14; }
   .row2 { display: flex; gap: 10px; align-items: flex-end; }
   .row2 > div { flex: 1; }
   .row2 .tdash { flex: none; height: 44px; display: flex; align-items: center; font-size: 20px; line-height: 1; color: var(--muted); }
@@ -332,7 +346,19 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   #yearList .ymx { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin-top: 2px; }
   #yearList .ymsum { margin-top: 4px; padding-top: 8px; border-top: 2px solid var(--line); }
   #yearList .ymsum .ymh, #yearList .ymsum .ymp { font-weight: 700; }
-  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); transform: translate(-50%, 16px);
+  /* Vaste onderbalk: weektotaal en een knop naar vandaag. */
+  .onderbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: var(--card); border-top: 1px solid var(--line);
+    box-shadow: 0 -4px 16px rgba(15,23,42,.10); padding: 8px 14px calc(env(safe-area-inset-bottom, 0px) + 8px); }
+  .onderbar .binnen { max-width: 560px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+  @media (min-width: 900px) { .onderbar .binnen { max-width: 1052px; } }
+  .onderbar .obl { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .onderbar .oblab { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .onderbar .obval { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .onderbar .obval b { font-size: 19px; font-weight: 700; }
+  .onderbar .obval .opay { color: var(--green); font-weight: 700; font-size: 14px; }
+  .onderbar button { flex: none; min-height: 40px; padding: 8px 16px; }
+  body.typt .onderbar { display: none; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); transform: translate(-50%, 16px);
     background: #111c2a; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0;
     pointer-events: none; transition: opacity .25s, transform .25s ease-out; max-width: 90%; text-align: center; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -366,13 +392,13 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   .wstrip button.leeg .wkh { color: var(--muted); font-weight: 400; }
   .wstrip button.weekend:not(.vol):not(.vrij) { background: #f4f7fb; }
   .wstrip button.today { border-color: var(--navy); box-shadow: 0 0 0 1.5px var(--navy); color: var(--navy); }
-  .wstrip button.open { border-color: var(--danger); box-shadow: 0 0 0 1.5px var(--danger); color: var(--danger); }
+  .wstrip button.open { border-color: var(--openrand); box-shadow: 0 0 0 1.5px var(--openrand); color: var(--openrand); }
   html[data-thema="donker"] .wstrip button.vol { background: #143024; border-color: #2c6b4c; color: #8fe3b8; }
   html[data-thema="donker"] .wstrip button.vol .wkh { color: #8fe3b8; }
   html[data-thema="donker"] .wstrip button.vrij { background: #1c2734; border-color: #33465c; }
   html[data-thema="donker"] .wstrip button.weekend:not(.vol):not(.vrij) { background: #131d29; }
   html[data-thema="donker"] .wstrip button.today { border-color: #7aa7e0; box-shadow: 0 0 0 1.5px #7aa7e0; color: #a9c8f0; }
-  html[data-thema="donker"] .wstrip button.open { border-color: #ff7a7a; box-shadow: 0 0 0 1.5px #ff7a7a; color: #ff9c9c; }
+  html[data-thema="donker"] .wstrip button.open { color: #a9c8f0; }
   /* 10 px lucht boven de weekbalk; de strook dekt de inhoud af die erachter scrolt. */
   .weekbar::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; background: var(--bg); }
   .weekbar .label { color: #fff; white-space: nowrap; font-size: clamp(11px, 3.2vw, 14px); min-width: 0; font-variant-numeric: tabular-nums;
@@ -733,6 +759,15 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
   </div>
 </div>
 <div class="heaterr" id="heatErr" hidden></div>
+<div class="onderbar" id="onderBar">
+  <div class="binnen">
+    <div class="obl">
+      <span class="oblab">Deze week</span>
+      <span class="obval"><b id="barUren">0,00 u</b><span class="opay" id="barPay">&euro; 0,00</span></span>
+    </div>
+    <button type="button" class="primary" id="barVandaag">Vandaag</button>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script src="gedeeld.js"></script>
@@ -1753,6 +1788,14 @@ const ICO = {
   klant: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
   aankoop: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>'
 };
+function isLegeDag(rec, key) {
+  if (state.vrij && state.vrij[key]) return false;
+  if (!rec) return true;
+  if (rec.start || rec.end) return false;
+  if (String(rec.clients_text || "").trim() || listOf(rec.clients).length) return false;
+  if (String(rec.purchases_text || "").trim() || listOf(rec.purchases).length) return false;
+  return true;
+}
 function headHTML(i, d, rec) {
   const key = iso(d);
   const h = dayHours(key);
@@ -1772,13 +1815,17 @@ function headHTML(i, d, rec) {
   const vandaag = key === iso(new Date()), vrij = !!(state.vrij && state.vrij[key]);
   const pills = (vandaag ? '<span class="pill vandaag">Vandaag</span>' : "") +
     (vrij ? '<span class="pill vrij">Vrij</span>' : "") + (over ? '<span class="pill over">Te veel uren</span>' : "");
+  if (isLegeDag(rec, key)) {
+    return '<div class="top"><div class="who"><span class="name">' + DAY_NAMES[i] + '</span> <span class="date">' + fmtShort(d) + '</span>' + pills + '</div>' +
+      '<span class="leegtekst">nog leeg</span></div>';
+  }
   return '<div class="top"><div class="who"><span class="name">' + DAY_NAMES[i] + '</span> <span class="date">' + fmtShort(d) + '</span>' + pills + '</div>' +
     '<div class="num h"><span class="hours' + (h ? "" : " zero") + '" data-v="' + h + '">' + (h ? nl(h) + " u" : "—") + '</span>' +
+      (t ? '<span class="times">' + esc(t) + '</span>' : "") +
       (over ? '<span class="extra">+' + nlKort(over) + ' u over</span>' : "") + '</div>' +
     '<div class="num p"><span class="pay" data-v="' + (h ? +(h * tarief).toFixed(2) : 0) + '">' + (h ? eur(h * tarief) : "") + '</span>' +
       (over ? '<span class="extra">+' + eur(over * tarief) + '</span>' : "") + '</div>' +
     '</div>' +
-    (t ? '<div class="line">' + ICO.klok + '<span>' + esc(t) + '</span></div>' : "") +
     (clNamen.length ? '<div class="line">' + ICO.klant + '<span class="labels">' + clNamen.slice(0, 3).map(n => '<span class="klantlabel">' + esc(n) + '</span>').join("") +
       (clNamen.length > 3 ? '<span class="klantlabel meer">+' + (clNamen.length - 3) + '</span>' : "") + '</span></div>' : "") +
     kopers.map(p => '<div class="line">' + ICO.aankoop + '<span>' + esc(p.store) + '</span><span class="bedrag">' + eur(p.amount) + '</span></div>').join("") +
@@ -1990,6 +2037,8 @@ function updateTotals() {
   }
   $("totHours").textContent = nl(h) + " u";
   $("totPay").textContent = eur(weekPay);
+  $("barUren").textContent = nl(h) + " u";
+  $("barPay").textContent = eur(weekPay);
   $("totHoursOver").textContent = over ? "+" + nlKort(over) + " u over" : "";
   $("totPayOver").textContent = over ? "+" + eur(overPay) : "";
   $("totBuy").textContent = p ? "Aankopen deze week: " + eur(p) : "";
@@ -2147,9 +2196,9 @@ function render() {
   const todayKey = iso(new Date());
   const weekKey = iso(weekStart), gloed = weekKey !== gloedWeek;   // 1 keer per weekweergave
   for (let i = 0; i < 7; i++) {
-    const d = addDays(weekStart, i), key = iso(d), rec = recOf(key), open = key === selected;
+    const d = addDays(weekStart, i), key = iso(d), rec = recOf(key), open = key === selected, dh = dayHours(key);
     const box = document.createElement("div");
-    box.className = "day" + (open ? " open" : "") + (key === todayKey ? " today" : "") + (state.vrij[key] ? " vrij" : "") + (i >= 5 ? " weekend" : "") + (key === todayKey && gloed ? " gloed" : "") + (dayHours(key) > STANDAARD_DAGUREN ? " overdag" : "");
+    box.className = "day" + (open ? " open" : "") + (key === todayKey ? " today" : "") + (state.vrij[key] ? " vrij" : "") + (i >= 5 ? " weekend" : "") + (key === todayKey && gloed ? " gloed" : "") + (dh > 0 ? " gevuld" : "") + (dh > STANDAARD_DAGUREN ? " overdag" : "") + (isLegeDag(rec, key) ? " dagleeg" : "");
     box.dataset.key = key;
     const head = document.createElement("button");
     head.className = "day-head"; head.innerHTML = headHTML(i, d, rec);
@@ -2587,6 +2636,8 @@ function refreshHeaders() {
     const h = dayHours(key), tarief = rateVoor(key);
     // Meer dan 8 uur: oranje rand. Net over de grens gegaan: de kaart trilt even.
     box.classList.toggle("overdag", h > STANDAARD_DAGUREN);
+    box.classList.toggle("gevuld", h > 0);
+    box.classList.toggle("dagleeg", isLegeDag(recOf(key), key));
     if (!rust && h > STANDAARD_DAGUREN && vanU !== null && vanU <= STANDAARD_DAGUREN) {
       box.classList.remove("schrik"); void box.offsetWidth; box.classList.add("schrik");
       clearTimeout(box._schrikTimer);
@@ -3023,6 +3074,22 @@ $("thisWeek").addEventListener("click", () => {
   selected = isInWeek(t) ? t : iso(weekStart);
   scrollNaOpen = selected;
   render();
+});
+$("barVandaag").addEventListener("click", () => {
+  flush();
+  weekStart = mondayOf(new Date());
+  selected = iso(new Date());
+  scrollNaOpen = selected;
+  render();
+});
+// Onderbalk weg zolang je in een veld typt, zodat hij niet boven het toetsenbord of de velden staat.
+document.addEventListener("focusin", e => {
+  if (e.target && e.target.matches && e.target.matches("main input, main textarea")) document.body.classList.add("typt");
+});
+document.addEventListener("focusout", () => {
+  setTimeout(() => {
+    if (!document.querySelector("main input:focus, main textarea:focus")) document.body.classList.remove("typt");
+  }, 0);
 });
 $("leegVul").addEventListener("click", () => {
   flush();
@@ -4013,7 +4080,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v103";
+const APP_VER = "v104";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
