@@ -56,6 +56,8 @@
     main { max-width: 1100px; padding-left: 24px; padding-right: 24px; }
     .layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 22px; align-items: start; }
     .kolom { min-width: 0; }
+    /* De totalenkaart rechts blijft staan terwijl je links door de week scrolt. */
+    .kolom-rechts > .card:first-child { position: sticky; top: 14px; z-index: 10; }
   }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
   .card > .cash:first-child { margin-top: 0; }
@@ -65,6 +67,10 @@
   button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
     border-radius: var(--r-sm); padding: 10px 14px; min-height: 44px; }
   button { transition: transform .12s ease, background-color .15s ease, border-color .15s ease; }
+  /* Duidelijke rand als je met Tab door de knoppen gaat. */
+  :focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+  html[data-thema="donker"] :focus-visible { outline-color: #7aa7e0; }
+  header :focus-visible, .weekbar :focus-visible, .updbar :focus-visible { outline-color: #fff; }
   button:active { transform: scale(.95) translateY(1px); }
   button.primary { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
   html[data-thema="donker"] button.primary {  background: #2c5a94; border-color: #2c5a94;  }
@@ -325,6 +331,7 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   .checkpanel li.letop::before { background: #f59e0b; }
   .checkpanel li.ok { color: var(--green); font-weight: 600; }
   .checkpanel li.ok::before { background: var(--green); }
+  .checkpanel ul + ul { margin-top: 6px; }
   .checkpanel .sub { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
   html[data-thema="donker"] .checkpanel li.letop {  color: #fbbf24;  }
   /* Jaaroverzicht: per maand uren, bedrag, aankopen en vrije dagen. */
@@ -2264,6 +2271,10 @@ function buildEditor(key, rec) {
     toonUurWaarschuwing(); schedule();
   }));
   ["start", "end"].forEach(k => editorRefs[k].addEventListener("input", toonUurWaarschuwing));
+  // Enter in een uurveld sluit de editor, net als de knop Klaar.
+  ["start", "end"].forEach(k => editorRefs[k].addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); q("#f-klaar").click(); }
+  }));
   // Tik op het streepje tussen de uren: dan typ je "8-16" met alleen cijfers.
   const streep = q("#f-streep");
   let streepLaatst = 0;
@@ -2913,20 +2924,23 @@ const LANGE_DIENST = 16;          // uren; daarboven is een dag verdacht lang
 let controleOpen = false;
 function weekControle() {
   const nu = new Date(), vandaagK = iso(nu);
-  const fouten = [], letop = [], tips = [];
+  const fouten = [], letop = [], tips = [], dagen = [];
   for (let i = 0; i < 7; i++) {
     const d = addDays(weekStart, i), k = iso(d), rec = state.records[k], vrij = !!(state.vrij && state.vrij[k]);
     const h = dayHours(k), naam = DAY_NAMES[i] + " " + fmtShort(d);
     const start = rec && rec.start, eind = rec && rec.end;
+    const fout = [], waarschuwing = [];
     if (start && !eind) {
-      if (k < vandaagK) fouten.push(naam + ": begon om " + tijdMooi(start) + ", maar er is geen einduur.");
-      else if (k > vandaagK) letop.push(naam + " ligt in de toekomst en heeft nog geen einduur.");
+      if (k < vandaagK) fout.push(naam + ": begon om " + tijdMooi(start) + ", maar er is geen einduur.");
+      else if (k > vandaagK) waarschuwing.push(naam + " ligt in de toekomst en heeft nog geen einduur.");
     }
-    if (eind && !start) fouten.push(naam + ": einduur " + tijdMooi(eind) + " zonder beginuur.");
-    if (vrij && (start || eind)) letop.push(naam + " staat als vrije dag, maar heeft toch tijden.");
-    if (h > LANGE_DIENST) letop.push(naam + ": " + nl(h) + " uur is erg lang. Controleer begin- en einduur.");
-    if (k > vandaagK && h > 0) letop.push(naam + " ligt in de toekomst, maar heeft al " + nl(h) + " uur.");
+    if (eind && !start) fout.push(naam + ": einduur " + tijdMooi(eind) + " zonder beginuur.");
+    if (vrij && (start || eind)) waarschuwing.push(naam + " staat als vrije dag, maar heeft toch tijden.");
+    if (h > LANGE_DIENST) waarschuwing.push(naam + ": " + nl(h) + " uur is erg lang. Controleer begin- en einduur.");
+    if (k > vandaagK && h > 0) waarschuwing.push(naam + " ligt in de toekomst, maar heeft al " + nl(h) + " uur.");
     if (h > 0 && !vrij && !rapportKlanten(rec || {}).length) tips.push(naam + ": geen klantnaam ingevuld.");
+    fout.forEach(t => fouten.push(t)); waarschuwing.forEach(t => letop.push(t));
+    dagen.push({ naam: naam, status: fout.length ? "fout" : waarschuwing.length ? "letop" : "ok" });
   }
   // Vergelijk met de pc en de pc-app, alleen voor de lopende week.
   if (state.pair) {
@@ -2948,7 +2962,7 @@ function weekControle() {
       tips.push("Nog geen pc-gegevens van deze week om te vergelijken.");
     }
   }
-  return { fouten: fouten, letop: letop, tips: tips };
+  return { fouten: fouten, letop: letop, tips: tips, dagen: dagen };
 }
 function renderControle() {
   const knop = $("weekCheck"), panel = $("checkPanel");
@@ -2957,7 +2971,13 @@ function renderControle() {
   knop.textContent = controleOpen ? "Controle verbergen" : "Controleer deze week";
   if (!controleOpen) { panel.hidden = true; panel.innerHTML = ""; return; }
   const r = weekControle();
-  let html = '<h2>Controle week ' + fmtShort(weekStart) + ' t/m ' + fmtShort(addDays(weekStart, 6)) + '</h2><ul>';
+  let html = '<h2>Controle week ' + fmtShort(weekStart) + ' t/m ' + fmtShort(addDays(weekStart, 6)) + '</h2><ul class="checkdagen">';
+  // Elke dag krijgt een eigen stip: groen als de dag in orde is, oranje of rood bij een uitzondering.
+  r.dagen.forEach(x => {
+    const tekst = x.status === "ok" ? "in orde" : x.status === "fout" ? "nog fout" : "even nakijken";
+    html += '<li class="' + x.status + '">' + esc(x.naam) + ': ' + tekst + '</li>';
+  });
+  html += '</ul><ul class="checkpunten">';
   if (!r.fouten.length && !r.letop.length) html += '<li class="ok">Alles in orde voor deze week.</li>';
   r.fouten.forEach(t => { html += '<li class="fout">' + esc(t) + '</li>'; });
   r.letop.forEach(t => { html += '<li class="letop">' + esc(t) + '</li>'; });
@@ -2997,6 +3017,17 @@ function goWeek(days) {
 }
 $("prev").addEventListener("click", () => goWeek(-7));
 $("next").addEventListener("click", () => goWeek(7));
+// Op de pc: pijltje links of rechts gaat naar de vorige of de volgende week.
+// Niet als je in een invoerveld staat of in de schermvullende kalender kijkt.
+document.addEventListener("keydown", e => {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+  if (!$("heatFull").hidden) return;
+  e.preventDefault();
+  goWeek(e.key === "ArrowLeft" ? -7 : 7);
+});
 /* Veeg over de dagen: naar links = volgende week, naar rechts = vorige week. */
 (function () {
   const wrap = $("days");
@@ -4026,7 +4057,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v104";
+const APP_VER = "v105";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
