@@ -2243,6 +2243,7 @@ class WorkHoursApp:
             bericht = json.dumps({
                 "at": int(time.time() * 1000),
                 "date": dag,
+                "year": nu.year,               # jaar waar yearMin bij hoort
                 "dag": dag,                    # oud veld, voor oudere widgets
                 "start": start_nu,
                 "end": veilige_tijd(vandaag_rec.get("end")),

@@ -9,7 +9,7 @@ const REFRESH_MINUTEN = 5;                    // vraag elke 5 minuten; iOS besli
 const SYNC_MINUTEN = REFRESH_MINUTEN;         // één gedeelde ophaalronde per 5 minuten
 // Een tik op de widget opent de app op de week van vandaag.
 const APP_URL = "https://christophecuppens.github.io/astyle-uren/?fromWidget=1";
-const VERSIE = "L18";
+const VERSIE = "L19";
 
 const fm = FileManager.local();
 const cachePath = fm.joinPath(fm.documentsDirectory(), "werkuren-widget-cache.json");   // gedeeld met de grote widget
@@ -159,7 +159,8 @@ function berichtenUitCache(c, datum) {
       rate: c.rate, at: at }, tijd: at });
   }
   if (typeof c.pcYearMin === "number") {
-    uit.push({ d: { source: "pc", yearMin: c.pcYearMin, at: at }, tijd: at });
+    uit.push({ d: { source: "pc", year: c.pcYear || Number(String(c.date || "").slice(0, 4)),
+      yearMin: c.pcYearMin, at: at }, tijd: at });
   }
   return uit;
 }
@@ -433,12 +434,23 @@ if (metStart.length && (!wissing || metStart[0].tijd > wissing.tijd)) {
   data = bronnen[0].d;
 }
 
+// Het jaar waar een bericht over gaat. De pc stuurt 'year' mee; bij een ouder
+// pc-bericht leiden we het af uit 'date'. Zo telt het jaartotaal van vorig
+// jaar (nog geen 12 uur oud op 1 januari) niet mee als 'Dit jaar'.
+function berichtJaar(d) {
+  const j = Number(d && d.year);
+  if (Number.isFinite(j) && j >= 2000 && j <= 2100) return j;
+  const m = String((d && d.date) || "").match(/^(\d{4})-/);
+  return m ? Number(m[1]) : 0;
+}
+
 // Jaartotaal van de pc meenemen in de gedeelde cache (de grote widget gebruikt het).
 const pcBerichten = berichten
   .filter(function (b) {
     // Op versheid (d.at) filteren, niet op b.d.dag: pc en iPhone kunnen een
     // andere tijdzone hebben. De 5-minuten toekomst-check blijft in haalBerichten().
     return b.d && b.d.source === "pc" &&
+      berichtJaar(b.d) === nu.getFullYear() &&
       Date.now() - b.tijd <= 12 * 60 * 60 * 1000 &&
       typeof b.d.yearMin === "number" && isFinite(b.d.yearMin);
   })
@@ -473,6 +485,7 @@ if (data) {
     rate: info.tarief, records: info.records, yearMin: info.yearMin,
     pcYearMin: pcBerichten.length ? pcYearMin :
       (oud && typeof oud.pcYearMin === "number" ? oud.pcYearMin : null),
+    pcYear: nu.getFullYear(),
     at: Number(data.at) || 0,
     clear: data.clear === true,
     slot: slot, gisterRecords: gisterRecords
