@@ -9,12 +9,15 @@ const REFRESH_MINUTEN = 5;                    // vraag elke 5 minuten; iOS besli
 const SYNC_MINUTEN = REFRESH_MINUTEN;         // één gedeelde ophaalronde per 5 minuten
 // Een tik op de widget opent de app op de week van vandaag.
 const APP_URL = "https://christophecuppens.github.io/astyle-uren/?fromWidget=1";
-const VERSIE = "L21";
+const VERSIE = "L22";
 // Nieuwste code van dit script (voor de knop "Bijwerken" in de app).
 const BRON_URL = "https://raw.githubusercontent.com/christophecuppens/astyle-uren/main/verdiend-lockscreen.js";
 
 const fm = FileManager.local();
 const cachePath = fm.joinPath(fm.documentsDirectory(), "werkuren-widget-cache.json");   // gedeeld met de grote widget
+// Buiten het blok hieronder, zodat de hulpfuncties er ook bij kunnen.
+let vandaag = "";
+let oud = null;
 
 // ── Hulpfuncties ─────────────────────────────────────────────
 
@@ -69,19 +72,19 @@ function parseTime(value) {
 }
 
 // Begin-/einduur kan bovenaan het bericht staan of in records[vandaag].
-function startUit(d) {
+function startUit(d, key) {
   if (!d) return null;
   const a = parseTime(d.start);
   if (a) return a;
-  const r = d.records && d.records[vandaag];
+  const r = d.records && d.records[key];
   return r ? parseTime(r.start) : null;
 }
 
-function eindUit(d) {
+function eindUit(d, key) {
   if (!d) return null;
   const a = parseTime(d.end);
   if (a) return a;
-  const r = d.records && d.records[vandaag];
+  const r = d.records && d.records[key];
   return r ? parseTime(r.end) : null;
 }
 
@@ -457,11 +460,11 @@ if (!gestopt) {
 // ── Gegevens ophalen ─────────────────────────────────────────
 
 const nu = new Date();
-const vandaag = dateKey(nu);
+vandaag = dateKey(nu);
 const slot = syncSlot(nu);
 const info = { fout: null, start: null, eind: null, tarief: UURLOON_FALLBACK,
   minuten: 0, euro: 0, cached: false };
-const oud = readCache();
+oud = readCache();
 // Alleen een verse cache (minder dan 90 seconden oud) delen. Zo kan een oude
 // momentopname een nieuw bericht uit de app (bijv. een ingevuld einduur) niet
 // een hele 5-minutenronde tegenhouden.
@@ -506,7 +509,7 @@ if (oud && oud.date === vandaag) {
 
 // Kies het nieuwste bericht mét beginuur; een leeg bericht duwt het niet weg.
 // Een bewuste wissing (clear) in de app gaat wél voor.
-const metStart = bronnen.filter(function (b) { return !!startUit(b.d); });
+const metStart = bronnen.filter(function (b) { return !!startUit(b.d, vandaag); });
 const wissing = bronnen
   .filter(function (b) { return b.d.clear === true; })
   .sort(function (a, b) { return b.tijd - a.tijd; })[0];
@@ -550,8 +553,8 @@ const pcYearAt = pcBron ? (Number(pcBron.d.at) || pcBron.tijd) :
 info.cached = !!cacheBron && data === cacheBron.d;
 
 if (data) {
-  info.start = startUit(data);
-  info.eind = eindUit(data);
+  info.start = startUit(data, vandaag);
+  info.eind = eindUit(data, vandaag);
   info.tarief = Number(data.rate) > 0 ? Number(data.rate) : UURLOON_FALLBACK;
   info.records = (data.records && typeof data.records === "object") ? data.records : null;
   info.yearMin = pcYearMin !== null ? pcYearMin :
