@@ -9,7 +9,9 @@ const REFRESH_MINUTEN = 5;                    // vraag elke 5 minuten; iOS besli
 const SYNC_MINUTEN = REFRESH_MINUTEN;         // één gedeelde ophaalronde per 5 minuten
 // Een tik op de widget opent de app op de week van vandaag.
 const APP_URL = "https://christophecuppens.github.io/astyle-uren/?fromWidget=1";
-const VERSIE = "L20";
+const VERSIE = "L21";
+// Nieuwste code van dit script (voor de knop "Bijwerken" in de app).
+const BRON_URL = "https://raw.githubusercontent.com/christophecuppens/astyle-uren/main/verdiend-lockscreen.js";
 
 const fm = FileManager.local();
 const cachePath = fm.joinPath(fm.documentsDirectory(), "werkuren-widget-cache.json");   // gedeeld met de grote widget
@@ -366,10 +368,92 @@ async function vraagKoppelcode(huidig) {
   return code;
 }
 
+// ── Zelf bijwerken ───────────────────────────────────────────
+// De nieuwste code staat op GitHub. Voer dit script met de hand uit in de
+// Scriptable-app (niet in de widget) en er verschijnt een knop "Bijwerken"
+// als er nieuwere code klaarstaat. In een widget gebeurt er niets.
+function versieNummer(v) {
+  const m = String(v || "").match(/\d+/);
+  return m ? Number(m[0]) : 0;
+}
+
+async function haalBron() {
+  const req = new Request(`${BRON_URL}?_=${Date.now()}`);
+  req.timeoutInterval = 12;
+  const tekst = await req.loadString();
+  if (!tekst) return null;
+  if (req.response && req.response.statusCode !== 200) return null;
+  const m = tekst.match(/const VERSIE\s*=\s*["']([^"']+)["']/);
+  if (!m) return null;   // geen geldige widget-code
+  return { versie: m[1], code: tekst };
+}
+
+function schrijfEigenScript(code) {
+  const paden = [];
+  try { if (module && module.filename) paden.push(module.filename); } catch (error) {}
+  const naam = Script.name() + ".js";
+  try { paden.push(FileManager.iCloud().joinPath(FileManager.iCloud().documentsDirectory(), naam)); } catch (error) {}
+  try { paden.push(FileManager.local().joinPath(FileManager.local().documentsDirectory(), naam)); } catch (error) {}
+
+  const managers = [];
+  try { managers.push(FileManager.iCloud()); } catch (error) {}
+  try { managers.push(FileManager.local()); } catch (error) {}
+
+  for (const pad of paden) {
+    for (const m of managers) {
+      try {
+        if (m.fileExists(pad)) {
+          m.writeString(pad, code);   // overschrijft dit script
+          return pad;
+        }
+      } catch (error) { /* probeer de volgende */ }
+    }
+  }
+  throw new Error("scriptbestand niet gevonden");
+}
+
+async function controleerUpdate() {
+  if (config.runsInWidget) return false;
+  let bron = null;
+  try { bron = await haalBron(); } catch (error) { return false; }   // geen verbinding: gewoon verder
+  if (!bron || versieNummer(bron.versie) <= versieNummer(VERSIE)) return false;
+
+  const vraag = new Alert();
+  vraag.title = "Nieuwe code";
+  vraag.message = `Versie ${bron.versie} staat klaar (nu ${VERSIE}). Wil je bijwerken?`;
+  vraag.addAction(`Bijwerken naar ${bron.versie}`);
+  vraag.addCancelAction("Niet nu");
+  if (await vraag.presentAlert() !== 0) return false;
+
+  try {
+    schrijfEigenScript(bron.code);
+  } catch (error) {
+    const fout = new Alert();
+    fout.title = "Bijwerken mislukt";
+    fout.message = String((error && error.message) || error);
+    fout.addAction("OK");
+    await fout.presentAlert();
+    return false;
+  }
+
+  const klaar = new Alert();
+  klaar.title = "Bijgewerkt";
+  klaar.message = `De widget is nu ${bron.versie}. Veeg Scriptable weg en open het opnieuw.`;
+  klaar.addAction("OK");
+  await klaar.presentAlert();
+  return true;
+}
+
 let koppelcode = leesKoppelcode();
-if (!config.runsInWidget) koppelcode = await vraagKoppelcode(koppelcode);
+let gestopt = false;
+if (!config.runsInWidget) {
+  // Eerst kijken of er nieuwere code klaarstaat; anders de koppelcode vragen.
+  if (await controleerUpdate()) gestopt = true;
+  else koppelcode = await vraagKoppelcode(koppelcode);
+}
 const sleutel = koppelcode ? sleutelsUit(koppelcode) : null;
 
+if (!gestopt) {
 // ── Gegevens ophalen ─────────────────────────────────────────
 
 const nu = new Date();
@@ -602,3 +686,4 @@ if (config.runsInWidget) {
 }
 
 Script.complete();
+}
