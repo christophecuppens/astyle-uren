@@ -387,6 +387,8 @@ class WorkHoursApp:
         self.root.after(900, self._update_sync_label)
         self.root.after(1500, self._auto_daily_backup)
         self.root.after(3000, self._check_sync_stale)
+        self._auto_update_dag = ""      # dag waarop al automatisch op update is gekeken
+        self.root.after(4000, self._auto_check_update)
         self.root.bind("<FocusIn>", self._on_focus)
         self._ntfy_q = queue.Queue()
         self._ntfy_gen = 0
@@ -2644,9 +2646,18 @@ class WorkHoursApp:
         except Exception:
             pass
 
-    def _check_update(self):
+    def _auto_check_update(self):
+        """Eén keer per dag stil kijken of er een nieuwere versie klaarstaat."""
+        vandaag = date.today().isoformat()
+        if self._auto_update_dag != vandaag and not getattr(sys, "frozen", False):
+            self._auto_update_dag = vandaag
+            self._check_update(auto=True)
+        self.root.after(60 * 60 * 1000, self._auto_check_update)
+
+    def _check_update(self, auto=False):
         """Kijk op GitHub of er een nieuwere versie is dan deze app."""
-        self.status.configure(text="Controleren op update…")
+        if not auto:
+            self.status.configure(text="Controleren op update…")
 
         def werk():
             nieuw = ""
@@ -2661,6 +2672,8 @@ class WorkHoursApp:
 
             def klaar():
                 if fout or not nieuw:
+                    if auto:
+                        return
                     tekst = "Controle op update mislukt (geen internet?)."
                     self.status.configure(text=tekst)
                     messagebox.showwarning("Controleer op update", tekst)
@@ -2672,12 +2685,13 @@ class WorkHoursApp:
                     if not bevroren and messagebox.askyesno("Nieuwe versie",
                             tekst + "\n\nNu bijwerken en herstarten?"):
                         self._werk_bij(nieuw)
-                    elif messagebox.askyesno("Nieuwe versie", tekst + "\n\nDe GitHub-pagina openen?"):
+                    elif not auto and messagebox.askyesno("Nieuwe versie", tekst + "\n\nDe GitHub-pagina openen?"):
                         webbrowser.open(REPO_URL)
                 else:
                     tekst = f"Je hebt de nieuwste versie ({APP_VERSION})."
                     self.status.configure(text=tekst)
-                    messagebox.showinfo("Controleer op update", tekst)
+                    if not auto:
+                        messagebox.showinfo("Controleer op update", tekst)
 
             self.root.after(0, klaar)
 
