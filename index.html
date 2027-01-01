@@ -29,11 +29,11 @@
   :root {
     --navy: #17365d; --navy-2: #dbeafe; --green: #176b45; --bg: #f1f5f9; --card: #ffffff;
     --line: #dde3ec; --text: #14202e; --muted: #64748b; --danger: #d70015;
-    --r: 16px; --r-sm: 12px;
+    --r: 16px; --r-sm: 12px; --today-rgb: 23,54,93;
     --shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 18px rgba(15,23,42,.06);
     --shadow-sm: 0 1px 2px rgba(15,23,42,.05);
   }
-  html[data-thema="donker"] {  --bg: #0e1620; --card: #17222f; --line: #2b3a4c; --text: #e8eef5; --muted: #93a4b8; --green: #5fd09a; --danger: #ff5c5c;
+  html[data-thema="donker"] {  --bg: #0e1620; --card: #17222f; --line: #2b3a4c; --text: #e8eef5; --muted: #a8b8cb; --green: #5fd09a; --danger: #ff5c5c; --today-rgb: 122,167,224;
       --shadow: 0 1px 2px rgba(0,0,0,.32), 0 8px 22px rgba(0,0,0,.28); --shadow-sm: 0 1px 2px rgba(0,0,0,.3);  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
@@ -50,8 +50,13 @@
   html[data-thema="donker"] .verpill.dark {  background: #22364d; border-color: #33506f; color: #dbeafe;  }
   button:disabled { opacity: .5; }
   main { max-width: 560px; margin: 0 auto; padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 30px); }
-  /* Brede schermen (bv. de Chrome-app op de Mac): gebruik de breedte van het venster. */
-  @media (min-width: 900px) { main { max-width: 1100px; padding-left: 24px; padding-right: 24px; } }
+  .layout { display: block; }
+  /* Brede schermen (bv. de Chrome-app op de Mac): week links, totalen en overzichten rechts. */
+  @media (min-width: 900px) {
+    main { max-width: 1100px; padding-left: 24px; padding-right: 24px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 22px; align-items: start; }
+    .kolom { min-width: 0; }
+  }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
   .card > .cash:first-child { margin-top: 0; }
   #totCash[hidden] + #totMonth { margin-top: 0; }
@@ -63,7 +68,7 @@
   button:active { transform: scale(.95) translateY(1px); }
   button.primary { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
   html[data-thema="donker"] button.primary {  background: #2c5a94; border-color: #2c5a94;  }
-  button.link { border: 0; background: none; color: var(--muted); text-decoration: underline; min-height: 36px; padding: 6px; }
+  button.link { border: 0; background: none; color: var(--muted); text-decoration: underline; min-height: 44px; padding: 6px 8px; }
   .today-btn { width: 100%; margin-top: 8px; }
   .row2 button { flex: 1; min-width: 0; }
   .row3 { display: flex; gap: 8px; }
@@ -73,7 +78,7 @@
   @media (max-width: 330px) { .row3 button { font-size: 12px; padding: 10px 2px; gap: 4px; } .row3 button svg { width: 14px; height: 14px; } }
   .day { position: relative; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 10px; background: var(--card); box-shadow: var(--shadow-sm); }
   .day { transition: border-color .2s ease, box-shadow .2s ease; }
-  .day.open { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
+  .day.open { border-color: var(--green); box-shadow: 0 0 0 2px var(--green); }
   /* Kleur per soort dag: weekend zacht, vandaag met een duidelijke rand, vrij lichtgrijs. */
   .day.weekend:not(.open):not(.vrij) { background: #f4f7fb; }
   html[data-thema="donker"] .day.weekend:not(.open):not(.vrij) { background: #131d29; }
@@ -116,15 +121,15 @@
   @keyframes dagInRechts { from { opacity: 0; transform: translateX(64px); } to { opacity: 1; transform: none; } }
   .day.today.gloed { animation: todayGlow 1.2s ease-out; }
   @keyframes todayGlow {
-    0% { background-color: rgba(95,208,154,0); outline: 4px solid rgba(95,208,154,0); }
-    35% { background-color: rgba(95,208,154,.18); outline: 4px solid rgba(95,208,154,.5); }
-    100% { background-color: rgba(95,208,154,0); outline: 4px solid rgba(95,208,154,0); }
+    0% { background-color: rgba(var(--today-rgb), 0); outline: 4px solid rgba(var(--today-rgb), 0); }
+    35% { background-color: rgba(var(--today-rgb), .18); outline: 4px solid rgba(var(--today-rgb), .5); }
+    100% { background-color: rgba(var(--today-rgb), 0); outline: 4px solid rgba(var(--today-rgb), 0); }
   }
   .day.open.flash { animation: cardSaved .5s ease-out; }
   .day.open.flash.schrik { animation: cardSaved .5s ease-out, kaartSchrik .45s ease-in-out; }
   @keyframes cardSaved {
     0% { border-color: var(--green); box-shadow: 0 0 0 2px var(--green), 0 0 0 7px rgba(95,208,154,.28); }
-    100% { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger), 0 0 0 7px rgba(95,208,154,0); }
+    100% { border-color: var(--green); box-shadow: 0 0 0 2px var(--green), 0 0 0 7px rgba(95,208,154,0); }
   }
   /* Korte groene flits over het kopje van de dag als alles bewaard is. */
   .day-head.kopflits { animation: kopFlits .7s ease-out; }
@@ -141,7 +146,8 @@
   .day-head .date { color: var(--muted); font-size: 14px; margin-left: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pill { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
     letter-spacing: .2px; vertical-align: 2px; white-space: nowrap; }
-  .pill.vandaag { background: var(--green); color: var(--card); }
+  .pill.vandaag { background: var(--navy); color: #fff; }
+  html[data-thema="donker"] .pill.vandaag { background: #2c5a94; color: #fff; }
   .pill.vrij { background: #cbd5e1; color: #1e293b; }
   html[data-thema="donker"] .pill.vrij { background: #3a4d63; color: #e2e8f0; }
   /* Meer dan 8 uur: het urengetal krijgt een oranje badge. */
@@ -179,7 +185,7 @@
     .day-head .pay { font-size: 15px; }
     .pill { margin-left: 4px; padding: 2px 5px; font-size: 10px; }
   }
-  .vrijbtn { display: block; width: 100%; margin-top: 8px; min-height: 36px; padding: 6px 12px; border-radius: 10px; font-weight: 700; font-size: 14px;
+  .vrijbtn { display: block; width: 100%; margin-top: 8px; min-height: 44px; padding: 8px 12px; border-radius: 10px; font-weight: 700; font-size: 14px;
     background: #fde68a; border-color: #f59e0b; color: #3b2a00; }
   .vrijbtn.aan { background: #f59e0b; border-color: #d97706; color: #2b1d00; }
   html[data-thema="donker"] .vrijbtn {  background: #4d3c12; border-color: #b45309; color: #fde68a;  }
@@ -192,7 +198,8 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   @keyframes dicht { from { grid-template-rows: 1fr; opacity: 1; } to { grid-template-rows: 0fr; opacity: 0; } }
   .editor { padding: 0 14px 14px; border-top: 1px solid var(--line); }
   .editor label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
-  .editor .klaar { width: 100%; margin-top: 12px; }
+  .editor .edtop { display: flex; justify-content: flex-end; padding-top: 12px; }
+  .editor .klaar { width: auto; min-height: 44px; margin-top: 0; padding: 8px 18px; }
   .row2 { display: flex; gap: 10px; align-items: flex-end; }
   .row2 > div { flex: 1; }
   .row2 .tdash { flex: none; height: 44px; display: flex; align-items: center; font-size: 20px; line-height: 1; color: var(--muted); }
@@ -276,8 +283,8 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   .loon .lnorm { font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 6px; }
   .loon .lnorm b { color: var(--text); font-variant-numeric: tabular-nums; }
   .loon .lbtns { display: flex; gap: 6px; margin-top: 8px; }
-  .loon button { min-height: 34px; padding: 6px 10px; font-size: 13px; }
-  .loon button.link { min-height: 30px; padding: 4px 6px; font-size: 13px; }
+  .loon button { min-height: 44px; padding: 8px 10px; font-size: 13px; }
+  .loon button.link { min-height: 44px; padding: 6px 8px; font-size: 13px; }
   .loon .lbtns button { flex: 1; min-width: 0; }
   .loon .lbtns + .rate-row { margin-top: 8px; }
   .loon .row2 { margin-top: 8px; }
@@ -293,13 +300,13 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   .acc .sync.blk p:last-child { margin-bottom: 0; }
   /* Knoppen onder het maand- en jaaroverzicht. */
   .mbtns { display: flex; gap: 8px; margin-top: 10px; }
-  .mbtns button { flex: 1; min-width: 0; min-height: 40px; padding: 8px 10px; font-size: 14px; }
+  .mbtns button { flex: 1; min-width: 0; min-height: 44px; padding: 8px 10px; font-size: 14px; }
   /* Melding bovenaan als er een nieuwe versie klaarstaat. */
   .updbar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 8px); z-index: 30; display: flex; align-items: center; gap: 10px;
     background: var(--navy); color: #fff; border-radius: var(--r-sm); padding: 10px 12px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(15,23,42,.25); font-size: 14px; }
   .updbar[hidden] { display: none; }
   .updbar span { flex: 1; }
-  .updbar button { background: #fff; color: var(--navy); border-color: #fff; font-weight: 700; min-height: 38px; padding: 6px 14px; }
+  .updbar button { background: #fff; color: var(--navy); border-color: #fff; font-weight: 700; min-height: 44px; padding: 6px 14px; }
   /* Waarschuwing als de pc-app niet gelijk loopt met de telefoon. */
   .letopbar { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: var(--r-sm);
     padding: 10px 12px; margin-bottom: 14px; font-size: 13px; line-height: 1.4; }
@@ -351,11 +358,11 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   .leeg .liko { flex: none; width: 30px; height: 30px; color: var(--muted); opacity: .8; }
   .leeg .lt { flex: 1 1 160px; min-width: 0; font-size: 13px; line-height: 1.4; }
   .leeg .lt b { display: block; color: var(--text); font-size: 15px; }
-  .leeg button { flex: 1 0 100%; min-height: 40px; padding: 8px 12px; font-size: 14px; white-space: nowrap; }
+  .leeg button { flex: 1 0 100%; min-height: 44px; padding: 8px 12px; font-size: 14px; white-space: nowrap; }
   .leeg.ein { animation: dagIn .42s cubic-bezier(.2,.7,.2,1) both; }
   /* Weekstrook: zeven vakjes met de uren per dag. Tik op een vakje om die dag te openen. */
   .wstrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin: 0 0 12px; }
-  .wstrip button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px 6px; min-height: 0;
+  .wstrip button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 5px 2px 6px; min-height: 44px;
     border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--muted); font-weight: 600; line-height: 1.2; }
   .wstrip .wkd { font-size: 11px; letter-spacing: .2px; }
   .wstrip .wkh { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text); }
@@ -366,13 +373,13 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   .wstrip button.leeg .wkh { color: var(--muted); font-weight: 400; }
   .wstrip button.weekend:not(.vol):not(.vrij) { background: #f4f7fb; }
   .wstrip button.today { border-color: var(--navy); box-shadow: 0 0 0 1.5px var(--navy); color: var(--navy); }
-  .wstrip button.open { border-color: var(--danger); box-shadow: 0 0 0 1.5px var(--danger); color: var(--danger); }
+  .wstrip button.open { border-color: var(--green); box-shadow: 0 0 0 1.5px var(--green); color: var(--green); }
   html[data-thema="donker"] .wstrip button.vol { background: #143024; border-color: #2c6b4c; color: #8fe3b8; }
   html[data-thema="donker"] .wstrip button.vol .wkh { color: #8fe3b8; }
   html[data-thema="donker"] .wstrip button.vrij { background: #1c2734; border-color: #33465c; }
   html[data-thema="donker"] .wstrip button.weekend:not(.vol):not(.vrij) { background: #131d29; }
   html[data-thema="donker"] .wstrip button.today { border-color: #7aa7e0; box-shadow: 0 0 0 1.5px #7aa7e0; color: #a9c8f0; }
-  html[data-thema="donker"] .wstrip button.open { border-color: #ff7a7a; box-shadow: 0 0 0 1.5px #ff7a7a; color: #ff9c9c; }
+  html[data-thema="donker"] .wstrip button.open { border-color: #5fd09a; box-shadow: 0 0 0 1.5px #5fd09a; color: #8fe3b8; }
   /* 10 px lucht boven de weekbalk; de strook dekt de inhoud af die erachter scrolt. */
   .weekbar::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; background: var(--bg); }
   .weekbar .label { color: #fff; white-space: nowrap; font-size: clamp(11px, 3.2vw, 14px); min-width: 0; font-variant-numeric: tabular-nums;
@@ -380,12 +387,12 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   .weekbar .label .wk { font-weight: 700; }
   .weekbar .label .tmd { font-weight: 500; opacity: .8; }
   .weekbar button { background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.4);
-    min-height: 24px; height: 24px; padding: 0 10px; line-height: 1; font-size: 13px; border-radius: 8px; }
+    min-height: 44px; height: 44px; padding: 0 12px; line-height: 1; font-size: 13px; border-radius: 10px; }
   .toast.act { pointer-events: auto; }
   .toast button { margin-left: 12px; background: none; border: 0; color: #7fd3a8; font-weight: 700; min-height: 0; padding: 0 4px; text-decoration: underline; }
   .chips { display: block; margin-top: 3px; }
   .chiprow { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
-  .chips button { min-height: 30px; height: 30px; padding: 3px 9px; border-radius: 999px; font-size: 12px; line-height: 1; }
+  .chips button { min-height: 44px; padding: 6px 12px; border-radius: 999px; font-size: 13px; line-height: 1; }
   .chips button.fx { background: var(--navy); color: #fff; border-color: var(--navy); }
   .chips button.rc { border-color: var(--green); color: var(--green); }
   .chips .chiprow.top button { border-color: var(--navy); color: var(--navy); font-weight: 600; }
@@ -418,7 +425,7 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
 .sbox button{width:44px;padding:0;font-size:20px;line-height:1;color:var(--muted)}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;background:#94a3b8}
 .dot.ok{background:#34d399}.dot.warn{background:#fbbf24}.dot.bad{background:#f87171}
-.slink{margin-top:8px;background:none;border:0;color:var(--muted);font-size:14px;text-decoration:underline;min-height:34px;padding:4px 2px}
+.slink{margin-top:8px;background:none;border:0;color:var(--muted);font-size:14px;text-decoration:underline;min-height:44px;padding:6px 2px}
 .slist{margin-top:10px}
 .scount{font-size:13px;color:var(--muted);margin:0 2px 6px}
 .slist button{display:flex;align-items:center;width:100%;text-align:left;margin-bottom:6px;min-height:44px}
@@ -499,6 +506,8 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
   <p class="hint" id="syncLaatst" hidden></p>
   <p class="hint" id="backupLaatst" hidden></p>
 
+  <div class="layout">
+  <div class="kolom kolom-links">
   <div class="weekbar" id="weekBar">
     <div class="weeknav">
       <button id="prev" aria-label="Vorige week">&#9664;</button>
@@ -575,7 +584,9 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
   </div>
 
   <div id="days"></div>
+  </div>
 
+  <div class="kolom kolom-rechts">
   <div class="card">
     <div id="totCash" class="cash" hidden></div>
     <div id="totMonth"></div>
@@ -710,6 +721,8 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
       <button id="checkUpdate">Controleer op update</button>
     </div>
     <p id="updateStatus" style="margin:8px 0 0">Hiermee zie je of je de nieuwste versie hebt.</p>
+  </div>
+  </div>
   </div>
 </main>
 <div class="heatfull" id="heatFull" hidden role="dialog" aria-modal="true" aria-label="Kalender hittekaart">
@@ -2208,6 +2221,7 @@ function buildEditor(key, rec) {
     : listOf(rec.purchases).map(p => ((p && typeof p === "object" ? p.store : p) + " " + String(p && typeof p === "object" ? p.amount : "").replace(".", ",")).trim()).join("\n");
 
   ed.innerHTML =
+    '<div class="edtop"><button type="button" class="klaar primary" id="f-klaar">Klaar</button></div>' +
     '<div class="row2">' +
       '<div><label for="f-start">Beginuur</label><input id="f-start" inputmode="decimal" autocomplete="off" placeholder="8-16"></div>' +
       '<button type="button" class="tdash" id="f-streep" aria-label="Streepje voor een bereik, zoals 8-16" title="Bereik: 8-16">&ndash;</button>' +
@@ -2222,8 +2236,7 @@ function buildEditor(key, rec) {
     '<label for="f-purch">Aankopen</label>' +
     '<textarea id="f-purch"></textarea><div class="ptot" id="f-ptot" aria-live="polite"></div>' +
     '' +
-    '<div class="saved"><span id="f-saved">Automatisch bewaard</span><button class="link" id="f-agenda">Zet in agenda</button><button class="link" id="f-clear">Dag leegmaken</button></div>' +
-    '<button type="button" class="klaar primary" id="f-klaar">Klaar</button>';
+    '<div class="saved"><span id="f-saved">Automatisch bewaard</span><button class="link" id="f-agenda">Zet in agenda</button><button class="link" id="f-clear">Dag leegmaken</button></div>';
 
   const q = id => ed.querySelector(id);
   q("#f-start").value = rec.start || "";
@@ -4013,7 +4026,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v103";
+const APP_VER = "v104";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
