@@ -240,6 +240,89 @@ def max_ts(a, b):
     return b if ts_seconds(b) > ts_seconds(a) else a
 
 
+def _clean_stamp(s):
+    return s if isinstance(s, str) and math.isfinite(ts_seconds(s)) else ""
+
+
+def _clean_rate_history(raw):
+    """Tariefgeschiedenis: lijst van {from, rate}, gesorteerd op datum."""
+    uit = []
+    if isinstance(raw, list):
+        for x in raw:
+            if not isinstance(x, dict):
+                continue
+            frm = str(x.get("from", "") or "")
+            try:
+                date.fromisoformat(frm)
+            except (TypeError, ValueError):
+                continue
+            try:
+                r = float(x.get("rate"))
+            except (TypeError, ValueError):
+                continue
+            if not (math.isfinite(r) and 0 <= r <= 100000):
+                continue
+            uit.append({"from": frm, "rate": r})
+    uit.sort(key=lambda x: x["from"])
+    uniek = []
+    for x in uit:
+        if uniek and uniek[-1]["from"] == x["from"]:
+            uniek[-1] = x
+        else:
+            uniek.append(x)
+    return uniek
+
+
+def _clean_deposits(raw):
+    """Stortingen per maand ("JJJJ-MM" -> bedrag)."""
+    uit = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            k = str(k)
+            if not (len(k) == 7 and k[4] == "-" and k[:4].isdigit() and k[5:].isdigit()):
+                continue
+            if not (1 <= int(k[5:]) <= 12):
+                continue
+            try:
+                n = float(v)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(n) and n >= 0:
+                uit[k] = n
+    return dict(sorted(uit.items()))
+
+
+def _clean_corrections(raw):
+    """Afstemmingen per dag ("JJJJ-MM-DD" -> bedrag)."""
+    uit = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            k = str(k)
+            try:
+                date.fromisoformat(k)
+            except (TypeError, ValueError):
+                continue
+            try:
+                n = float(v)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(n) and abs(n) <= 1e6:
+                uit[k] = round(n, 2)
+    return dict(sorted(uit.items()))
+
+
+def _clean_adressen(raw):
+    """Adres per klant (klantnaam in kleine letters -> adres)."""
+    uit = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            naam = " ".join(str(k).split()).strip().lower()[:100]
+            adres = " ".join(v.split()).strip()[:200] if isinstance(v, str) else ""
+            if naam and adres:
+                uit[naam] = adres
+    return uit
+
+
 def export_seen(imported, sig, exported):
     """Of deze export al verwerkt is, ook als het tijdstip anders is genoteerd."""
     if sig in imported:
@@ -369,6 +452,14 @@ class WorkHoursApp:
         self.deleted = {}          # verwijdermarkeringen, ook naar de telefoon
         self.meta = {}             # dag -> eigen 'updated'-tijdstempel (tegen terugzetten van oude data)
         self.rate = DEFAULT_RATE
+        self.rate_at = ""         # tijdstip van de laatste tariefwijziging (pc of telefoon)
+        self.rate_history = []    # tariefgeschiedenis van de telefoon; de pc bewaart ze alleen
+        self.deposits = {}        # stortingen per maand (van de telefoon)
+        self.corrections = {}     # afstemmingen per dag (van de telefoon)
+        self.adressen = {}        # adres per klant (van de telefoon)
+        self.deposits_at = ""
+        self.corrections_at = ""
+        self.adressen_at = ""
         self.loon = {"sinds": "", "doel": LOON_DOEL_STANDAARD}   # loon teller: sinds welke dag en welk doelbedrag
         self._autosave_after_id = None
         self._loading_editor = False
@@ -2102,6 +2193,14 @@ class WorkHoursApp:
         self.records, self.deleted, self.meta, self.rate = {}, {}, {}, DEFAULT_RATE
         self.vrij = {}
         self.vrij_meta = {}
+        self.rate_at = ""
+        self.rate_history = []
+        self.deposits = {}
+        self.corrections = {}
+        self.adressen = {}
+        self.deposits_at = ""
+        self.corrections_at = ""
+        self.adressen_at = ""
         self.loon = {"sinds": "", "doel": LOON_DOEL_STANDAARD}
         if not DATA_FILE.exists():
             return
@@ -2144,6 +2243,14 @@ class WorkHoursApp:
             if isinstance(vrij_meta, dict):
                 self.vrij_meta = {str(k): str(v) for k, v in vrij_meta.items()
                                   if math.isfinite(ts_seconds(v))}
+            self.rate_at = _clean_stamp(data.get("rateAt"))
+            self.rate_history = _clean_rate_history(data.get("rateHistory"))
+            self.deposits = _clean_deposits(data.get("deposits"))
+            self.corrections = _clean_corrections(data.get("corrections"))
+            self.adressen = _clean_adressen(data.get("adressen"))
+            self.deposits_at = _clean_stamp(data.get("depositsAt"))
+            self.corrections_at = _clean_stamp(data.get("correctionsAt"))
+            self.adressen_at = _clean_stamp(data.get("adressenAt"))
             loon = data.get("loon", {})
             self.loon = self._loon_schoon(loon) or {"sinds": "", "doel": LOON_DOEL_STANDAARD, "at": ""}
         except Exception:
@@ -2161,11 +2268,24 @@ class WorkHoursApp:
             self.records, self.deleted, self.meta, self.rate = {}, {}, {}, DEFAULT_RATE
             self.vrij = {}
             self.vrij_meta = {}
+            self.rate_at = ""
+            self.rate_history = []
+            self.deposits = {}
+            self.corrections = {}
+            self.adressen = {}
+            self.deposits_at = ""
+            self.corrections_at = ""
+            self.adressen_at = ""
             self.loon = {"sinds": "", "doel": LOON_DOEL_STANDAARD}
 
     def _persist(self):
         inhoud = json.dumps({"records": self.records, "deleted": self.deleted,
-                             "meta": self.meta, "rate": self.rate, "vrij": self.vrij,
+                             "meta": self.meta, "rate": self.rate, "rateAt": self.rate_at,
+                             "rateHistory": self.rate_history,
+                             "deposits": self.deposits, "corrections": self.corrections,
+                             "adressen": self.adressen, "depositsAt": self.deposits_at,
+                             "correctionsAt": self.corrections_at, "adressenAt": self.adressen_at,
+                             "vrij": self.vrij,
                              "vrijMeta": self.vrij_meta, "loon": self.loon},
                             ensure_ascii=False, indent=2)
         try:
@@ -2333,6 +2453,8 @@ class WorkHoursApp:
         except ValueError:
             messagebox.showerror(APP_NAME, "Vul een geldig uurloon in, bijvoorbeeld 13 of 13,50.")
             return
+        if abs(rate - self.rate) > 1e-9:
+            self.rate_at = utc_iso()
         self.rate = rate
         self._persist()
         self._refresh_all()
@@ -3417,10 +3539,18 @@ class WorkHoursApp:
         """Handtekening en inhoud van het pc-snapshot, gelijk voor ntfy en cloud."""
         recs = self._pc_records()
         loon = self._loon_schoon(self.loon) or {"sinds": "", "doel": LOON_DOEL_STANDAARD, "at": ""}
-        sig = json.dumps([recs, self.deleted, self.rate, loon], sort_keys=True, ensure_ascii=False)
+        extra = [self.rate_at, self.rate_history, self.vrij, self.vrij_meta,
+                 self.deposits, self.corrections, self.adressen,
+                 self.deposits_at, self.corrections_at, self.adressen_at]
+        sig = json.dumps([recs, self.deleted, self.rate, loon] + extra, sort_keys=True, ensure_ascii=False)
         payload = json.dumps({"format": "werkuren-pc", "version": 1, "written": utc_iso(),
                               "app": APP_VERSION,
                               "records": recs, "deleted": self.deleted, "rate": self.rate,
+                              "rateAt": self.rate_at, "rateHistory": self.rate_history,
+                              "vrij": self.vrij, "vrijMeta": self.vrij_meta,
+                              "deposits": self.deposits, "corrections": self.corrections,
+                              "adressen": self.adressen, "depositsAt": self.deposits_at,
+                              "correctionsAt": self.corrections_at, "adressenAt": self.adressen_at,
                               "loon": loon}, ensure_ascii=False)
         return sig, payload
 
@@ -3530,6 +3660,11 @@ class WorkHoursApp:
         data = {"format": "werkuren-telefoon", "version": 1, "exported": exported,
                 "records": data_in.get("records", {}), "deleted": data_in.get("deleted", {}),
                 "vrij": data_in.get("vrij", {}), "vrijAt": data_in.get("vrijAt", {}),
+                "rate": data_in.get("rate"), "rateAt": data_in.get("rateAt", ""),
+                "rateHistory": data_in.get("rateHistory", []),
+                "deposits": data_in.get("deposits", {}), "depositsAt": data_in.get("depositsAt", ""),
+                "corrections": data_in.get("corrections", {}), "correctionsAt": data_in.get("correctionsAt", ""),
+                "adressen": data_in.get("adressen", {}), "adressenAt": data_in.get("adressenAt", ""),
                 "loon": data_in.get("loon")}
         self._apply_phone_doc(data, st, exported, "cloud", by, datetime.now().isoformat(timespec="seconds"))
 
@@ -3845,6 +3980,51 @@ class WorkHoursApp:
                     self.vrij.pop(key, None)
                     vrij_gewijzigd = True
                 self.vrij_meta[key] = stamp
+        # Tarief: de nieuwste wijziging wint (tijdstip in rateAt). De pc neemt
+        # het tarief van de telefoon over als de pc geen tijdstip heeft en het
+        # tarief nog nooit op de pc is gewijzigd sinds deze versie.
+        inst_gewijzigd = False
+        inkomend_rate_at = _clean_stamp(data.get("rateAt"))
+        lokaal_rate_at = _clean_stamp(getattr(self, "rate_at", ""))
+        try:
+            inkomend_tarief = float(data.get("rate"))
+        except (TypeError, ValueError):
+            inkomend_tarief = None
+        if inkomend_tarief is not None and math.isfinite(inkomend_tarief) and 0 <= inkomend_tarief <= 100000:
+            if inkomend_rate_at:
+                tarief_nieuwer = ts_seconds(inkomend_rate_at) > ts_seconds(lokaal_rate_at)
+            else:
+                tarief_nieuwer = not lokaal_rate_at
+            if tarief_nieuwer and abs(inkomend_tarief - float(self.rate)) > 1e-9:
+                self.rate = inkomend_tarief
+                inst_gewijzigd = True
+            if inkomend_rate_at and ts_seconds(inkomend_rate_at) > ts_seconds(lokaal_rate_at):
+                self.rate_at = inkomend_rate_at
+        # Tariefgeschiedenis bewaart de pc alleen (de telefoon beheert ze).
+        if isinstance(data.get("rateHistory"), list):
+            rh = _clean_rate_history(data.get("rateHistory"))
+            if rh != self.rate_history:
+                self.rate_history = rh
+                inst_gewijzigd = True
+        # Stortingen, afstemmingen en adressen: de pc bewaart en geeft ze terug.
+        # Een nieuwer tijdstip wint; zonder tijdstip vult de telefoon lege pc-data.
+        for veld, cleaner in (("deposits", _clean_deposits), ("corrections", _clean_corrections),
+                              ("adressen", _clean_adressen)):
+            if isinstance(data.get(veld), dict):
+                nieuw = cleaner(data.get(veld))
+                stamp = _clean_stamp(data.get(veld + "At"))
+                lokaal = getattr(self, veld, {}) or {}
+                oude_stamp = _clean_stamp(getattr(self, veld + "_at", ""))
+                if stamp:
+                    nieuwer = ts_seconds(stamp) > ts_seconds(oude_stamp)
+                else:
+                    nieuwer = not oude_stamp and not lokaal and bool(nieuw)
+                if nieuw != lokaal and (nieuwer or not lokaal):
+                    setattr(self, veld, nieuw)
+                    inst_gewijzigd = True
+                if stamp and ts_seconds(stamp) > ts_seconds(oude_stamp):
+                    setattr(self, veld + "_at", stamp)
+                    inst_gewijzigd = True
         seen = settings.setdefault("seen", {})
         if not isinstance(seen, dict):
             seen = settings["seen"] = {}
@@ -3987,7 +4167,7 @@ class WorkHoursApp:
                                "phone_updated": deletion_ts.get(key, "")}
             settings["pending_conflicts"] = sorted(bydate.values(), key=lambda p: p["date"])
 
-        if new_days or (conflicts and overwrite) or (deletions and remove) or loon_gewijzigd or vrij_gewijzigd:
+        if new_days or (conflicts and overwrite) or (deletions and remove) or loon_gewijzigd or vrij_gewijzigd or inst_gewijzigd:
             # Veiligheidskopie vóór het wijzigen (zelfde back-up als bij afdrukken).
             try:
                 if time.time() - getattr(self, "_last_backup_t", 0) > 6 * 3600:
