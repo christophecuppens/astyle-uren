@@ -700,31 +700,35 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
   <details class="card acc">
     <summary>Sync en back-up</summary>
     <div class="sync blk">
+      <h2>Back-up</h2>
+      <p id="backupInfo" style="margin:4px 0 10px">Nog geen back-up.</p>
+      <div class="btns">
+        <button class="primary" id="herstelOpen">Herstellen&hellip;</button>
+      </div>
+      <div id="herstelBox" style="margin:10px 0 0;padding:10px 12px;border-radius:8px;background:var(--card2,#f5f5f5);font-size:13px;line-height:1.5" hidden>
+        <p style="margin:0 0 6px;font-weight:600">Kies een kopie om terug te zetten. De huidige gegevens worden eerst als extra kopie bewaard.</p>
+        <div id="herstelLijst"></div>
+        <div class="btns" style="margin-top:8px">
+          <button id="herstelBestandKies">Kies een bestand op dit toestel&hellip;</button>
+          <button id="herstelSluit" class="link">Sluiten</button>
+        </div>
+      </div>
+      <details id="backupMeer" style="margin-top:10px">
+        <summary style="cursor:pointer;font-size:13px;font-weight:600">Meer opties</summary>
+        <div class="btns" style="margin-top:8px">
+          <button id="backupFile" disabled>Bewaar back-up als bestand</button>
+        </div>
+        <p class="hint" style="margin-top:8px">De app bewaart in de cloud automatisch na elke wijziging, en elke week een extra kopie in de app. De nieuwste 6 kopieën blijven staan. &ldquo;Bewaar back-up als bestand&rdquo; zet een kopie op je telefoon; dat heb je alleen nodig zonder cloud-back-up.</p>
+      </details>
+      <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+    </div>
+    <div class="sync blk">
       <h2>Delen</h2>
       <div class="btns">
         <button class="primary" id="share">Naar pc sturen</button>
         <button id="copy">Kopieer als tekst</button>
       </div>
       <p id="lastExport" style="margin-top:10px;margin-bottom:0"></p>
-    </div>
-    <div class="sync blk">
-      <h2>Herstellen</h2>
-      <div class="btns">
-        <button class="primary" id="restoreOnline">Nieuwste pc-data ophalen</button>
-        <button id="restore">Herstelbestand kiezen&hellip;</button>
-      </div>
-      <p style="margin:8px 0 0">De eerste knop haalt de nieuwste gegevens via de koppelcode op. Het bestand is alleen nodig als de koppeling niet werkt; kies dan <strong>werkuren-pc-snapshot-....json</strong> in je synchronisatiemap, niet onder &ldquo;Recent&rdquo;.</p>
-      <input type="file" id="restoreFile" accept=".json,application/json" hidden>
-    </div>
-    <div class="sync blk">
-      <h2>Automatische back-up</h2>
-      <p id="backupInfo" style="margin:4px 0 10px">Nog geen automatische back-up.</p>
-      <select id="backupKeuze" style="width:100%;margin:0 0 8px" hidden></select>
-      <div class="btns">
-        <button class="primary" id="backupRestore" disabled>Nieuwste back-up herstellen</button>
-        <button id="backupFile" disabled>Bewaar back-up als bestand</button>
-      </div>
-      <p class="hint" style="margin-top:8px">De app bewaart elke week een kopie van je uren in de app. De nieuwste 6 kopieën blijven staan. Tik op &ldquo;Bewaar back-up als bestand&rdquo; om de nieuwste kopie ook als bestand op je telefoon te zetten. Dat bestand kun je later terugzetten met &ldquo;Herstelbestand kiezen&hellip;&rdquo;.</p>
     </div>
     <div class="sync blk">
       <h2>Cloud-back-up</h2>
@@ -739,7 +743,6 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
         <p id="cloudWeekTekst"></p>
         <p id="cloudToestellen" style="white-space:pre-line;font-size:13px"></p>
         <div class="btns">
-          <button id="cloudHerstel" hidden>Laatste weekback-up herstellen</button>
           <button id="cloudKopieer">Kopieer sleutel</button>
           <button id="cloudNu">Nu bewaren</button>
           <button id="cloudWissel" hidden>Gebruik koppelcode als sleutel</button>
@@ -1199,8 +1202,7 @@ function maakAutoBackup() {
   } catch (e) {}
 }
 /* Back-up buiten de telefoon: een bestand of de cloud. Daar heb je iets aan
-   als het toestel weg is. Zonder zo'n kopie vraag je er na 14 dagen om. */
-const BACKUP_BUITEN_DAGEN = 14;
+   als het toestel weg is. Alleen als er nergens zo'n kopie staat, meldt de app het. */
 function backupBuitenAt() {
   const bestand = Date.parse(state.backupFileAt || "") || 0;
   const cloudT = cloudActief() ? (Number(cloud.laatst) || 0) : 0;
@@ -1208,12 +1210,8 @@ function backupBuitenAt() {
 }
 function backupWaarschuwing(nu, heeftRecords, buitenAt) {
   if (!heeftRecords) return "";
-  if (!buitenAt) return "Je hebt nog geen back-up buiten de telefoon bewaard. Bewaar er nu een.";
-  if (nu - buitenAt > 14 * 24 * 60 * 60 * 1000) {
-    const dagen = Math.floor((nu - buitenAt) / 86400000);
-    return "Je laatste back-up buiten de telefoon is " + dagen + " dagen geleden. Bewaar een nieuwe back-up.";
-  }
-  return "";
+  if (buitenAt) return "";               // cloud of bestand: niets melden
+  return "Je hebt nog geen back-up buiten de telefoon bewaard. Bewaar er nu een.";
 }
 function toonBackupStatus() {
   const heeft = Object.keys(state.records).length > 0;
@@ -1250,30 +1248,24 @@ function markBackupFileBewaard() {
   toonBackupStatus();
 }
 function toonBackupInfo() {
-  const el = $("backupInfo"), knop = $("backupRestore"), bestand = $("backupFile"), sel = $("backupKeuze");
+  const el = $("backupInfo"), bestand = $("backupFile");
   if (!el) return;
   const b = leesBackups();
-  const laatste = b.items.length ? b.items[b.items.length - 1].at : "";
-  el.textContent = laatste
-    ? "Laatste automatische back-up: " + new Date(laatste).toLocaleString("nl-BE") + " (" + b.items.length + " bewaard)."
-    : "Nog geen automatische back-up.";
-  if (knop) knop.disabled = !b.items.length;
-  if (bestand) bestand.disabled = !b.items.length;
-  if (sel) {
-    if (!b.items.length) { sel.hidden = true; sel.innerHTML = ""; return; }
-    sel.hidden = b.items.length < 2;
-    const vorigeVal = sel.value;
-    sel.innerHTML = "";
-    b.items.forEach((it, i) => {
-      const o = document.createElement("option");
-      o.value = String(i);
-      o.textContent = new Date(it.at).toLocaleString("nl-BE");
-      sel.appendChild(o);
-    });
-    // Standaard de nieuwste (laatste) selecteren.
-    sel.value = String(b.items.length - 1);
-    if (vorigeVal && Number(vorigeVal) < b.items.length) sel.value = vorigeVal;
+  const items = b.items;
+  const laatste = items.length ? items[items.length - 1].at : "";
+  const buiten = backupBuitenAt();
+  if (!laatste && !buiten) el.textContent = "Nog geen back-up.";
+  else {
+    const delen = [];
+    if (buiten) {
+      const cloudT = cloudActief() ? (Number(cloud.laatst) || 0) : 0;
+      const bestandT = Date.parse(state.backupFileAt || "") || 0;
+      delen.push("Laatst bewaard buiten de telefoon: " + new Date(buiten).toLocaleString("nl-BE") + " (" + (cloudT >= bestandT ? "cloud" : "bestand") + ")");
+    } else delen.push("Nog geen back-up buiten de telefoon");
+    if (items.length) delen.push(items.length + (items.length === 1 ? " kopie" : " kopieën") + " in de app, laatst " + new Date(laatste).toLocaleString("nl-BE"));
+    el.textContent = delen.join(". ") + ".";
   }
+  if (bestand) bestand.disabled = !items.length;
   toonBackupStatus();
 }
 function backupData() {
@@ -1319,25 +1311,115 @@ async function bewaarBackupBestand() {
   toast("Back-up bewaard: " + naam);
   markBackupFileBewaard();
 }
-function herstelBackup() {
-  const b = leesBackups();
-  if (!b.items.length) { toast("Er is nog geen back-up."); return; }
-  const sel = $("backupKeuze");
-  let idx = b.items.length - 1;
-  if (sel && sel.value) { const n = Number(sel.value); if (Number.isInteger(n) && n >= 0 && n < b.items.length) idx = n; }
-  const snap = b.items[idx];
-  const wanneer = new Date(snap.at).toLocaleString("nl-BE");
-  if (!confirm("Nieuwste back-up van " + wanneer + " herstellen? De huidige gegevens worden vervangen.")) return;
-  let d;
-  try { d = JSON.parse(snap.data); } catch (e) { toast("De back-up is beschadigd."); return; }
+/* Bewaar de huidige gegevens als extra kopie vóór een herstelactie.
+   Zo kun je altijd terug naar de toestand van daarvoor. */
+function bewaarVeiligheidskopie() {
+  try {
+    const data = JSON.stringify(backupData());
+    if (!data || data.length > 1000000) return false;
+    const b = leesBackups();
+    b.items.push({ at: new Date().toISOString(), data: data, veilig: true });
+    let veilig = 0;
+    for (let i = b.items.length - 1; i >= 0; i--) {
+      if (b.items[i].veilig) { veilig++; if (veilig > 3) b.items.splice(i, 1); }
+    }
+    let gewoon = b.items.filter(x => !x.veilig).length;
+    while (gewoon > BACKUP_MAX) {
+      const i = b.items.findIndex(x => !x.veilig);
+      if (i < 0) break;
+      b.items.splice(i, 1); gewoon--;
+    }
+    bewaarBackups(b);
+    toonBackupInfo();
+    return true;
+  } catch (e) { return false; }
+}
+/* Zet een kopie terug. Eerst wordt de huidige toestand als extra kopie bewaard;
+   daarna kan de gebruiker het direct nog ongedaan maken. */
+function pasHerstelToe(d, wanneer, bron) {
   flush();
   const vorige = JSON.stringify(backupData());
-  pasBackupToe(d);
+  const veilig = bewaarVeiligheidskopie();
+  try { pasBackupToe(JSON.parse(JSON.stringify(d))); } catch (e) { toast("Deze kopie is beschadigd."); return; }
   markDirty(); saveState(); render();
-  toast("Back-up van " + wanneer + " hersteld.", "Ongedaan maken", () => {
+  herstelBoxSluit();
+  toast((bron || "Back-up") + " van " + wanneer + " hersteld." + (veilig ? "" : " Let op: de extra kopie lukte niet."), "Ongedaan maken", () => {
     try { Object.assign(state, JSON.parse(vorige)); } catch (e) {}
     markDirty(); saveState(); render();
   }, 9000);
+}
+function herstelBoxSluit() { const box = $("herstelBox"); if (box) box.hidden = true; }
+/* Alle bekende kopieën: in de app, in de cloud en eventueel van de pc. */
+function herstelBronnen() {
+  const lijst = [];
+  const dagen = d => (d && d.records && typeof d.records === "object") ? Object.keys(d.records).length : 0;
+  leesBackups().items.forEach(it => {
+    let d;
+    try { d = JSON.parse(it.data); } catch (e) { return; }
+    const t = Date.parse(it.at) || 0;
+    const tekst = new Date(t).toLocaleString("nl-BE");
+    lijst.push({ t: t, bron: it.veilig ? "Extra kopie vóór herstel" : "Kopie in de app", dagen: dagen(d),
+      herstel: () => pasHerstelToe(d, tekst, it.veilig ? "Extra kopie" : "Back-up") });
+  });
+  cloudWeken.forEach(w => {
+    if (!w || !w.data) return;
+    lijst.push({ t: Number(w.t) || 0, bron: "Cloud (weekkopie)", dagen: dagen(w.data),
+      herstel: () => pasHerstelToe(w.data, cloudDatum(w.t), "Weekback-up") });
+  });
+  return lijst;
+}
+function herstelLijstToon(lijst) {
+  const box = $("herstelLijst");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!lijst.length) {
+    const p = document.createElement("p");
+    p.style.margin = "0";
+    p.textContent = "Er is nog geen kopie gevonden.";
+    box.appendChild(p);
+    return;
+  }
+  lijst.forEach(item => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "herstelItem";
+    b.style.cssText = "display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px 10px;min-height:44px";
+    const wanneer = item.t ? new Date(item.t).toLocaleString("nl-BE") : "";
+    b.textContent = (wanneer ? wanneer + " \u2014 " : "") + item.bron + (item.dagen ? " (" + item.dagen + " dagen)" : "") + " \u203a";
+    b.addEventListener("click", async () => {
+      const vraag = item.geenDatum ? item.bron + ": nieuwste pc-gegevens ophalen en samenvoegen? De huidige gegevens worden eerst als extra kopie bewaard."
+        : item.bron + " van " + wanneer + " herstellen? De huidige gegevens worden eerst als extra kopie bewaard.";
+      if (!confirm(vraag)) return;
+      await item.herstel();
+    });
+    box.appendChild(b);
+  });
+}
+async function toonHerstelBox() {
+  const box = $("herstelBox"), lijstEl = $("herstelLijst");
+  if (!box || !lijstEl) return;
+  box.hidden = false;
+  lijstEl.textContent = "Kopie\u00ebn zoeken\u2026";
+  const lijst = herstelBronnen();
+  let pcItem = null;
+  if (state.pair) {
+    pcItem = { t: 0, bron: "Pc-gegevens: nieuwste ophalen", dagen: 0, geenDatum: true,
+      herstel: async () => { flush(); bewaarVeiligheidskopie(); await pullPc(true); herstelBoxSluit(); render(); } };
+  }
+  if (cloudActief() && navigator.onLine && cloudKlaar()) {
+    try {
+      const remote = await Promise.race([leesCloudRemote(), new Promise(r => setTimeout(() => r(null), 6000))]);
+      if (remote && remote.data) {
+        const t = Date.parse(remote.exported || "") || Number(remote.t) || Date.now();
+        lijst.push({ t: t, bron: "Cloud (nieuwste kopie)", dagen: Object.keys(remote.data.records || {}).length,
+          herstel: () => pasHerstelToe(remote.data, new Date(t).toLocaleString("nl-BE"), "Cloudkopie") });
+      }
+    } catch (e) {}
+  }
+  lijst.sort((a, b) => b.t - a.t);
+  if (pcItem) lijst.push(pcItem);
+  if ($("herstelBox").hidden) return;        // ondertussen gesloten
+  herstelLijstToon(lijst);
 }
 
 /* ---------- cloud-back-up: versleutelde kopie in Firebase ----------
@@ -1511,7 +1593,6 @@ function toonCloudInfo(fout) {
   $("cloudWeekTekst").textContent = wk
     ? "Laatste weekback-up: " + cloudDatum(wk.t) + " (" + Object.keys(wk.data.records || {}).length + " dagen)."
     : "Nog geen weekback-up. De app maakt er elke week een in de cloud.";
-  $("cloudHerstel").hidden = !wk;
   const toest = $("cloudToestellen");
   if (toest) {
     const regels = [];
@@ -3668,12 +3749,7 @@ $("copy").addEventListener("click", async () => {
   catch (e) { toast("Kopiëren mislukt."); }
 });
 
-/* ---------- herstellen van pc-snapshot ---------- */
-$("restoreOnline").addEventListener("click", () => {
-  if (!state.pair) { toast("Koppel eerst met de pc."); return; }
-  pullPc(true);                       // nieuwste versleutelde snapshot, ook over oude wissingmarkeringen
-});
-$("restore").addEventListener("click", () => $("restoreFile").click());
+/* ---------- herstellen uit een bestand ---------- */
 $("restoreFile").addEventListener("change", async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try {
@@ -3682,14 +3758,8 @@ $("restoreFile").addEventListener("change", async e => {
     if (d && d.format === "werkuren-telefoon-backup") {
       if (!d.records || typeof d.records !== "object" || Array.isArray(d.records)) throw 0;
       const wanneer = d.exported ? new Date(d.exported).toLocaleString("nl-BE") : "onbekend";
-      if (!confirm("Back-up van " + wanneer + " herstellen? De huidige gegevens worden vervangen.")) return;
-      const vorige = JSON.stringify(backupData());
-      pasBackupToe(d);
-      markDirty(); saveState(); render();
-      toast("Back-up van " + wanneer + " hersteld.", "Ongedaan maken", () => {
-        try { Object.assign(state, JSON.parse(vorige)); } catch (e) {}
-        markDirty(); saveState(); render();
-      }, 9000);
+      if (!confirm("Back-up van " + wanneer + " herstellen? De huidige gegevens worden eerst als extra kopie bewaard.")) return;
+      pasHerstelToe(d, wanneer, "Back-up");
       return;
     }
     if (d.format !== "werkuren-pc" || !d.records || typeof d.records !== "object" || Array.isArray(d.records)) throw 0;
@@ -3702,7 +3772,9 @@ $("restoreFile").addEventListener("change", async e => {
     });
     const keys = Object.keys(nieuwe);
     if (!keys.length) { toast("Geen geldige dagen in dit bestand."); return; }
-    if (!confirm(keys.length + " dag(en) terugzetten?")) return;
+    if (!confirm(keys.length + " dag(en) terugzetten? De huidige gegevens worden eerst als extra kopie bewaard.")) return;
+    const vorige = JSON.stringify(backupData());
+    bewaarVeiligheidskopie();
     Object.assign(state.records, nieuwe);
     if (Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000) state.rate = d.rate;
     if (Array.isArray(d.rateHistory) && d.rateHistory.length) {
@@ -3716,7 +3788,11 @@ $("restoreFile").addEventListener("change", async e => {
       if (remT > lokaalT || (!Number.isFinite(lokaalT) && Number.isFinite(remT))) state.loon = rem;
     }
     if (keys.length) markDirty();
-    saveState(); render(); toast(keys.length + " dag(en) hersteld.");
+    saveState(); render();
+    toast(keys.length + " dag(en) hersteld.", "Ongedaan maken", () => {
+      try { Object.assign(state, JSON.parse(vorige)); } catch (e) {}
+      markDirty(); saveState(); render();
+    }, 9000);
   } catch (err) { toast("Dit is geen geldig pc-bestand."); }
 });
 
@@ -4487,7 +4563,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v112";
+const APP_VER = "v113";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
@@ -4579,7 +4655,9 @@ document.addEventListener("visibilitychange", () => {
 });
 // Ook als de app lang open blijft staan: elke 5 minuten kijken of er een nieuwe versie is.
 setInterval(() => { if (document.visibilityState === "visible") controleerUpdate(false); }, 5 * 60 * 1000);
-$("backupRestore").addEventListener("click", herstelBackup);
+$("herstelOpen").addEventListener("click", toonHerstelBox);
+$("herstelSluit").addEventListener("click", herstelBoxSluit);
+$("herstelBestandKies").addEventListener("click", () => $("restoreFile").click());
 $("backupFile").addEventListener("click", bewaarBackupBestand);
 $("cloudKoppel").addEventListener("click", () => {
   const url = String($("cloudUrl").value || "").trim().slice(0, 300).replace(/\/+$/, "");
@@ -4615,17 +4693,6 @@ $("cloudKoppel").addEventListener("click", () => {
     if (err && err.sleutel) toast("De sleutel past niet bij de gegevens in de cloud.");
     else toast("De cloud is niet bereikbaar. Controleer het database-adres.");
   });
-});
-$("cloudHerstel").addEventListener("click", () => {
-  const wk = cloudWeken[0];
-  if (!wk) { toast("Er is nog geen weekback-up."); return; }
-  const vraag = "De huidige uren worden vervangen door de weekback-up van " + cloudDatum(wk.t) + " (" + Object.keys(wk.data.records || {}).length + " dagen). Doorgaan?";
-  if (!confirm(vraag)) return;
-  flush();
-  cloudStil = true;
-  try { pasBackupToe(JSON.parse(JSON.stringify(wk.data))); } finally { cloudStil = false; }
-  markDirty(); saveState(); render();
-  toast("Weekback-up teruggezet.");
 });
 $("cloudKopieer").addEventListener("click", () => {
   Astyle.kopieerNaarKlembord(cloud.code).then(ok => toast(ok ? "Sleutel gekopieerd." : "Kopiëren is niet gelukt."));

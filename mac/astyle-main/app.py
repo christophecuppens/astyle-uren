@@ -883,6 +883,7 @@ class WorkHoursApp:
         bar_btn(action_line, "Klant zoeken", self._open_client_search).pack(side="left", padx=(6, 0))
         bar_btn(action_line, "Klantenoverzicht", self._open_client_overview).pack(side="left", padx=(6, 0))
         bar_btn(action_line, "Opschonen", self._open_cleanup).pack(side="left", padx=(6, 0))
+        bar_btn(action_line, "Back-up…", self._open_backup).pack(side="left", padx=(6, 0))
 
         status_line = tk.Frame(footer, bg=ui["bg"])
         status_line.pack(fill="x", pady=(3, 0))
@@ -4231,6 +4232,132 @@ class WorkHoursApp:
         kept = (0 if overwrite else len(conflicts)) + (0 if remove else len(deletions))
         return (len(new_days), len(conflicts) if overwrite else 0, kept, len(deletions) if remove else 0)
 
+    def _backup_map(self):
+        return Path.home() / "Documents" / "A-style uren back-ups"
+
+    def _backup_lijst(self):
+        """De back-up-zips, nieuwste eerst."""
+        try:
+            return sorted(self._backup_map().glob("A-style_uren_backup_*.zip"),
+                          key=lambda f: f.name, reverse=True)
+        except OSError:
+            return []
+
+    def _backup_datum(self, zip_path):
+        """Datum en uur van een back-up, gelezen uit de bestandsnaam."""
+        stamp = Path(zip_path).stem.replace("A-style_uren_backup_", "")
+        try:
+            return datetime.strptime(stamp, "%Y-%m-%d_%H-%M-%S").strftime("%d-%m-%Y %H:%M")
+        except ValueError:
+            return stamp
+
+    def _open_backup(self):
+        """Knop Back-up: toont de laatste back-up en laat hem terugzetten."""
+        dlg = tk.Toplevel(self.root)
+        dlg.title("Back-up")
+        dlg.transient(self.root)
+        dlg.resizable(False, False)
+        frm = ttk.Frame(dlg, padding=14)
+        frm.pack(fill="both", expand=True)
+        backup_dir = self._backup_map()
+        zips = self._backup_lijst()
+        ttk.Label(frm, text="Back-up van je uren", style="Section.TLabel").pack(anchor="w")
+        if zips:
+            tekst = (f"Laatste back-up: {self._backup_datum(zips[0])}\n"
+                     f"{len(zips)} back-up(s) in {backup_dir}\n"
+                     "De app maakt elke dag dat hij opent een back-up, en ook bij sluiten als er iets veranderde en bij afdrukken.")
+        else:
+            tekst = ("Er is nog geen back-up. De app maakt er een zodra hij opent of sluit met gegevens.\n"
+                     f"Map: {backup_dir}")
+        icloud = Path.home() / "Library/Mobile Documents/com~apple~CloudDocs/astyle"
+        if icloud.is_dir():
+            tekst += "\nEr wordt ook een kopie naar iCloud Drive (astyle) gezet."
+        ttk.Label(frm, text=tekst, wraplength=460, justify="left").pack(anchor="w", pady=(8, 12))
+        knoppen = ttk.Frame(frm)
+        knoppen.pack(fill="x")
+
+        def open_map():
+            try:
+                backup_dir.mkdir(parents=True, exist_ok=True)
+                open_with_default_app(backup_dir)
+            except Exception as exc:
+                messagebox.showerror("Back-up", f"Kon de back-upmap niet openen:\n{exc}")
+
+        ttk.Button(knoppen, text="Open back-upmap", command=open_map).pack(side="left")
+        herstel_btn = ttk.Button(knoppen, text="Herstel nieuwste back-up", style="Primary.TButton",
+                                 command=lambda: self._herstel_nieuwste_backup(dlg))
+        herstel_btn.pack(side="left", padx=(8, 0))
+        if not zips:
+            herstel_btn.state(["disabled"])
+        ttk.Button(knoppen, text="Sluiten", command=dlg.destroy).pack(side="right")
+        dlg.bind("<Escape>", lambda _e: dlg.destroy())
+        dlg.update_idletasks()
+        try:
+            dlg.grab_set()
+        except tk.TclError:
+            pass
+
+    def _herstel_nieuwste_backup(self, dlg=None):
+        """Zet de nieuwste zip-back-up terug. De huidige gegevens worden eerst apart bewaard."""
+        zips = self._backup_lijst()
+        if not zips:
+            messagebox.showinfo("Back-up herstellen", "Er is nog geen back-up om terug te zetten.")
+            return
+        zip_path = zips[0]
+        wanneer = self._backup_datum(zip_path)
+        if not messagebox.askyesno(
+                "Back-up herstellen",
+                f"De nieuwste back-up van {wanneer} terugzetten?\n\n"
+                "De huidige gegevens worden eerst als extra back-up bewaard, dus je kunt altijd terug."):
+            return
+        # 1. Lees en controleer de zip vóór er iets verandert.
+        try:
+            with zipfile.ZipFile(zip_path) as archive:
+                namen = archive.namelist()
+                if "gegevens.json" not in namen:
+                    raise ValueError("gegevens.json ontbreekt")
+                gegevens_tekst = archive.read("gegevens.json").decode("utf-8")
+                data = json.loads(gegevens_tekst)
+                if not isinstance(data, dict) or not isinstance(data.get("records", {}), dict):
+                    raise ValueError("ongeldige inhoud")
+                inst_tekst = (archive.read("instellingen.json").decode("utf-8")
+                              if "instellingen.json" in namen else None)
+                if inst_tekst is not None:
+                    json.loads(inst_tekst)
+        except Exception as exc:
+            messagebox.showerror("Back-up herstellen", f"Deze back-up kan niet worden gelezen:\n{exc}")
+            return
+        # 2. Bewaar wat je nu hebt als extra back-up.
+        try:
+            self._autosave_day(refresh=False)
+            veilig, _, _ = self._create_backup()
+        except Exception as exc:
+            veilig = None
+            if not messagebox.askyesno(
+                    "Back-up herstellen",
+                    f"Een extra back-up van de huidige gegevens maken lukte niet ({exc}).\n\nToch doorgaan?"):
+                return
+        # 3. Zet de bestanden terug en lees ze opnieuw in.
+        try:
+            atomic_write(DATA_FILE, gegevens_tekst)
+            if inst_tekst is not None:
+                atomic_write(SETTINGS_FILE, inst_tekst)
+            self._load()
+            self._persist()
+            self._refresh_all()
+            self._update_sync_label()
+        except Exception as exc:
+            messagebox.showerror("Back-up herstellen", f"Terugzetten mislukt:\n{exc}")
+            return
+        if dlg is not None:
+            try:
+                dlg.destroy()
+            except tk.TclError:
+                pass
+        extra = f"\n\nDe vorige gegevens staan in {veilig.name}." if veilig is not None else ""
+        self.status.configure(text=f"Back-up van {wanneer} teruggezet.")
+        messagebox.showinfo("Back-up herstellen", f"De back-up van {wanneer} is teruggezet.{extra}")
+
     def _create_backup(self):
         """Maak een volledige back-up van alle opgeslagen jaren en een herstelhandleiding."""
         # Eerst de meest recente gegevens veilig opslaan.
@@ -4238,7 +4365,7 @@ class WorkHoursApp:
         if not DATA_FILE.exists():
             raise FileNotFoundError(f"Het gegevensbestand bestaat niet: {DATA_FILE}")
 
-        backup_dir = Path.home() / "Documents" / "A-style uren back-ups"
+        backup_dir = self._backup_map()
         backup_dir.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         zip_path = backup_dir / f"A-style_uren_backup_{stamp}.zip"
