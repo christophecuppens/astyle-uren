@@ -129,9 +129,9 @@ function draaiPython(script, invoer) {
     const nu = Date.UTC(2027, 0, 10, 12, 0, 0);
     eis(fn(nu, false, 0) === "", "zonder uren hoort stil te zijn");
     eis(fn(nu, true, 0) !== "", "zonder back-up hoort te melden");
-    eis(fn(nu, true, nu - 5 * 86400e3) === "", "verse back-up hoort stil te zijn");
-    eis(fn(nu, true, nu - 15 * 86400e3) !== "", "back-up ouder dan 14 dagen hoort te melden");
-    ok("back-up-waarschuwing na 14 dagen");
+    eis(fn(nu, true, nu - 5 * 86400e3) === "", "back-up buiten de telefoon hoort stil te zijn");
+    eis(fn(nu, true, nu - 15 * 86400e3) === "", "oudere back-up buiten de telefoon hoort stil te zijn");
+    ok("back-up-waarschuwing alleen als er geen kopie buiten de telefoon is");
   } catch (e) { mis("back-up-waarschuwing", e.message); }
 
   try {
