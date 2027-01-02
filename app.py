@@ -4320,10 +4320,6 @@ class WorkHoursApp:
                 data = json.loads(gegevens_tekst)
                 if not isinstance(data, dict) or not isinstance(data.get("records", {}), dict):
                     raise ValueError("ongeldige inhoud")
-                inst_tekst = (archive.read("instellingen.json").decode("utf-8")
-                              if "instellingen.json" in namen else None)
-                if inst_tekst is not None:
-                    json.loads(inst_tekst)
         except Exception as exc:
             messagebox.showerror("Back-up herstellen", f"Deze back-up kan niet worden gelezen:\n{exc}")
             return
@@ -4340,8 +4336,8 @@ class WorkHoursApp:
         # 3. Zet de bestanden terug en lees ze opnieuw in.
         try:
             atomic_write(DATA_FILE, gegevens_tekst)
-            if inst_tekst is not None:
-                atomic_write(SETTINGS_FILE, inst_tekst)
+            # Alleen de gegevens terugzetten; de huidige instellingen
+            # (koppelcode, synchronisatiemap) blijven staan.
             self._load()
             self._persist()
             self._refresh_all()
