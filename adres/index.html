@@ -651,7 +651,7 @@
 <script>
 "use strict";
 const KEY = "astyle-adressen.v1";
-const APP_VERSIE = "78";
+const APP_VERSIE = "79";
 const BACKUP_KEY = "astyle-adressen.backups.v1";
 const KEEP_BACKUPS = 6;
 const PRULLEN_KEY = "astyle-adressen.prullenbak.v1";
@@ -2601,6 +2601,25 @@ function vulDetail(k, wrap) {
     box.appendChild(codes);
     card.appendChild(box);
   }
+
+  const vinkjes = document.createElement("div");
+  vinkjes.className = "vinkjes";
+  [["koffie", "Koffie"], ["drinkgeld", "Drinkgeld"]].forEach(([veld, label]) => {
+    const lab = document.createElement("label");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = !!k[veld];
+    cb.addEventListener("change", () => {
+      const k2 = klanten.find(x => x.id === k.id);
+      if (!k2) return;
+      k2[veld] = cb.checked;
+      bewaar();
+    });
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode(label));
+    vinkjes.appendChild(lab);
+  });
+  card.appendChild(vinkjes);
 
   function notitieVak(label, tekst, zacht) {
     const vak = document.createElement("div");
