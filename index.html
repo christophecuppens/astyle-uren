@@ -234,6 +234,7 @@ html[data-thema="donker"] .vrijbtn.aan {  background: #b45309; border-color: #f5
   input:focus, textarea:focus { caret-color: var(--caret); animation: caretBlink 1s step-end infinite; }
   @keyframes caretBlink { 0%, 49.9% { caret-color: var(--caret); } 50%, 100% { caret-color: transparent; } }
   #f-purch { min-height: 84px; }
+  #f-drinkgeld { min-height: 56px; }
   input:focus, textarea:focus { outline: 2px solid var(--navy); outline-offset: 0; }
   .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .err { color: var(--danger); font-size: 13px; margin-top: 4px; min-height: 0; }
@@ -655,6 +656,19 @@ html[data-thema="donker"] .n4 { background:#b9d7ff }
     </div>
   </div>
 
+  <details class="card acc" id="drinkgeldCard">
+    <summary>Drinkgeld per klant</summary>
+    <div class="chips" id="dgPeriode" role="group" aria-label="Periode">
+      <div class="chiprow">
+        <button type="button" data-p="week">Deze week</button>
+        <button type="button" data-p="maand">Deze maand</button>
+        <button type="button" data-p="jaar">Dit jaar</button>
+        <button type="button" data-p="alles">Alles</button>
+      </div>
+    </div>
+    <div id="dgKlantList" style="margin-top:10px"></div>
+  </details>
+
   <details class="card acc" id="yearCard">
     <summary>Jaaroverzicht</summary>
     <div class="weeknav" style="margin-top:10px">
@@ -928,7 +942,7 @@ const WEBAPP_OPEN_URL = "webapp://christophecuppens.github.io/astyle-uren/";
 const FROM_WIDGET = new URLSearchParams(location.search).get("fromWidget") === "1";
 
 /* ---------- opslag ---------- */
-let state = { records: {}, deleted: {}, vrij: {}, vrijAt: {}, rate: 13, rateAt: "", rateHistory: [], lastExport: null, deposits: {}, depositsAt: "", corrections: {}, correctionsAt: "", adressen: {}, adressenAt: "", loon: { sinds: "", doel: 1600 }, pcVer: "", pcWeek: null, syncConflicts: [], lastSyncError: "", syncControle: null, instKeuzes: [], sentDays: {}, pairAt: "", backupFileAt: "" };
+let state = { records: {}, deleted: {}, vrij: {}, vrijAt: {}, drinkgeld: {}, drinkgeldAt: {}, rate: 13, rateAt: "", rateHistory: [], lastExport: null, deposits: {}, depositsAt: "", corrections: {}, correctionsAt: "", adressen: {}, adressenAt: "", loon: { sinds: "", doel: 1600 }, pcVer: "", pcWeek: null, syncConflicts: [], lastSyncError: "", syncControle: null, instKeuzes: [], sentDays: {}, pairAt: "", backupFileAt: "" };
 
 /* ---------- opslag valideren: geen enkele consument mag op vuile data crashen ---------- */
 function validDayKey(k) {
@@ -1054,6 +1068,30 @@ function cleanVrijAt(raw) {
   });
   return out;
 }
+/* Drinkgeld per dag: een lijst met per klant een bedrag ({"klant", "bedrag"}).
+   Staat alleen op de telefoon en in de back-up; de pc-app kent het niet,
+   dus het gaat niet mee in de pc-sync. Oude opslag (één getal per dag) wordt
+   omgezet naar een regel zonder klantnaam. */
+function cleanDrinkgeld(raw) {
+  const out = {};
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) Object.keys(raw).forEach(k => {
+    if (!validDayKey(k)) return;
+    const v = raw[k], lijst = [];
+    if (Array.isArray(v)) v.forEach(x => {
+      if (!x || typeof x !== "object") return;
+      const klant = String(x.klant !== undefined ? x.klant : (x.name || "")).replace(/\s+/g, " ").trim().slice(0, 80);
+      const b = schoonBedrag(x.bedrag !== undefined ? x.bedrag : x.amount);
+      const bedrag = Number.isFinite(b) && b > 0 && b <= 100000 ? Math.round(b * 100) / 100 : 0;
+      if (klant || bedrag > 0) lijst.push({ klant: klant, bedrag: bedrag });
+    });
+    else {
+      const b = schoonBedrag(v);
+      if (Number.isFinite(b) && b > 0 && b <= 100000) lijst.push({ klant: "", bedrag: Math.round(b * 100) / 100 });
+    }
+    if (lijst.length) out[k] = lijst;
+  });
+  return out;
+}
 /* Geldig tijdstip als ISO-tekst, anders leeg. */
 function cleanStamp(raw) {
   const t = Date.parse(String(raw || ""));
@@ -1128,6 +1166,7 @@ function loadState() {
       state.deleted = cleanDeleted(p.deleted);
       state.vrij = cleanVrij(p.vrij);
       state.vrijAt = cleanVrijAt(p.vrijAt);
+      state.drinkgeld = cleanDrinkgeld(p.drinkgeld); state.drinkgeldAt = cleanVrijAt(p.drinkgeldAt);
       state.deposits = cleanDeposits(p.deposits); state.corrections = cleanCorrections(p.corrections);
       state.pair = p.pair || ""; state.fp = p.fp || ""; state.lastPc = p.lastPc || ""; state.dirty = !!p.dirty; state.lastSent = p.lastSent || null;
       state.sentDays = p.sentDays && typeof p.sentDays === "object" && !Array.isArray(p.sentDays) ? p.sentDays : {};
@@ -1190,7 +1229,8 @@ function maakAutoBackup() {
     if (!Object.keys(state.records).length) return;      // niets om te bewaren
     const b = leesBackups(), nu = Date.now(), vorige = Date.parse(b.last || "") || 0;
     if (b.items.length && nu - vorige < BACKUP_WEEK_MS) return;
-    const data = JSON.stringify({ records: state.records, deleted: state.deleted, vrij: state.vrij, vrijAt: state.vrijAt, rate: state.rate,
+    const data = JSON.stringify({ records: state.records, deleted: state.deleted, vrij: state.vrij, vrijAt: state.vrijAt,
+      drinkgeld: state.drinkgeld, drinkgeldAt: state.drinkgeldAt, rate: state.rate,
       rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen,
       rateAt: state.rateAt, depositsAt: state.depositsAt, correctionsAt: state.correctionsAt, adressenAt: state.adressenAt, loon: state.loon });
     if (!data || data.length > 1000000) return;          // niet meer dan de opslag aankan (tekens kosten 2 bytes)
@@ -1269,13 +1309,15 @@ function toonBackupInfo() {
   toonBackupStatus();
 }
 function backupData() {
-  return { records: state.records, deleted: state.deleted, vrij: state.vrij, vrijAt: state.vrijAt, rate: state.rate,
+  return { records: state.records, deleted: state.deleted, vrij: state.vrij, vrijAt: state.vrijAt,
+    drinkgeld: state.drinkgeld, drinkgeldAt: state.drinkgeldAt, rate: state.rate,
     rateHistory: state.rateHistory, deposits: state.deposits, corrections: state.corrections, adressen: state.adressen, loon: state.loon,
     rateAt: state.rateAt, depositsAt: state.depositsAt, correctionsAt: state.correctionsAt, adressenAt: state.adressenAt };
 }
 function pasBackupToe(d) {
   state.records = cleanRecords(d.records); state.deleted = cleanDeleted(d.deleted); state.vrij = cleanVrij(d.vrij);
   if (d.vrijAt) state.vrijAt = cleanVrijAt(d.vrijAt);
+  state.drinkgeld = cleanDrinkgeld(d.drinkgeld); state.drinkgeldAt = cleanVrijAt(d.drinkgeldAt);
   state.deposits = cleanDeposits(d.deposits); state.corrections = cleanCorrections(d.corrections);
   if (Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000) state.rate = d.rate;
   state.rateHistory = cleanRateHistory(d.rateHistory);
@@ -1474,6 +1516,7 @@ function schoonCloudData(d) {
   if (!d.records || typeof d.records !== "object" || Array.isArray(d.records)) return null;
   return {
     records: cleanRecords(d.records), deleted: cleanDeleted(d.deleted), vrij: cleanVrij(d.vrij), vrijAt: cleanVrijAt(d.vrijAt),
+    drinkgeld: cleanDrinkgeld(d.drinkgeld), drinkgeldAt: cleanVrijAt(d.drinkgeldAt),
     rate: Number.isFinite(d.rate) && d.rate >= 0 && d.rate <= 100000 ? d.rate : 13,
     rateHistory: cleanRateHistory(d.rateHistory), deposits: cleanDeposits(d.deposits),
     corrections: cleanCorrections(d.corrections), adressen: cleanAdressen(d.adressen),
@@ -1676,6 +1719,7 @@ function mergeCloud(remote) {
   if ((remote.t || 0) > (cloud.laatst || 0)) {
     state.rate = d.rate; state.rateHistory = d.rateHistory; state.vrij = d.vrij;
     if (d.vrijAt) state.vrijAt = cleanVrijAt(d.vrijAt);
+    state.drinkgeld = cleanDrinkgeld(d.drinkgeld); state.drinkgeldAt = cleanVrijAt(d.drinkgeldAt);
     state.deposits = d.deposits; state.corrections = d.corrections; state.adressen = d.adressen;
     state.rateAt = cleanStamp(d.rateAt); state.depositsAt = cleanStamp(d.depositsAt);
     state.correctionsAt = cleanStamp(d.correctionsAt); state.adressenAt = cleanStamp(d.adressenAt);
@@ -1954,6 +1998,31 @@ function parsePurchases(text) {
   return out;
 }
 
+/* Drinkgeld invoeren als losse regels: "Klant 5,00", "5,00 Klant" of alleen "Klant" of "5,00". */
+function parseDrinkgeld(tekst) {
+  const out = [];
+  const bedragVan = s => {
+    const n = parseFloat(String(s).replace(/[€$\s]/g, "").replace(",", "."));
+    return Number.isFinite(n) && n >= 0 && n <= 100000 ? Math.round(n * 100) / 100 : null;
+  };
+  String(tekst || "").split(/\r?\n/).forEach(line => {
+    line = line.trim();
+    if (!line) return;
+    let klant = "", bedrag = 0;
+    let m = line.match(/^(.*?)\s+([€$]?\s*[0-9]+(?:[.,][0-9]{1,2})?\s*€?)$/);
+    if (m && m[1].trim() && !/^[€$]+$/.test(m[1].trim()) && bedragVan(m[2]) !== null) {
+      klant = m[1].trim(); bedrag = bedragVan(m[2]);
+    } else if ((m = line.match(/^([€$]?\s*[0-9]+(?:[.,][0-9]{1,2})?\s*€?)\s+(.+)$/)) && bedragVan(m[1]) !== null) {
+      bedrag = bedragVan(m[1]); klant = m[2].trim();
+    } else if (/^[€$]?\s*[0-9]+(?:[.,][0-9]{1,2})?\s*€?$/.test(line) && bedragVan(line) !== null) {
+      bedrag = bedragVan(line);
+    } else klant = line;
+    klant = klant.replace(/\s+/g, " ").slice(0, 80);
+    if (klant || bedrag > 0) out.push({ klant: klant, bedrag: bedrag });
+  });
+  return out;
+}
+
 /* ---------- weergave ---------- */
 let weekStart = mondayOf(new Date());
 let selected = null;   // bij het openen van de app zijn alle dagen dicht
@@ -1981,6 +2050,8 @@ function lopendeDienst() {
   const nu = new Date(), k = iso(nu), g = iso(addDays(nu, -1));
   return [k, g].some(x => { const r = state.records[x]; return !!(r && r.start && !r.end); });
 }
+function drinkgeldLijst(key) { const l = state.drinkgeld && state.drinkgeld[key]; return Array.isArray(l) ? l : []; }
+function drinkgeldVoor(key) { return drinkgeldLijst(key).reduce((a, x) => a + (Number(x && x.bedrag) || 0), 0); }
 function dayHours(key) {
   if (!validDayKey(key)) return 0;
   if (state.vrij && state.vrij[key]) return 0;   // vrije dag telt niet als werkdag
@@ -2037,7 +2108,8 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 const ICO = {
   klok: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   klant: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
-  aankoop: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>'
+  aankoop: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
+  drinkgeld: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.5a4 4 0 1 0 0 5M8.5 11h5M8.5 13h5"/></svg>'
 };
 function headHTML(i, d, rec) {
   const key = iso(d);
@@ -2068,6 +2140,7 @@ function headHTML(i, d, rec) {
     (clNamen.length ? '<div class="line">' + ICO.klant + '<span class="labels">' + clNamen.slice(0, 3).map(n => '<span class="klantlabel">' + esc(n) + '</span>').join("") +
       (clNamen.length > 3 ? '<span class="klantlabel meer">+' + (clNamen.length - 3) + '</span>' : "") + '</span></div>' : "") +
     kopers.map(p => '<div class="line">' + ICO.aankoop + '<span>' + esc(p.store) + '</span><span class="bedrag">' + eur(p.amount) + '</span></div>').join("") +
+    drinkgeldLijst(key).map(x => '<div class="line">' + ICO.drinkgeld + '<span>' + esc(x.klant || "Drinkgeld") + '</span><span class="bedrag">' + eur(x.bedrag) + '</span></div>').join("") +
     '<div class="balk" aria-hidden="true"><i style="--w:' + balkPct + '%;--stop:' + balkStop + '%"></i></div>';
 }
 /* Badge op het appicoon: hele uren van de lopende week, afgerond.
@@ -2234,6 +2307,50 @@ function renderJaar() {
     (exTot ? '<span class="ymx">' + exTot + '</span>' : "") + '</div>';
   lijst.innerHTML = html;
 }
+/* Drinkgeld per klant: totalen over de bekeken week, maand of het jaar, of over alles. */
+let dgPeriode = "maand";
+function drinkgeldKlantTotalen(periode) {
+  const vandaagK = iso(new Date());
+  const ref = maandKeuze();
+  const jaar = jaarToon || +ref.slice(0, 4);
+  const per = {};
+  Object.keys(state.drinkgeld || {}).forEach(k => {
+    if (!validDayKey(k) || k > vandaagK) return;
+    if (periode === "week" && !isInWeek(k)) return;
+    if (periode === "maand" && k.slice(0, 7) !== ref.slice(0, 7)) return;
+    if (periode === "jaar" && k.slice(0, 4) !== String(jaar)) return;
+    drinkgeldLijst(k).forEach(x => {
+      const naam = String(x.klant || "").trim() || "Zonder klant";
+      const e = per[naam] = per[naam] || { naam: naam, totaal: 0, keer: 0 };
+      e.totaal += Number(x.bedrag) || 0; e.keer++;
+    });
+  });
+  return Object.keys(per).map(n => per[n]).sort((a, b) => b.totaal - a.totaal || a.naam.localeCompare(b.naam));
+}
+function renderDrinkgeldKlanten() {
+  const box = $("dgKlantList"); if (!box) return;
+  const knoppen = $("dgPeriode");
+  if (knoppen) knoppen.querySelectorAll("button").forEach(b => b.classList.toggle("fx", b.dataset.p === dgPeriode));
+  const rijen = drinkgeldKlantTotalen(dgPeriode);
+  if (!rijen.length) { box.innerHTML = '<p class="hint" style="margin:0">Nog geen drinkgeld in deze periode.</p>'; return; }
+  let som = 0, html = "";
+  rijen.forEach(r => {
+    som += r.totaal;
+    html += '<div class="totals" style="padding:4px 0;font-size:15px"><span>' + esc(r.naam) +
+      ' <span style="color:var(--muted);font-size:12px">' + (r.keer === 1 ? "1 keer" : r.keer + " keer") + '</span></span>' +
+      '<b style="color:var(--green);font-variant-numeric:tabular-nums">' + eur(r.totaal) + '</b></div>';
+  });
+  html += '<div class="totals" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font-weight:700"><span>Totaal</span><b>' + eur(som) + '</b></div>';
+  box.innerHTML = html;
+}
+(function () {
+  const box = $("dgPeriode");
+  if (!box) return;
+  box.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    dgPeriode = b.dataset.p || "maand";
+    renderDrinkgeldKlanten();
+  }));
+})();
 /* Weekstrook bovenaan: zeven vakjes met de uren per dag. Tik op een vakje om die dag te openen. */
 function renderWeekStrip() {
   const el = $("weekStrip"); if (!el) return;
@@ -2375,6 +2492,7 @@ function updateTotals() {
   bijwerkenLeeg();
   renderLoon();
   renderControle();
+  renderDrinkgeldKlanten();
   renderWeekStrip();
 }
 let scrollNaOpen = null;
@@ -2525,6 +2643,8 @@ function buildEditor(key, rec) {
     '<textarea id="f-clients" autocapitalize="words"></textarea><div class="chips" id="f-chips"></div>' +
     '<label for="f-purch">Aankopen</label>' +
     '<textarea id="f-purch"></textarea><div class="ptot" id="f-ptot" aria-live="polite"></div>' +
+    '<label for="f-drinkgeld">Drinkgeld</label>' +
+    '<textarea id="f-drinkgeld" placeholder="Klant 5,00"></textarea><div class="ptot" id="f-dg-tot" aria-live="polite"></div>' +
     '' +
     '<div class="saved"><span id="f-saved">Automatisch bewaard</span><button class="link" id="f-agenda">Zet in agenda</button><button class="link" id="f-clear">Dag leegmaken</button></div>';
 
@@ -2533,8 +2653,9 @@ function buildEditor(key, rec) {
   q("#f-end").value = rec.end || "";
   q("#f-clients").value = clientsDraft;
   q("#f-purch").value = purchasesDraft;
-  editorRefs = { key, start: q("#f-start"), end: q("#f-end"), clients: q("#f-clients"), purch: q("#f-purch"),
-                 err: q("#f-err"), warn: q("#f-warn"), saved: q("#f-saved"), chips: q("#f-chips"), duur: q("#f-duur"), ptot: q("#f-ptot") };
+  q("#f-drinkgeld").value = drinkgeldLijst(key).map(x => ((x.klant ? x.klant + " " : "") + nl(x.bedrag))).join("\n");
+  editorRefs = { key, start: q("#f-start"), end: q("#f-end"), clients: q("#f-clients"), purch: q("#f-purch"), drinkgeld: q("#f-drinkgeld"),
+                 err: q("#f-err"), warn: q("#f-warn"), saved: q("#f-saved"), chips: q("#f-chips"), duur: q("#f-duur"), ptot: q("#f-ptot"), drinkTotaal: q("#f-dg-tot") };
 
   ["start", "end", "clients", "purch"].forEach(k => editorRefs[k].addEventListener("input", () => {
     if (state.vrij[editorRefs.key]) {          // uren of tekst invullen maakt er weer een werkdag van
@@ -2546,6 +2667,7 @@ function buildEditor(key, rec) {
     if (k === "purch") toonAankoopTotaal();
     schedule();
   }));
+  editorRefs.drinkgeld.addEventListener("input", () => { grow(editorRefs.drinkgeld); toonDrinkgeldTotaal(); schedule(); });
   ["input", "focus"].forEach(ev => editorRefs.clients.addEventListener(ev, renderChips));
   ["start", "end"].forEach(k => editorRefs[k].addEventListener("change", () => {
     const kort = kortNaarTijden(editorRefs[k].value);
@@ -2577,7 +2699,8 @@ function buildEditor(key, rec) {
   renderChips();
   toonUurWaarschuwing();
   toonAankoopTotaal();
-  const tas = [q("#f-clients"), q("#f-purch")];
+  toonDrinkgeldTotaal();
+  const tas = [q("#f-clients"), q("#f-purch"), q("#f-drinkgeld")];
   tas.forEach(t => t.addEventListener("input", () => grow(t)));
   requestAnimationFrame(() => tas.forEach(grow));
   q("#f-clients").addEventListener("focus", e => {
@@ -2632,11 +2755,13 @@ function buildEditor(key, rec) {
   q("#f-clear").addEventListener("click", () => {
     const key = editorRefs.key, prevTomb = state.deleted[key];
     const prev = state.records[key] ? JSON.parse(JSON.stringify(state.records[key])) : null;
-    editorRefs.start.value = editorRefs.end.value = editorRefs.clients.value = editorRefs.purch.value = "";
+    const prevDrink = JSON.parse(JSON.stringify(drinkgeldLijst(key)));
+    editorRefs.start.value = editorRefs.end.value = editorRefs.clients.value = editorRefs.purch.value = editorRefs.drinkgeld.value = "";
     flush(true, true); renderChips(); toonAankoopTotaal();
     toast("Dag leeggemaakt.", "Ongedaan maken", () => {
       if (prev) { prev.updated = new Date().toISOString(); state.records[key] = prev; delete state.deleted[key]; }
       else if (prevTomb) state.deleted[key] = prevTomb; else delete state.deleted[key];
+      if (prevDrink.length) state.drinkgeld[key] = prevDrink; else delete state.drinkgeld[key];
       markDirty(); saveState(); render();
     }, 9000);
   });
@@ -2739,6 +2864,12 @@ function toonAankoopTotaal() {
   const som = parsePurchases(r.purch.value).reduce((a, p) => a + p.amount, 0);
   r.ptot.textContent = som ? "Aankopen: " + eur(som) : "";
 }
+/* Live totaal van het drinkgeld terwijl je typt. */
+function toonDrinkgeldTotaal() {
+  const r = editorRefs; if (!r || !r.drinkTotaal) return;
+  const som = parseDrinkgeld(r.drinkgeld.value).reduce((a, x) => a + x.bedrag, 0);
+  r.drinkTotaal.textContent = som ? "Drinkgeld: " + eur(som) : "";
+}
 function renderChips() {
   const r = editorRefs; if (!r) return;
   const lines = r.clients.value.split("\n");
@@ -2833,6 +2964,8 @@ function flush(rerenderHeader, forceDeleteMark) {
   if (kort) { r.start.value = kort[0]; r.end.value = kort[1]; }
   const start = normTime(r.start.value), end = normTime(r.end.value);
   const clientsText = r.clients.value, purchText = r.purch.value;
+  const drinkLijst = parseDrinkgeld(r.drinkgeld ? r.drinkgeld.value : "");
+  const drinkGewijzigd = JSON.stringify(drinkLijst) !== JSON.stringify(drinkgeldLijst(r.key));
   toonUurWaarschuwing();
 
   let msg = "", startOk = false, endOk = false;
@@ -2863,6 +2996,13 @@ function flush(rerenderHeader, forceDeleteMark) {
       };
       delete state.deleted[r.key]; markDirty(); gewijzigd = true;
     }
+  }
+  // Drinkgeld staat apart (alleen op de telefoon), ook als er geen uren zijn.
+  if (drinkGewijzigd) {
+    if (drinkLijst.length) state.drinkgeld[r.key] = drinkLijst; else delete state.drinkgeld[r.key];
+    state.drinkgeldAt = state.drinkgeldAt || {};
+    state.drinkgeldAt[r.key] = new Date().toISOString();
+    markDirty(); gewijzigd = true;
   }
   if (saveState()) {
     r.saved.classList.remove("wacht");
@@ -2994,13 +3134,18 @@ function toonKlanten(box) {
 function winkelNamen(rec) {
   return listOf(rec.purchases).map(p => String((p && typeof p === "object" ? p.store : p) || "").trim()).filter(Boolean);
 }
+function drinkgeldNamen(k) {
+  return drinkgeldLijst(k).map(x => String(x && x.klant || "").trim()).filter(Boolean);
+}
 function searchClient() {
   const box = $("searchList"), q = schoonNaam($("clientSearch").value).toLowerCase();
   box.innerHTML = "";
   if (!q) { if (toonAlle) toonKlanten(box); return; }
-  const hits = Object.keys(state.records).filter(k => validDayKey(k) &&
-    (klantNamen(state.records[k]).some(n => n.toLowerCase().includes(q)) ||
-     winkelNamen(state.records[k]).some(n => n.toLowerCase().includes(q))))
+  const alleKeys = Array.from(new Set(Object.keys(state.records).concat(Object.keys(state.drinkgeld || {})))).filter(validDayKey);
+  const hits = alleKeys.filter(k =>
+    (klantNamen(state.records[k] || {}).some(n => n.toLowerCase().includes(q)) ||
+     winkelNamen(state.records[k] || {}).some(n => n.toLowerCase().includes(q)) ||
+     drinkgeldNamen(k).some(n => n.toLowerCase().includes(q))))
     .sort().reverse();
   const head = document.createElement("div");
   head.className = "scount";
@@ -3008,10 +3153,12 @@ function searchClient() {
   box.appendChild(head);
   hits.forEach(k => {
     const p = k.split("-").map(Number), d = new Date(p[0], p[1] - 1, p[2]);
-    const namen = klantNamen(state.records[k]);
+    const rec = state.records[k] || {};
+    const namen = klantNamen(rec);
     const treffer = namen.find(n => n.toLowerCase().includes(q));
-    const winkel = !treffer && winkelNamen(state.records[k]).find(n => n.toLowerCase().includes(q));
-    const naam = treffer || winkel || namen[0] || "?";
+    const winkel = !treffer && winkelNamen(rec).find(n => n.toLowerCase().includes(q));
+    const dgNaam = !treffer && !winkel && drinkgeldNamen(k).find(n => n.toLowerCase().includes(q));
+    const naam = treffer || winkel || dgNaam || namen[0] || "?";
     const b = document.createElement("button");
     const av = document.createElement("span");
     av.className = "av"; av.setAttribute("aria-hidden", "true");
@@ -3714,7 +3861,8 @@ function buildExport() {
   flush();
   const recs = {};
   Object.keys(state.records).sort().forEach(k => { recs[k] = state.records[k]; });
-  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: state.deleted, vrij: state.vrij, vrijAt: state.vrijAt, loon: state.loon,
+  return JSON.stringify({ format: "werkuren-telefoon", version: 1, exported: new Date().toISOString(), records: recs, deleted: state.deleted, vrij: state.vrij, vrijAt: state.vrijAt,
+    drinkgeld: state.drinkgeld, drinkgeldAt: state.drinkgeldAt, loon: state.loon,
     rate: state.rate, rateAt: state.rateAt, rateHistory: state.rateHistory,
     deposits: state.deposits, depositsAt: state.depositsAt, corrections: state.corrections, correctionsAt: state.correctionsAt,
     adressen: state.adressen, adressenAt: state.adressenAt }, null, 2);
@@ -4562,7 +4710,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v115";
+const APP_VER = "v118";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
