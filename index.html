@@ -4490,8 +4490,7 @@ window.addEventListener("online", () => {
 });
 $("pcForce").addEventListener("click", () => pullPc(true));
 $("syncConflictClear").addEventListener("click", () => { state.syncConflicts = []; state.lastSyncError = ""; saveState(); setPairStatus(); toast("Conflictlijst gewist."); });
-setInterval(() => { if (state.dirty) trySend(); }, 60000);
-setInterval(pullPc, 30000);
+setInterval(pullPc, 10000);
 setInterval(() => {
   if (document.visibilityState !== "visible") return;
   refreshHeaders();                                   // lopende dienst telt nu ook in week/maand mee
@@ -4563,7 +4562,7 @@ function openFromWidget() {
 /* ---------- versie en update ---------- */
 // APP_VER staat in dit bestand zelf. Daardoor zie je een update ook als de
 // service-worker nog een oude versie uit de cache toont.
-const APP_VER = "v114";
+const APP_VER = "v115";
 let nieuwsteVersie = "";
 const versieNummer = Astyle.versieNummer;
 function zetUpdateStatus(tekst) { const el = $("updateStatus"); if (el) el.textContent = tekst; }
@@ -4752,7 +4751,7 @@ publishStart();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { cloudHaal(); haalPcCloud(); pullPc(); maybeSend(); } });
 window.addEventListener("focus", () => { cloudHaal(); haalPcCloud(); pullPc(); maybeSend(); });
 window.addEventListener("online", () => { cloudHaal(); haalPcCloud(); pullPc(); });
-setInterval(() => { if (document.visibilityState === "visible") { cloudHaal(); pullPc(); maybeSend(); } }, 45000);
+setInterval(() => { if (document.visibilityState === "visible") { cloudHaal(); pullPc(); maybeSend(); } }, 10000);
 </script>
 </body>
 </html>
